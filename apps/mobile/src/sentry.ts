@@ -11,6 +11,15 @@ export function initSentry(): void {
     dsn,
     tracesSampleRate: 0.1,
     enableAutoSessionTracking: true,
+    sendDefaultPii: false,
+    beforeSend(event) {
+      if (event.user) {
+        delete event.user.ip_address;
+        delete event.user.email;
+        delete event.user.username;
+      }
+      return event;
+    },
   });
   initialized = true;
 }
