@@ -19,6 +19,10 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { ErrorBoundary } from './src/ErrorBoundary';
+import { InfoModal } from './src/InfoModal';
+import { loadStats, recordRound, type PlayerStats } from './src/persistence';
+import { initSentry } from './src/sentry';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -719,6 +723,12 @@ function Screen() {
   // Committed swatch — what the player laid down with the palette knife.
   const [swatchedHex, setSwatchedHex] = useState<string | null>(null);
   const [swatchedScore, setSwatchedScore] = useState<number | null>(null);
+  const [stats, setStats] = useState<PlayerStats>({ bestScore: 0, roundsPlayed: 0 });
+  const [infoVisible, setInfoVisible] = useState(false);
+
+  useEffect(() => {
+    void loadStats().then(setStats);
+  }, []);
 
   const mixer = useMemo(() => new SubtractiveMixer(), []);
   const targetLab = useMemo(() => hexToLab(target), [target]);
@@ -743,9 +753,11 @@ function Screen() {
   const onKnifeTap = useCallback(() => {
     if (mixInputs.length === 0) return;
     const lab = mixer.mix(mixInputs);
+    const score = mixer.score(targetLab, lab);
     setSwatchedHex(labToHex(lab));
-    setSwatchedScore(mixer.score(targetLab, lab));
+    setSwatchedScore(score);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    void recordRound(score).then(setStats);
   }, [mixInputs, mixer, targetLab]);
 
   const onNewTarget = useCallback(() => {
@@ -765,8 +777,18 @@ function Screen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar style="dark" />
       <View style={styles.headerWrap}>
-        <Text style={styles.header}>Apps for Artists</Text>
+        <Text style={styles.header}>Ultramarine</Text>
+        <Pressable
+          onPress={() => setInfoVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel="About Ultramarine"
+          style={styles.infoButton}
+          hitSlop={12}
+        >
+          <Text style={styles.infoButtonText}>?</Text>
+        </Pressable>
       </View>
+      <InfoModal visible={infoVisible} onClose={() => setInfoVisible(false)} stats={stats} />
 
       <PaintBrush hex={target} swatchHex={swatchedHex} swatchScore={swatchedScore} />
 
@@ -801,13 +823,17 @@ function Screen() {
   );
 }
 
+initSentry();
+
 export default function App() {
   return (
-    <SafeAreaProvider>
-      <GestureHandlerRootView style={styles.root}>
-        <Screen />
-      </GestureHandlerRootView>
-    </SafeAreaProvider>
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        <GestureHandlerRootView style={styles.root}>
+          <Screen />
+        </GestureHandlerRootView>
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }
 
@@ -829,12 +855,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     paddingTop: 4,
     paddingBottom: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   header: {
     fontSize: 22,
     fontWeight: '700',
     color: '#1C1C1A',
     letterSpacing: -0.3,
+  },
+  infoButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#E8E4D8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  infoButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#5A5448',
   },
 
   sectionHeader: {
