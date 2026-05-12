@@ -53,8 +53,12 @@ function Dollop({ pigmentId, onTap }: DollopProps) {
           marginTop: 2,
           textAlign: 'center',
           width: 76,
-          minHeight: 30,
+          height: 39,
           lineHeight: '13px',
+          overflow: 'hidden',
+          display: '-webkit-box',
+          WebkitLineClamp: 3,
+          WebkitBoxOrient: 'vertical',
         }}
       >
         {pigment.name}
@@ -65,22 +69,37 @@ function Dollop({ pigmentId, onTap }: DollopProps) {
 
 interface PigmentRowProps {
   ids: ReadonlyArray<string>;
+  label: string;
   onTap: (id: string) => void;
 }
 
-function PigmentRow({ ids, onTap }: PigmentRowProps) {
+function PigmentRow({ ids, label, onTap }: PigmentRowProps) {
   return (
-    <div
-      style={{
-        display: 'flex',
-        justifyContent: 'space-around',
-        alignItems: 'flex-start',
-        margin: '4px 0',
-      }}
-    >
-      {ids.map((id) => (
-        <Dollop key={id} pigmentId={id} onTap={onTap} />
-      ))}
+    <div style={{ margin: '4px 0' }}>
+      <div
+        style={{
+          fontSize: 9.5,
+          fontWeight: 700,
+          color: '#5C3F1E',
+          letterSpacing: 1.6,
+          textTransform: 'uppercase',
+          marginLeft: 6,
+          marginBottom: 2,
+        }}
+      >
+        {label}
+      </div>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-around',
+          alignItems: 'flex-start',
+        }}
+      >
+        {ids.map((id) => (
+          <Dollop key={id} pigmentId={id} onTap={onTap} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -94,10 +113,25 @@ function MixingArea({ mixedHex }: MixingAreaProps) {
     <div
       style={{
         display: 'flex',
-        justifyContent: 'center',
+        flexDirection: 'column',
+        alignItems: 'center',
         margin: '6px 0',
       }}
     >
+      <div
+        style={{
+          fontSize: 9.5,
+          fontWeight: 700,
+          color: '#5C3F1E',
+          letterSpacing: 1.6,
+          textTransform: 'uppercase',
+          marginBottom: 4,
+          alignSelf: 'flex-start',
+          marginLeft: 6,
+        }}
+      >
+        Mix
+      </div>
       <div
         style={{
           position: 'relative',
@@ -290,22 +324,49 @@ export function App() {
           flexDirection: 'column',
         }}
       >
-        <header
-          style={{
-            padding: '4px 4px 6px',
-            fontSize: 18,
-            fontWeight: 700,
-            color: '#1C1C1A',
-            letterSpacing: -0.3,
-          }}
-        >
-          Pigment color-match
+        <header style={{ padding: '4px 4px 2px' }}>
+          <div
+            style={{
+              fontSize: 18,
+              fontWeight: 700,
+              color: '#1C1C1A',
+              letterSpacing: -0.3,
+            }}
+          >
+            Pigment color-match
+          </div>
+          <div
+            style={{
+              fontSize: 12,
+              color: '#6E6A5E',
+              marginTop: 2,
+              lineHeight: 1.4,
+            }}
+          >
+            Tap pigments to mix the target color. Tap the palette knife to commit.
+          </div>
         </header>
 
         <div
           style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            padding: '8px 4px 0',
+            fontSize: 10,
+            fontWeight: 700,
+            color: '#8A8579',
+            letterSpacing: 1.4,
+            textTransform: 'uppercase',
+          }}
+        >
+          <span>Target</span>
+          <span>{swatchedHex ? 'Your mix' : ''}</span>
+        </div>
+
+        <div
+          style={{
             position: 'relative',
-            margin: '6px 0 10px',
+            margin: '2px 0 10px',
             width: '100%',
           }}
         >
@@ -326,6 +387,9 @@ export function App() {
                 color: '#3D2B11',
                 fontVariantNumeric: 'tabular-nums',
                 letterSpacing: 0.5,
+                background: 'rgba(244,239,227,0.85)',
+                padding: '2px 8px',
+                borderRadius: 8,
               }}
             >
               {Math.round(swatchedScore)} / 100
@@ -343,15 +407,15 @@ export function App() {
             flexDirection: 'column',
           }}
         >
-          <PigmentRow ids={COOL_IDS} onTap={onPigmentTap} />
+          <PigmentRow ids={COOL_IDS} label="Cool" onTap={onPigmentTap} />
           <MixingArea mixedHex={mixedHex} />
           <ActionsRow
             hasMix={mixInputs.length > 0}
             onClear={onClearMix}
             onNewTarget={onNewTarget}
           />
-          <PigmentRow ids={WARM_IDS} onTap={onPigmentTap} />
-          <PigmentRow ids={NEUTRAL_IDS} onTap={onPigmentTap} />
+          <PigmentRow ids={WARM_IDS} label="Warm" onTap={onPigmentTap} />
+          <PigmentRow ids={NEUTRAL_IDS} label="Neutral" onTap={onPigmentTap} />
           <ToolsStack knifeEnabled={mixInputs.length > 0} onKnifeTap={onKnifeTap} />
         </div>
 
