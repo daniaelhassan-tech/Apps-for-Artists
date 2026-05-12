@@ -27,7 +27,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -822,7 +822,24 @@ function ThumbHole() {
 
 // ---- screen ----
 
+// Design viewport — Pixel 8 reference dimensions. The whole UI lives in a
+// 412×892 canvas; the wrapper below scales it uniformly to fit any phone.
+// Smaller phones → wrapper shrinks; larger phones → wrapper centers with
+// margins. Replaces the per-element responsive layout we'd have to design
+// otherwise. See safe + scaleStage styles + the scale calc in Screen.
+const DESIGN_W = 412;
+const DESIGN_H = 892;
+
 function Screen() {
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  // Scale to fit the smaller of the two ratios, never upscale beyond design.
+  // Pixel 8 (~412×892) → scale ≈ 1. Pixel 6a (~412×780) → scale ≈ 0.87.
+  // Tablet (~820×1180) → scale stays at 1 with surrounding cream margins.
+  const scale = useMemo(
+    () => Math.min(screenW / DESIGN_W, screenH / DESIGN_H, 1),
+    [screenW, screenH],
+  );
+
   const mixer = useMemo(() => new SubtractiveMixer(), []);
   // Target is a real-world color produced by mixing a random recipe through
   // the engine — achievable by construction, recipe known by construction.
@@ -971,152 +988,161 @@ function Screen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar style="dark" />
-      <View style={styles.headerWrap}>
-        <Text style={styles.header}>Apps for Artists</Text>
-      </View>
-
-      {/* Target name — italic, only rendered when target hex maps to a known reference. */}
-      {targetName ? (
-        <View style={styles.targetNameRow}>
-          <Text style={styles.targetName}>{targetName}</Text>
-        </View>
-      ) : null}
-
-      {/* Swoosh + recipe overlay. The overlay covers the swoosh area when toggled. */}
-      <View style={styles.swooshContainer}>
-        <PaintBrush hex={target.hex} swatchHex={swatchedHex} swatchScore={swatchedScore} />
-        {showRecipe ? (
-          <View style={styles.recipeOverlay} pointerEvents="auto">
-            <View style={styles.recipeHead}>
-              <Text style={styles.recipeTitle}>RECIPE</Text>
-              <Pressable
-                onPress={() => setShowRecipe(false)}
-                style={styles.recipeClose}
-                hitSlop={8}
-              >
-                <Text style={styles.recipeCloseText}>×</Text>
-              </Pressable>
-            </View>
-            <Text style={styles.recipeName} numberOfLines={1}>
-              {targetName ?? 'your color'}
-            </Text>
-            <View style={styles.recipeChips}>
-              {target.recipe.map((part) => {
-                const pigment = requirePigment(part.pigmentId);
-                return (
-                  <View key={part.pigmentId} style={styles.recipeChip}>
-                    <View style={[styles.recipeDot, { backgroundColor: pigment.masstoneHex }]} />
-                    <Text style={styles.recipeChipText} numberOfLines={1}>
-                      {pigment.name}
-                    </Text>
-                    <Text style={styles.recipeChipX}>×{part.grams}</Text>
-                  </View>
-                );
-              })}
-            </View>
+      <View style={styles.scaleStage}>
+        <View style={[styles.scaleCanvas, { transform: [{ scale }] }]}>
+          <View style={styles.headerWrap}>
+            <Text style={styles.header}>Apps for Artists</Text>
           </View>
-        ) : null}
-      </View>
 
-      {/* Tip bar — contextual hint after commit, otherwise ambient color-theory tip. */}
-      <View style={styles.tipBar}>
-        <Text style={hint ? styles.hintText : styles.tipText} numberOfLines={2}>
-          {hint ?? COLOR_TIPS[tipIndex]}
-        </Text>
-      </View>
-
-      {/* Target-actions row — pill buttons. Layout depends on phase. */}
-      <View style={styles.targetActions}>
-        {phase === 'revealed' ? (
-          <>
-            <Pressable onPress={onTryAgain} style={styles.tBtn} hitSlop={6}>
-              <Text style={styles.tBtnText}>↺ try again</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setShowRecipe((s) => !s)}
-              style={[styles.tBtn, showRecipe ? styles.tBtnOn : null]}
-              hitSlop={6}
-            >
-              <Text style={[styles.tBtnText, showRecipe ? styles.tBtnTextOn : null]}>
-                {showRecipe ? '– hide' : '+ recipe'}
-              </Text>
-            </Pressable>
-            <Pressable onPress={onNewTarget} style={styles.tBtn} hitSlop={6}>
-              <Text style={styles.tBtnText}>↻ new color</Text>
-            </Pressable>
-          </>
-        ) : (
-          <Pressable onPress={onNewTarget} style={[styles.tBtn, styles.tBtnSolo]} hitSlop={6}>
-            <Text style={styles.tBtnText}>↻ new color</Text>
-          </Pressable>
-        )}
-      </View>
-
-      {/* Test daubs — small commit-free mini-strokes laid by the brush. */}
-      {testStrokes.length > 0 ? (
-        <View style={styles.testDaubRow}>
-          {testStrokes.map((ts) => (
-            <View key={ts.id} style={[styles.testDaub, { backgroundColor: ts.hex, width: 56 }]} />
-          ))}
-        </View>
-      ) : null}
-
-      <View style={styles.paletteShadow}>
-        <View style={styles.paletteSurface}>
-          <PigmentRow
-            ids={COOL_IDS}
-            startIndex={0}
-            onTap={onPigmentTap}
-            disabled={phase !== 'placing'}
-          />
-          <MixingArea dollops={dollops} />
-          {/* Palette-internal actions — just "clear" now, only when dollops present in placing phase. */}
-          {dollops.length > 0 && phase === 'placing' ? (
-            <View style={styles.actionsRow}>
-              <Pressable onPress={onClearMix} style={styles.actionButton}>
-                <Text style={styles.actionButtonText}>clear</Text>
-              </Pressable>
+          {/* Target name — italic, only rendered when target hex maps to a known reference. */}
+          {targetName ? (
+            <View style={styles.targetNameRow}>
+              <Text style={styles.targetName}>{targetName}</Text>
             </View>
           ) : null}
-          <PigmentRow
-            ids={WARM_IDS}
-            startIndex={4}
-            onTap={onPigmentTap}
-            disabled={phase !== 'placing'}
-          />
-          <PigmentRow
-            ids={NEUTRAL_IDS}
-            startIndex={8}
-            onTap={onPigmentTap}
-            disabled={phase !== 'placing'}
-          />
-          <View style={styles.toolsRow}>
-            <Pressable
-              onPress={onBrushTap}
-              style={[
-                styles.toolBtn,
-                phase !== 'placing' || dollops.length === 0 ? styles.toolBtnDisabled : null,
-              ]}
-              disabled={phase !== 'placing' || dollops.length === 0}
-              hitSlop={6}
-            >
-              <Brush />
-              <Text style={styles.toolLabel}>test</Text>
-            </Pressable>
-            <Pressable
-              onPress={onKnifeTap}
-              style={[
-                styles.toolBtn,
-                phase !== 'placing' || dollops.length === 0 ? styles.toolBtnDisabled : null,
-              ]}
-              disabled={phase !== 'placing' || dollops.length === 0}
-              hitSlop={6}
-            >
-              <PaletteKnife />
-              <Text style={styles.toolLabel}>mix</Text>
-            </Pressable>
+
+          {/* Swoosh + recipe overlay. The overlay covers the swoosh area when toggled. */}
+          <View style={styles.swooshContainer}>
+            <PaintBrush hex={target.hex} swatchHex={swatchedHex} swatchScore={swatchedScore} />
+            {showRecipe ? (
+              <View style={styles.recipeOverlay} pointerEvents="auto">
+                <View style={styles.recipeHead}>
+                  <Text style={styles.recipeTitle}>RECIPE</Text>
+                  <Pressable
+                    onPress={() => setShowRecipe(false)}
+                    style={styles.recipeClose}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.recipeCloseText}>×</Text>
+                  </Pressable>
+                </View>
+                <Text style={styles.recipeName} numberOfLines={1}>
+                  {targetName ?? 'your color'}
+                </Text>
+                <View style={styles.recipeChips}>
+                  {target.recipe.map((part) => {
+                    const pigment = requirePigment(part.pigmentId);
+                    return (
+                      <View key={part.pigmentId} style={styles.recipeChip}>
+                        <View
+                          style={[styles.recipeDot, { backgroundColor: pigment.masstoneHex }]}
+                        />
+                        <Text style={styles.recipeChipText} numberOfLines={1}>
+                          {pigment.name}
+                        </Text>
+                        <Text style={styles.recipeChipX}>×{part.grams}</Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
           </View>
-          <ThumbHole />
+
+          {/* Tip bar — contextual hint after commit, otherwise ambient color-theory tip. */}
+          <View style={styles.tipBar}>
+            <Text style={hint ? styles.hintText : styles.tipText} numberOfLines={2}>
+              {hint ?? COLOR_TIPS[tipIndex]}
+            </Text>
+          </View>
+
+          {/* Target-actions row — pill buttons. Layout depends on phase. */}
+          <View style={styles.targetActions}>
+            {phase === 'revealed' ? (
+              <>
+                <Pressable onPress={onTryAgain} style={styles.tBtn} hitSlop={6}>
+                  <Text style={styles.tBtnText}>↺ try again</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setShowRecipe((s) => !s)}
+                  style={[styles.tBtn, showRecipe ? styles.tBtnOn : null]}
+                  hitSlop={6}
+                >
+                  <Text style={[styles.tBtnText, showRecipe ? styles.tBtnTextOn : null]}>
+                    {showRecipe ? '– hide' : '+ recipe'}
+                  </Text>
+                </Pressable>
+                <Pressable onPress={onNewTarget} style={styles.tBtn} hitSlop={6}>
+                  <Text style={styles.tBtnText}>↻ new color</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Pressable onPress={onNewTarget} style={[styles.tBtn, styles.tBtnSolo]} hitSlop={6}>
+                <Text style={styles.tBtnText}>↻ new color</Text>
+              </Pressable>
+            )}
+          </View>
+
+          {/* Test daubs — small commit-free mini-strokes laid by the brush. */}
+          {testStrokes.length > 0 ? (
+            <View style={styles.testDaubRow}>
+              {testStrokes.map((ts) => (
+                <View
+                  key={ts.id}
+                  style={[styles.testDaub, { backgroundColor: ts.hex, width: 56 }]}
+                />
+              ))}
+            </View>
+          ) : null}
+
+          <View style={styles.paletteShadow}>
+            <View style={styles.paletteSurface}>
+              <PigmentRow
+                ids={COOL_IDS}
+                startIndex={0}
+                onTap={onPigmentTap}
+                disabled={phase !== 'placing'}
+              />
+              <MixingArea dollops={dollops} />
+              {/* Palette-internal actions — just "clear" now, only when dollops present in placing phase. */}
+              {dollops.length > 0 && phase === 'placing' ? (
+                <View style={styles.actionsRow}>
+                  <Pressable onPress={onClearMix} style={styles.actionButton}>
+                    <Text style={styles.actionButtonText}>clear</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              <PigmentRow
+                ids={WARM_IDS}
+                startIndex={4}
+                onTap={onPigmentTap}
+                disabled={phase !== 'placing'}
+              />
+              <PigmentRow
+                ids={NEUTRAL_IDS}
+                startIndex={8}
+                onTap={onPigmentTap}
+                disabled={phase !== 'placing'}
+              />
+              <View style={styles.toolsRow}>
+                <Pressable
+                  onPress={onBrushTap}
+                  style={[
+                    styles.toolBtn,
+                    phase !== 'placing' || dollops.length === 0 ? styles.toolBtnDisabled : null,
+                  ]}
+                  disabled={phase !== 'placing' || dollops.length === 0}
+                  hitSlop={6}
+                >
+                  <Brush />
+                  <Text style={styles.toolLabel}>test</Text>
+                </Pressable>
+                <Pressable
+                  onPress={onKnifeTap}
+                  style={[
+                    styles.toolBtn,
+                    phase !== 'placing' || dollops.length === 0 ? styles.toolBtnDisabled : null,
+                  ]}
+                  disabled={phase !== 'placing' || dollops.length === 0}
+                  hitSlop={6}
+                >
+                  <PaletteKnife />
+                  <Text style={styles.toolLabel}>mix</Text>
+                </Pressable>
+              </View>
+              <ThumbHole />
+            </View>
+          </View>
         </View>
       </View>
     </SafeAreaView>
@@ -1143,8 +1169,23 @@ const styles = StyleSheet.create({
   },
   safe: {
     flex: 1,
-    paddingHorizontal: 16,
     backgroundColor: BG_CREAM,
+  },
+
+  // Responsive stage. The inner scaleCanvas is fixed at DESIGN_W × DESIGN_H
+  // (412 × 892, Pixel 8 reference). The stage centers and clips it; the
+  // canvas itself applies a uniform `transform: [{scale}]` so the whole UI
+  // shrinks-to-fit on smaller phones and stays bounded on larger ones.
+  scaleStage: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  scaleCanvas: {
+    width: DESIGN_W,
+    height: DESIGN_H,
+    paddingHorizontal: 16,
   },
 
   headerWrap: {
