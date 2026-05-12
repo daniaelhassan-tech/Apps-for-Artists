@@ -357,14 +357,13 @@ function PaintBrush({ hex }: { hex: string }) {
           <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
             <Shader source={tintShader} uniforms={{ paintColor: rgba as unknown as number[] }}>
               {/* ImageShader provides the brush as the `brush` uniform sampler
-                  to the tint shader above. fit="contain" preserves the brush
-                  stroke's natural aspect ratio and centers it within the
-                  viewbox. Decal tile mode keeps out-of-image samples
-                  transparent so the textured canvas shows through the side
-                  margins. */}
+                  to the tint shader above. fit="cover" scales the brush to
+                  fill the viewbox width — for a 2.5:1 source in a 5.45:1
+                  viewbox this scales up ~2x and crops some top/bottom margin.
+                  Brush body stays centered and fills the colored area. */}
               <ImageShader
                 image={brushImage}
-                fit="contain"
+                fit="cover"
                 rect={{ x: 0, y: 0, width: STROKE_VIEWBOX_W, height: STROKE_VIEWBOX_H }}
                 tx="decal"
                 ty="decal"
