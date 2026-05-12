@@ -1,4 +1,4 @@
-import { PIGMENTS, requirePigment, type Pigment } from '@afa/paint-data';
+import { requirePigment, type Pigment } from '@afa/paint-data';
 import {
   Canvas,
   Circle,
@@ -28,14 +28,6 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 const DOLLOP_RADIUS = 18;
 const DOLLOP_CANVAS = (DOLLOP_RADIUS + 6) * 2;
-const DOLLOP_TILE_W = DOLLOP_CANVAS;
-const DOLLOP_TILE_H = DOLLOP_CANVAS + 12; // canvas + label
-
-const DOLLOP_ENTER_BASE_DELAY = 320;
-const DOLLOP_ENTER_STAGGER = 50;
-
-const WHEEL_RING_RADIUS = 82; // distance from center of wheel to center of each dollop
-const WHEEL_BOX = (WHEEL_RING_RADIUS + DOLLOP_TILE_W / 2 + 4) * 2;
 
 const SWOOSH_VIEWBOX_W = 1200;
 const SWOOSH_VIEWBOX_H = 140;
@@ -48,7 +40,30 @@ const TOOL_CANVAS_H = 34;
 
 const THUMB_HOLE_R = 16;
 
-// ---- color utilities (local UI helpers) ----
+const WARM_IDS: ReadonlyArray<string> = ['PY175', 'PY154', 'PR112', 'PR122'];
+const COOL_IDS: ReadonlyArray<string> = ['PG36', 'PG7', 'PB15:3', 'PB15:0'];
+const NEUTRAL_IDS: ReadonlyArray<string> = ['PBr7', 'PW6:1', 'PBk7', 'PW6'];
+
+const DISPLAY_NAMES: Record<string, string> = {
+  PY175: 'Yellow (cool)',
+  PY154: 'Yellow (warm)',
+  PR112: 'Red (warm)',
+  PR122: 'Red (cool)',
+  'PB15:0': 'Blue (warm)',
+  'PB15:3': 'Blue (cool)',
+  PG7: 'Green (cool)',
+  PG36: 'Green (warm)',
+  PBr7: 'Raw Umber',
+  'PW6:1': 'Titan Buff',
+  PBk7: 'Black',
+  PW6: 'White',
+};
+
+function displayName(id: string): string {
+  return DISPLAY_NAMES[id] ?? id;
+}
+
+// ---- color utilities ----
 
 function lightenHex(hex: string, amount: number): string {
   const num = parseInt(hex.slice(1), 16);
@@ -102,50 +117,72 @@ function makeTargetHex(): string {
   return hslToHex(h, s, l);
 }
 
-// ---- color wheel arrangement ----
+// ---- textured canvas (replaces grid-based weave) ----
 
 /**
- * The 8 chromatic pigments mapped to angular positions on a 12-position
- * "clock" wheel. Angles in degrees, clockwise from 12 o'clock.
- * The arrangement encodes color temperature: yellows at top, reds right,
- * blues bottom, greens left — with each primary's two pigments straddling
- * the cardinal direction by their warm/cool bias.
+ * Deterministic seeded RNG so the texture doesn't shimmer between renders.
+ * Mulberry32 — small, fast, no dependencies.
  */
-const WHEEL_LAYOUT: ReadonlyArray<{ id: string; angleDeg: number }> = [
-  { id: 'PY175', angleDeg: 330 }, // cool greenish yellow (11 o'clock)
-  { id: 'PY154', angleDeg: 30 }, //  warm reddish yellow (1 o'clock)
-  { id: 'PR112', angleDeg: 60 }, //  warm yellowish red (2 o'clock)
-  { id: 'PR122', angleDeg: 120 }, // cool bluish red (4 o'clock)
-  { id: 'PB15:0', angleDeg: 150 }, // warm reddish blue (5 o'clock)
-  { id: 'PB15:3', angleDeg: 210 }, // cool greenish blue (7 o'clock)
-  { id: 'PG7', angleDeg: 240 }, //   cool bluish green (8 o'clock)
-  { id: 'PG36', angleDeg: 300 }, //  warm yellowish green (10 o'clock)
-];
+function makeRng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
-const NEUTRAL_IDS: ReadonlyArray<string> = ['PBr7', 'PW6:1', 'PBk7', 'PW6'];
-
-// ---- canvas weave texture ----
-
-function CanvasWeave({ width, height }: { width: number; height: number }) {
-  const horizontals = useMemo(() => {
-    const lines: number[] = [];
-    for (let y = 0; y < height; y += 7) lines.push(y);
-    return lines;
-  }, [height]);
-  const verticals = useMemo(() => {
-    const lines: number[] = [];
-    for (let x = 0; x < width; x += 7) lines.push(x);
-    return lines;
-  }, [width]);
+/**
+ * Almost-white primed canvas with hundreds of small organic fiber strokes
+ * at varied angles to suggest canvas/paper grain. Replaces the prior
+ * regular grid which read as too engineered. Same texture for every
+ * surface (target swoosh, mix square) — material consistency.
+ */
+function TexturedCanvas({
+  width,
+  height,
+  seed = 42,
+}: {
+  width: number;
+  height: number;
+  seed?: number;
+}) {
+  const fibers = useMemo(() => {
+    const rng = makeRng(seed * 4096 + width * 31 + height);
+    const count = Math.floor((width * height) / 450);
+    const result: Array<{ x: number; y: number; dx: number; dy: number; alpha: string }> = [];
+    for (let i = 0; i < count; i++) {
+      const x = rng() * width;
+      const y = rng() * height;
+      const len = 2 + rng() * 4;
+      const horizontal = rng() < 0.5;
+      const jitter = (rng() - 0.5) * 0.45;
+      const angle = horizontal ? jitter : Math.PI / 2 + jitter;
+      const alpha = (0.06 + rng() * 0.08).toFixed(2);
+      result.push({
+        x,
+        y,
+        dx: Math.cos(angle) * len,
+        dy: Math.sin(angle) * len,
+        alpha,
+      });
+    }
+    return result;
+  }, [width, height, seed]);
 
   return (
     <>
-      <Rect x={0} y={0} width={width} height={height} color="#E9DEC4" />
-      {horizontals.map((y) => (
-        <Rect key={`h${y}`} x={0} y={y} width={width} height={1.2} color="rgba(150,118,70,0.16)" />
-      ))}
-      {verticals.map((x) => (
-        <Rect key={`v${x}`} x={x} y={0} width={1.2} height={height} color="rgba(165,135,90,0.14)" />
+      <Rect x={0} y={0} width={width} height={height} color="#FCFBF7" />
+      {fibers.map((f, i) => (
+        <Path
+          key={i}
+          path={`M ${f.x.toFixed(1)} ${f.y.toFixed(1)} l ${f.dx.toFixed(1)} ${f.dy.toFixed(1)}`}
+          color={`rgba(140,115,75,${f.alpha})`}
+          style="stroke"
+          strokeWidth={0.6}
+        />
       ))}
     </>
   );
@@ -174,11 +211,7 @@ function buildSwooshPath(w: number, h: number): string {
   );
 }
 
-interface PaintSwooshProps {
-  hex: string;
-}
-
-function PaintSwoosh({ hex }: PaintSwooshProps) {
+function PaintSwoosh({ hex }: { hex: string }) {
   const enter = useSharedValue(0);
   useEffect(() => {
     enter.value = withTiming(1, { duration: 540, easing: Easing.out(Easing.cubic) });
@@ -206,8 +239,10 @@ function PaintSwoosh({ hex }: PaintSwooshProps) {
         <Text style={styles.sectionMeta}>{hex}</Text>
       </View>
       <Canvas style={styles.swooshCanvas}>
-        <CanvasWeave width={SWOOSH_VIEWBOX_W} height={SWOOSH_VIEWBOX_H} />
-        <Path path={path} opacity={0.88}>
+        <TexturedCanvas width={SWOOSH_VIEWBOX_W} height={SWOOSH_VIEWBOX_H} />
+        {/* Paint body — mostly opaque so it reads as paint *on* canvas;
+            a touch of transparency lets the tooth peek through subtly. */}
+        <Path path={path} opacity={0.93}>
           <RadialGradient
             c={vec(SWOOSH_VIEWBOX_W * 0.35, SWOOSH_VIEWBOX_H * 0.3)}
             r={SWOOSH_VIEWBOX_W * 0.7}
@@ -218,7 +253,7 @@ function PaintSwoosh({ hex }: PaintSwooshProps) {
         <Path
           path={path}
           color={colors.edge}
-          opacity={0.55}
+          opacity={0.5}
           style="stroke"
           strokeWidth={4}
           strokeJoin="round"
@@ -227,7 +262,7 @@ function PaintSwoosh({ hex }: PaintSwooshProps) {
           <RadialGradient
             c={vec(SWOOSH_VIEWBOX_W * 0.4, SWOOSH_VIEWBOX_H * 0.15)}
             r={SWOOSH_VIEWBOX_W * 0.25}
-            colors={['rgba(255,255,255,0.30)', 'rgba(255,255,255,0)']}
+            colors={['rgba(255,255,255,0.28)', 'rgba(255,255,255,0)']}
             positions={[0, 1]}
           />
         </Path>
@@ -236,46 +271,9 @@ function PaintSwoosh({ hex }: PaintSwooshProps) {
   );
 }
 
-// ---- mixing area ----
-
-function MixingArea() {
-  const enter = useSharedValue(0);
-  useEffect(() => {
-    enter.value = withDelay(
-      120,
-      withTiming(1, { duration: 480, easing: Easing.out(Easing.cubic) }),
-    );
-  }, [enter]);
-  const style = useAnimatedStyle(() => ({
-    opacity: enter.value,
-    transform: [{ translateY: (1 - enter.value) * 8 }],
-  }));
-
-  return (
-    <Animated.View style={[styles.mixWrap, style]}>
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionLabel}>your mix</Text>
-        <Text style={styles.sectionMeta}>—</Text>
-      </View>
-      <View style={styles.mixSquareWrap}>
-        <View style={styles.mixSquare}>
-          <Canvas style={StyleSheet.absoluteFill}>
-            <CanvasWeave width={MIX_SQUARE} height={MIX_SQUARE} />
-          </Canvas>
-          <Text style={styles.mixHintText}>scoop a color with the brush or knife</Text>
-        </View>
-      </View>
-    </Animated.View>
-  );
-}
-
 // ---- paint blob (Skia) ----
 
-interface PaintBlobProps {
-  hex: string;
-}
-
-function PaintBlob({ hex }: PaintBlobProps) {
+function PaintBlob({ hex }: { hex: string }) {
   const { light, base, dark } = useMemo(
     () => ({
       light: lightenHex(hex, 0.42),
@@ -309,16 +307,17 @@ function PaintBlob({ hex }: PaintBlobProps) {
 interface DollopProps {
   pigment: Pigment;
   index: number;
+  label: string;
 }
 
-function Dollop({ pigment, index }: DollopProps) {
+function Dollop({ pigment, index, label }: DollopProps) {
   const enter = useSharedValue(0);
   const press = useSharedValue(1);
 
   useEffect(() => {
     enter.value = withDelay(
-      DOLLOP_ENTER_BASE_DELAY + index * DOLLOP_ENTER_STAGGER,
-      withTiming(1, { duration: 460, easing: Easing.out(Easing.cubic) }),
+      280 + index * 40,
+      withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) }),
     );
   }, [enter, index]);
 
@@ -336,68 +335,77 @@ function Dollop({ pigment, index }: DollopProps) {
   };
 
   return (
-    <Animated.View style={[styles.dollopBase, animatedStyle]}>
+    <Animated.View style={[styles.dollopCell, animatedStyle]}>
       <Pressable onPressIn={onPressIn} onPressOut={onPressOut} style={styles.dollopPressable}>
         <PaintBlob hex={pigment.masstoneHex} />
-        <Text style={styles.dollopCode} numberOfLines={1}>
-          {pigment.ciCode}
+        <Text style={styles.dollopName} numberOfLines={2}>
+          {label}
         </Text>
       </Pressable>
     </Animated.View>
   );
 }
 
-// ---- color wheel ----
+// ---- color rows ----
 
-function ColorWheel() {
-  const wheelCenter = WHEEL_BOX / 2;
-
+function PigmentRow({
+  ids,
+  label,
+  startIndex,
+}: {
+  ids: ReadonlyArray<string>;
+  label: string;
+  startIndex: number;
+}) {
   return (
-    <View style={styles.wheelWrap}>
-      <Canvas style={styles.wheelGuideCanvas}>
-        {/* Faint guide circle helps read the wheel arrangement. */}
-        <Circle
-          cx={wheelCenter}
-          cy={wheelCenter}
-          r={WHEEL_RING_RADIUS}
-          color="rgba(107,79,44,0.18)"
-          style="stroke"
-          strokeWidth={1}
-        />
-      </Canvas>
-      {WHEEL_LAYOUT.map((entry, i) => {
-        const pigment = requirePigment(entry.id);
-        const rad = (entry.angleDeg * Math.PI) / 180;
-        const cellLeft = wheelCenter + WHEEL_RING_RADIUS * Math.sin(rad) - DOLLOP_TILE_W / 2;
-        const cellTop = wheelCenter - WHEEL_RING_RADIUS * Math.cos(rad) - DOLLOP_TILE_H / 2;
-        return (
-          <View key={pigment.id} style={[styles.wheelDollopSlot, { left: cellLeft, top: cellTop }]}>
-            <Dollop pigment={pigment} index={i} />
-          </View>
-        );
-      })}
+    <View style={styles.rowSection}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <View style={styles.rowCells}>
+        {ids.map((id, i) => {
+          const pigment = requirePigment(id);
+          return (
+            <Dollop key={id} pigment={pigment} index={startIndex + i} label={displayName(id)} />
+          );
+        })}
+      </View>
     </View>
   );
 }
 
-// ---- neutrals row ----
+// ---- mixing area (now in the center of the palette) ----
 
-function NeutralsRow() {
+function MixingArea() {
+  const enter = useSharedValue(0);
+  useEffect(() => {
+    enter.value = withDelay(
+      120,
+      withTiming(1, { duration: 480, easing: Easing.out(Easing.cubic) }),
+    );
+  }, [enter]);
+  const style = useAnimatedStyle(() => ({
+    opacity: enter.value,
+    transform: [{ translateY: (1 - enter.value) * 8 }],
+  }));
+
   return (
-    <View style={styles.neutralsRow}>
-      {NEUTRAL_IDS.map((id, i) => {
-        const pigment = requirePigment(id);
-        return (
-          <View key={pigment.id} style={styles.neutralCell}>
-            <Dollop pigment={pigment} index={WHEEL_LAYOUT.length + i} />
-          </View>
-        );
-      })}
-    </View>
+    <Animated.View style={[styles.mixWrap, style]}>
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionLabel}>your mix</Text>
+        <Text style={styles.sectionMeta}>—</Text>
+      </View>
+      <View style={styles.mixSquareWrap}>
+        <View style={styles.mixSquare}>
+          <Canvas style={StyleSheet.absoluteFill}>
+            <TexturedCanvas width={MIX_SQUARE} height={MIX_SQUARE} seed={71} />
+          </Canvas>
+          <Text style={styles.mixHintText}>scoop a color with the brush or knife</Text>
+        </View>
+      </View>
+    </Animated.View>
   );
 }
 
-// ---- tools: brush and palette knife ----
+// ---- tools ----
 
 const WOOD_HANDLE = '#8E6B3D';
 const WOOD_HANDLE_DARK = '#6B4F2C';
@@ -514,12 +522,13 @@ function Screen() {
       </View>
 
       <PaintSwoosh hex={target} />
-      <MixingArea />
 
       <View style={styles.paletteShadow}>
         <View style={styles.paletteSurface}>
-          <ColorWheel />
-          <NeutralsRow />
+          <PigmentRow ids={WARM_IDS} label="warm" startIndex={0} />
+          <MixingArea />
+          <PigmentRow ids={COOL_IDS} label="cool" startIndex={4} />
+          <PigmentRow ids={NEUTRAL_IDS} label="neutrals" startIndex={8} />
           <View style={styles.toolsStack}>
             <Brush />
             <PaletteKnife />
@@ -598,9 +607,9 @@ const styles = StyleSheet.create({
     height: SWOOSH_HEIGHT_PT,
   },
 
-  // Mix square
+  // Mix square (now inside the palette panel)
   mixWrap: {
-    marginBottom: 12,
+    marginVertical: 6,
     alignItems: 'stretch',
   },
   mixSquareWrap: {
@@ -618,7 +627,7 @@ const styles = StyleSheet.create({
     shadowRadius: 5,
     elevation: 2,
     overflow: 'hidden',
-    backgroundColor: '#FBF7EE',
+    backgroundColor: '#FCFBF7',
   },
   mixHintText: {
     fontSize: 12,
@@ -628,7 +637,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
 
-  // Palette
+  // Palette panel
   paletteShadow: {
     shadowColor: '#7A5B33',
     shadowOpacity: 0.18,
@@ -641,35 +650,35 @@ const styles = StyleSheet.create({
   paletteSurface: {
     backgroundColor: PALETTE_WOOD,
     borderRadius: 24,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     overflow: 'hidden',
   },
 
-  // Wheel
-  wheelWrap: {
-    width: WHEEL_BOX,
-    height: WHEEL_BOX,
-    alignSelf: 'center',
-    marginTop: 4,
+  // Color rows (warm / cool / neutrals)
+  rowSection: {
+    marginVertical: 4,
   },
-  wheelGuideCanvas: {
-    position: 'absolute',
-    width: WHEEL_BOX,
-    height: WHEEL_BOX,
+  rowLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#5C3F1E',
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+    marginLeft: 4,
+    marginBottom: 2,
   },
-  wheelDollopSlot: {
-    position: 'absolute',
-    width: DOLLOP_TILE_W,
-    height: DOLLOP_TILE_H,
-    alignItems: 'center',
-    justifyContent: 'center',
+  rowCells: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'flex-start',
   },
 
-  // Dollop (base — no width, layout is by parent)
-  dollopBase: {
+  // Dollop
+  dollopCell: {
+    width: 76,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
   },
   dollopPressable: {
     alignItems: 'center',
@@ -679,37 +688,25 @@ const styles = StyleSheet.create({
     width: DOLLOP_CANVAS,
     height: DOLLOP_CANVAS,
   },
-  dollopCode: {
-    fontSize: 9,
-    color: '#6B4F2C',
+  dollopName: {
+    fontSize: 10,
+    color: '#3D2B11',
     fontWeight: '600',
-    marginTop: -2,
-    fontVariant: ['tabular-nums'],
-    letterSpacing: 0.4,
+    marginTop: 0,
+    textAlign: 'center',
+    width: 72,
+    minHeight: 24,
   },
 
-  // Neutrals row (below wheel)
-  neutralsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    marginTop: 6,
-    marginBottom: 4,
-  },
-  neutralCell: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  // Tools stacked at bottom (parallel: brush above knife)
+  // Tools stacked at bottom
   toolsStack: {
-    marginTop: 6,
+    marginTop: 8,
     marginBottom: 2,
     alignItems: 'flex-start',
     paddingLeft: 4,
   },
 
-  // Thumb hole (absolute, bottom-right of palette)
+  // Thumb hole
   thumbHoleWrap: {
     position: 'absolute',
     bottom: 10,
