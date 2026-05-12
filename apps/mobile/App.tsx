@@ -322,7 +322,18 @@ half4 main(float2 coord) {
 }
 `;
 
-function PaintBrush({ hex }: { hex: string }) {
+function hexToShaderRgba(hex: string): readonly [number, number, number, number] {
+  const num = parseInt(hex.slice(1), 16);
+  return [((num >> 16) & 0xff) / 255, ((num >> 8) & 0xff) / 255, (num & 0xff) / 255, 1] as const;
+}
+
+interface PaintBrushProps {
+  hex: string;
+  swatchHex: string | null;
+  swatchScore: number | null;
+}
+
+function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
   const enter = useSharedValue(0);
   useEffect(() => {
     enter.value = withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) });
@@ -332,38 +343,31 @@ function PaintBrush({ hex }: { hex: string }) {
     transform: [{ translateY: (1 - enter.value) * 10 }],
   }));
 
-  // Real brush-stroke asset. brushstroke-transparent2.png is the user's
-  // tight-cropped version (567x163, ~3.48:1 aspect) with minimal margin
-  // around the brush. The brush is rendered into a sub-rect anchored at
-  // the top-left of the viewbox, scaled to 75% so the brush sits cleanly
-  // in the upper-left of the swoosh area with canvas tooth visible to
-  // the right and below it.
+  // Target brush stroke asset — tight-cropped 567x163 RGBA, ~3.48:1.
   const brushImage = useImage(require('./assets/brushstroke-transparent2.png'));
+  // Swatch shape applied when the player commits a mix via the palette knife.
+  // Same dimensions/aspect as the brush so target and swatch can be compared
+  // side-by-side at the same scale.
+  const knifeImage = useImage(require('./assets/PaletteKnife.png'));
 
   const tintShader = useMemo(() => Skia.RuntimeEffect.Make(PAINT_TINT_SKSL), []);
-  // Procedural fallback for during-load or asset-loading failure.
   const paintShader = useMemo(() => Skia.RuntimeEffect.Make(PAINT_BRUSH_SKSL), []);
 
-  const rgba = useMemo(() => {
-    const num = parseInt(hex.slice(1), 16);
-    const r = ((num >> 16) & 0xff) / 255;
-    const g = ((num >> 8) & 0xff) / 255;
-    const b = (num & 0xff) / 255;
-    return [r, g, b, 1] as const;
-  }, [hex]);
+  const targetRgba = useMemo(() => hexToShaderRgba(hex), [hex]);
+  const swatchRgba = useMemo(() => (swatchHex ? hexToShaderRgba(swatchHex) : null), [swatchHex]);
 
   return (
     <Animated.View style={[styles.swooshWrap, animStyle]}>
       <Canvas style={styles.swooshCanvas}>
         <TexturedCanvas width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H} />
+
+        {/* TARGET brush stroke (left side). */}
         {brushImage && tintShader ? (
           <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
-            <Shader source={tintShader} uniforms={{ paintColor: rgba as unknown as number[] }}>
-              {/* ImageShader rect anchored at (0,0) and sized to 75% of the
-                  viewbox dimensions, preserving the source image's 3.48:1
-                  aspect. Brush renders in the upper-left of the swoosh area;
-                  decal tile mode keeps the right and bottom margins
-                  transparent so the textured canvas shows through. */}
+            <Shader
+              source={tintShader}
+              uniforms={{ paintColor: targetRgba as unknown as number[] }}
+            >
               <ImageShader
                 image={brushImage}
                 fit="contain"
@@ -384,12 +388,38 @@ function PaintBrush({ hex }: { hex: string }) {
               source={paintShader}
               uniforms={{
                 size: [STROKE_VIEWBOX_W, STROKE_VIEWBOX_H],
-                paintColor: rgba as unknown as number[],
+                paintColor: targetRgba as unknown as number[],
               }}
             />
           </Rect>
         ) : null}
+
+        {/* PLAYER SWATCH (right side, only when player has committed a mix). */}
+        {swatchRgba && knifeImage && tintShader ? (
+          <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
+            <Shader
+              source={tintShader}
+              uniforms={{ paintColor: swatchRgba as unknown as number[] }}
+            >
+              <ImageShader
+                image={knifeImage}
+                fit="contain"
+                rect={{
+                  x: STROKE_VIEWBOX_W * 0.55,
+                  y: 0,
+                  width: STROKE_VIEWBOX_W * 0.485,
+                  height: STROKE_VIEWBOX_H * 0.485,
+                }}
+                tx="decal"
+                ty="decal"
+              />
+            </Shader>
+          </Rect>
+        ) : null}
       </Canvas>
+      {swatchScore !== null ? (
+        <Text style={styles.swatchScoreText}>{Math.round(swatchScore)} / 100</Text>
+      ) : null}
     </Animated.View>
   );
 }
@@ -686,20 +716,19 @@ function ThumbHole() {
 function Screen() {
   const [target, setTarget] = useState<string>(makeTargetHex);
   const [mixInputs, setMixInputs] = useState<ReadonlyArray<MixInput>>([]);
+  // Committed swatch — what the player laid down with the palette knife.
+  const [swatchedHex, setSwatchedHex] = useState<string | null>(null);
+  const [swatchedScore, setSwatchedScore] = useState<number | null>(null);
 
   const mixer = useMemo(() => new NaiveRGBMixer(), []);
   const targetLab = useMemo(() => hexToLab(target), [target]);
 
-  const { mixedHex, score } = useMemo(() => {
-    if (mixInputs.length === 0) {
-      return { mixedHex: null as string | null, score: null as number | null };
-    }
-    const lab = mixer.mix(mixInputs);
-    return {
-      mixedHex: labToHex(lab),
-      score: mixer.score(targetLab, lab),
-    };
-  }, [mixInputs, mixer, targetLab]);
+  // Live mixed color shown in the mix square. Score is NOT shown here —
+  // it appears only after the player commits a swatch via the knife.
+  const mixedHex = useMemo(() => {
+    if (mixInputs.length === 0) return null;
+    return labToHex(mixer.mix(mixInputs));
+  }, [mixInputs, mixer]);
 
   const onPigmentTap = useCallback((pigmentId: string) => {
     setMixInputs((prev) => {
@@ -711,9 +740,19 @@ function Screen() {
     });
   }, []);
 
+  const onKnifeTap = useCallback(() => {
+    if (mixInputs.length === 0) return;
+    const lab = mixer.mix(mixInputs);
+    setSwatchedHex(labToHex(lab));
+    setSwatchedScore(mixer.score(targetLab, lab));
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  }, [mixInputs, mixer, targetLab]);
+
   const onNewTarget = useCallback(() => {
     setTarget(makeTargetHex());
     setMixInputs([]);
+    setSwatchedHex(null);
+    setSwatchedScore(null);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   }, []);
 
@@ -729,32 +768,31 @@ function Screen() {
         <Text style={styles.header}>Apps for Artists</Text>
       </View>
 
-      <PaintBrush hex={target} />
+      <PaintBrush hex={target} swatchHex={swatchedHex} swatchScore={swatchedScore} />
 
       <View style={styles.paletteShadow}>
         <View style={styles.paletteSurface}>
           <PigmentRow ids={COOL_IDS} startIndex={0} onTap={onPigmentTap} />
           <MixingArea mixedHex={mixedHex} />
-          <View style={styles.scoreRow}>
-            <Text style={styles.scoreText}>
-              {score === null ? '— / 100' : `${Math.round(score)} / 100`}
-            </Text>
-            <View style={styles.scoreActions}>
-              {mixInputs.length > 0 ? (
-                <Pressable onPress={onClearMix} style={styles.actionButton}>
-                  <Text style={styles.actionButtonText}>clear</Text>
-                </Pressable>
-              ) : null}
-              <Pressable onPress={onNewTarget} style={styles.actionButton}>
-                <Text style={styles.actionButtonText}>↻ new color</Text>
+          <View style={styles.actionsRow}>
+            {mixInputs.length > 0 ? (
+              <Pressable onPress={onClearMix} style={styles.actionButton}>
+                <Text style={styles.actionButtonText}>clear</Text>
               </Pressable>
-            </View>
+            ) : (
+              <View style={{ width: 0 }} />
+            )}
+            <Pressable onPress={onNewTarget} style={styles.actionButton}>
+              <Text style={styles.actionButtonText}>↻ new color</Text>
+            </Pressable>
           </View>
           <PigmentRow ids={WARM_IDS} startIndex={4} onTap={onPigmentTap} />
           <PigmentRow ids={NEUTRAL_IDS} startIndex={8} onTap={onPigmentTap} />
           <View style={styles.toolsStack}>
             <Brush />
-            <PaletteKnife />
+            <Pressable onPress={onKnifeTap} style={styles.knifePressable}>
+              <PaletteKnife />
+            </Pressable>
           </View>
           <ThumbHole />
         </View>
@@ -864,25 +902,14 @@ const styles = StyleSheet.create({
     height: MIX_BLOB_CANVAS_R * 2,
   },
 
-  // Score + action row (between mix square and warm row)
-  scoreRow: {
+  // Action row (clear, new color) between mix square and warm row
+  actionsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 6,
     marginTop: 6,
     marginBottom: 2,
-  },
-  scoreText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#3D2B11',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: 0.5,
-  },
-  scoreActions: {
-    flexDirection: 'row',
-    gap: 8,
   },
   actionButton: {
     paddingHorizontal: 10,
@@ -895,6 +922,23 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#3D2B11',
     letterSpacing: 0.5,
+  },
+
+  // Swatch score (absolute over swoosh canvas, bottom-right)
+  swatchScoreText: {
+    position: 'absolute',
+    right: 16,
+    bottom: 6,
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#3D2B11',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: 0.5,
+  },
+
+  // Pressable wrapper around the procedural palette knife icon
+  knifePressable: {
+    alignItems: 'flex-start',
   },
 
   // Palette panel
