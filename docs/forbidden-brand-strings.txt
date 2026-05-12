@@ -1,0 +1,32 @@
+# Brand names that must NEVER appear in user-facing strings, in-code constants,
+# in store-listing copy, screenshots, marketing, or anywhere shipped to users.
+#
+# This file is scanned in CI (.github/workflows/ci.yml) and by the `store-readiness`
+# and `reviewer` subagents. Lines starting with # are comments.
+#
+# Format: one brand name per line, case-insensitive whole-word match.
+# Generic pigment names (e.g., "Phthalo Blue", "Cadmium Red Medium") are NOT brand
+# names — they are public-domain Color Index nomenclature used industry-wide.
+
+# Acrylic / professional artist paint manufacturers
+Golden
+GOLDEN
+Liquitex
+Winsor
+Newton
+Sennelier
+Daler-Rowney
+M\.\ Graham
+Utrecht
+Tri-Art
+Lascaux
+Schmincke
+Holbein
+
+# Color reference systems with restrictive licensing
+Pantone
+PANTONE
+RAL
+
+# Color picker / app trademarks (avoid confusion)
+Procreate

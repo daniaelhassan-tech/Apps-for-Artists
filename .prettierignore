@@ -1,0 +1,11 @@
+node_modules
+dist
+build
+.expo
+.turbo
+ios/Pods
+android/build
+android/app/build
+coverage
+pnpm-lock.yaml
+*.lock
