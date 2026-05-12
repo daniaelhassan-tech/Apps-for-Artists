@@ -304,14 +304,15 @@ half4 main(float2 coord) {
   half4 src = brush.eval(coord);
   float lum = src.r * 0.299 + src.g * 0.587 + src.b * 0.114;
 
-  // White-keyed alpha. Luminance below 0.86 = solidly paint; above 0.98 = pure
-  // background; smooth ramp between gives the soft brush taper.
-  float keyed = 1.0 - smoothstep(0.86, 0.98, lum);
+  // White-keyed alpha. Tighter threshold so bright bristle tips stay solidly
+  // opaque (no transparency blend with the canvas behind). Only pixels very
+  // close to pure white drop out, with a narrow soft taper.
+  float keyed = 1.0 - smoothstep(0.93, 0.99, lum);
   float a = keyed * src.a;
 
-  // Brightness from image luminance, mapped to a useful range so shadows
-  // stay readable (don't crush to black) and highlights reach full target.
-  float brightness = clamp(0.45 + (lum / 0.86) * 0.55, 0.45, 1.0);
+  // Brightness from image luminance — normalize against 0.92 so the brightest
+  // non-background pixels reach full target color saturation.
+  float brightness = clamp(0.45 + (lum / 0.92) * 0.55, 0.45, 1.0);
 
   half3 col = half3(paintColor.rgb) * half(brightness);
 
@@ -330,8 +331,9 @@ function PaintBrush({ hex }: { hex: string }) {
     transform: [{ translateY: (1 - enter.value) * 10 }],
   }));
 
-  // Real brush-stroke asset (AI-generated grayscale paint stroke).
-  const brushImage = useImage(require('./assets/brushstroke2.png'));
+  // Real brush-stroke asset — resized to match the viewbox aspect exactly,
+  // so the brush fills the swoosh area without distortion or letterboxing.
+  const brushImage = useImage(require('./assets/brushstroke-display.png'));
 
   const tintShader = useMemo(() => Skia.RuntimeEffect.Make(PAINT_TINT_SKSL), []);
   // Procedural fallback for during-load or asset-loading failure.
@@ -353,12 +355,13 @@ function PaintBrush({ hex }: { hex: string }) {
           <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
             <Shader source={tintShader} uniforms={{ paintColor: rgba as unknown as number[] }}>
               {/* ImageShader provides the brush as the `brush` uniform sampler
-                  to the tint shader above. fit="contain" preserves aspect,
-                  decal tile mode makes out-of-image samples transparent so
-                  the textured canvas shows through the brush margins. */}
+                  to the tint shader above. Image is pre-sized to match the
+                  viewbox aspect (1200x220), so fit="fill" maps it 1:1 without
+                  distortion. Decal tile mode keeps any sample outside bounds
+                  transparent, so the textured canvas shows through. */}
               <ImageShader
                 image={brushImage}
-                fit="contain"
+                fit="fill"
                 rect={{ x: 0, y: 0, width: STROKE_VIEWBOX_W, height: STROKE_VIEWBOX_H }}
                 tx="decal"
                 ty="decal"
