@@ -1001,9 +1001,17 @@ function Screen() {
             </View>
           ) : null}
 
-          {/* Swoosh + recipe overlay. The overlay covers the swoosh area when toggled. */}
+          {/* Swoosh + test daubs + recipe overlay — all share this card area. */}
           <View style={styles.swooshContainer}>
             <PaintBrush hex={target.hex} swatchHex={swatchedHex} swatchScore={swatchedScore} />
+            {/* Test daubs overlaid inside the target's textured cream band. */}
+            {testStrokes.length > 0 ? (
+              <View style={styles.testDaubLayer} pointerEvents="none">
+                {testStrokes.map((ts) => (
+                  <View key={ts.id} style={[styles.testDaub, { backgroundColor: ts.hex }]} />
+                ))}
+              </View>
+            ) : null}
             {showRecipe ? (
               <View style={styles.recipeOverlay} pointerEvents="auto">
                 <View style={styles.recipeHead}>
@@ -1066,24 +1074,21 @@ function Screen() {
                   <Text style={styles.tBtnText}>↻ new color</Text>
                 </Pressable>
               </>
+            ) : dollops.length > 0 ? (
+              <>
+                <Pressable onPress={onClearMix} style={styles.tBtn} hitSlop={6}>
+                  <Text style={styles.tBtnText}>× clear</Text>
+                </Pressable>
+                <Pressable onPress={onNewTarget} style={styles.tBtn} hitSlop={6}>
+                  <Text style={styles.tBtnText}>↻ new color</Text>
+                </Pressable>
+              </>
             ) : (
               <Pressable onPress={onNewTarget} style={[styles.tBtn, styles.tBtnSolo]} hitSlop={6}>
                 <Text style={styles.tBtnText}>↻ new color</Text>
               </Pressable>
             )}
           </View>
-
-          {/* Test daubs — small commit-free mini-strokes laid by the brush. */}
-          {testStrokes.length > 0 ? (
-            <View style={styles.testDaubRow}>
-              {testStrokes.map((ts) => (
-                <View
-                  key={ts.id}
-                  style={[styles.testDaub, { backgroundColor: ts.hex, width: 56 }]}
-                />
-              ))}
-            </View>
-          ) : null}
 
           <View style={styles.paletteShadow}>
             <View style={styles.paletteSurface}>
@@ -1094,14 +1099,6 @@ function Screen() {
                 disabled={phase !== 'placing'}
               />
               <MixingArea dollops={dollops} />
-              {/* Palette-internal actions — just "clear" now, only when dollops present in placing phase. */}
-              {dollops.length > 0 && phase === 'placing' ? (
-                <View style={styles.actionsRow}>
-                  <Pressable onPress={onClearMix} style={styles.actionButton}>
-                    <Text style={styles.actionButtonText}>clear</Text>
-                  </Pressable>
-                </View>
-              ) : null}
               <PigmentRow
                 ids={WARM_IDS}
                 startIndex={4}
@@ -1488,22 +1485,26 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 
-  // Test-daub row — small mini-swooshes the brush lays down without burning the commit.
-  testDaubRow: {
+  // Test-daub layer — small commit-free mini-strokes the brush lays down.
+  // Absolutely positioned inside the swooshContainer so they overlay the
+  // target's textured cream band (not in their own row that shifts layout).
+  testDaubLayer: {
+    position: 'absolute',
+    left: 18,
+    right: 18,
+    bottom: 4,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-start',
     gap: 8,
-    paddingHorizontal: 18,
-    minHeight: 22,
-    marginTop: -4,
-    marginBottom: 2,
+    zIndex: 5,
   },
   testDaub: {
-    height: 18,
+    width: 50,
+    height: 16,
     borderRadius: 4,
     shadowColor: '#000',
-    shadowOpacity: 0.18,
+    shadowOpacity: 0.22,
     shadowOffset: { width: 0, height: 1 },
     shadowRadius: 2,
   },
