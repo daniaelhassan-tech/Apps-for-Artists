@@ -239,27 +239,31 @@ half4 main(float2 coord) {
     return half4(0.0);
   }
 
-  // ---- bristle height field (strongly stretched horizontally) ----
-  float bristle = fbm(float2(uv.x * 7.0, uv.y * 45.0));
+  // ---- bristle height field (thicker, fewer ridges) ----
+  // Lower y-frequency makes each bristle band wider; fewer total bristles
+  // across the stroke height. Reads as a wider, softer brush rather than
+  // a dense fine-tooth brush.
+  float bristle = fbm(float2(uv.x * 5.0, uv.y * 28.0));
 
   // ---- mid-scale paint thickness variation ----
-  float blob = fbm(float2(uv.x * 3.8, uv.y * 6.5));
+  float blob = fbm(float2(uv.x * 3.5, uv.y * 6.0));
 
   // ---- micro-scale pigment grain ----
   float grain = vnoise(float2(uv.x * 220.0, uv.y * 220.0));
 
-  // ---- brightness modulation (subtle lighting on impasto surface) ----
-  // Narrow range: paint reads as one color with tactile texture, not
-  // a chromatic wash. ±6% on bristle, ±4% on blob, ±2.5% on grain.
-  float bristleLight = 0.94 + bristle * 0.12;
-  float blobLight = 0.97 + blob * 0.06;
-  float grainLight = 1.0 + (grain - 0.5) * 0.05;
+  // ---- brightness modulation (a touch more texture than before) ----
+  // ±8% on bristle, ±4.5% on blob, ±3.5% on grain. Still well below the
+  // threshold that reads as "two-tone" but enough to feel tactile.
+  float bristleLight = 0.92 + bristle * 0.16;
+  float blobLight = 0.96 + blob * 0.08;
+  float grainLight = 1.0 + (grain - 0.5) * 0.07;
   float brightness = bristleLight * blobLight * grainLight;
 
-  // ---- edge rim: paint pools / darkens just inside the stroke boundary ----
-  // Subtle — just enough to suggest paint buildup, not a harsh outline.
+  // ---- edge rim: paint pools at the stroke boundary ----
+  // Wider zone and stronger darkening — visible buildup band rather than
+  // a faint nibble. Suggests bristles depositing extra pigment at the rim.
   float edgeDist = max(dy, dx);
-  float rim = smoothstep(0.82, 0.95, edgeDist) * 0.14;
+  float rim = smoothstep(0.74, 0.94, edgeDist) * 0.24;
   brightness = brightness - rim;
 
   // ---- final color: uniform luminance multiplier on the base color ----
