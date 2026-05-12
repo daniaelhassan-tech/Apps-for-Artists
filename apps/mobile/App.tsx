@@ -331,11 +331,13 @@ function PaintBrush({ hex }: { hex: string }) {
     transform: [{ translateY: (1 - enter.value) * 10 }],
   }));
 
-  // Real brush-stroke asset. The transparent-bg variant is ~2.5:1 (narrower
-  // than the swoosh viewbox at 5.45:1), so fit="contain" preserves the
-  // natural brush proportions and centers it; transparent margins show the
-  // canvas texture through decal sampling.
-  const brushImage = useImage(require('./assets/brushstroke-transparent.png'));
+  // Real brush-stroke asset. brushstroke-transparent2.png is the user's
+  // tight-cropped version (567x163, ~3.48:1 aspect) with minimal margin
+  // around the brush. The brush is rendered into a sub-rect anchored at
+  // the top-left of the viewbox, scaled to 75% so the brush sits cleanly
+  // in the upper-left of the swoosh area with canvas tooth visible to
+  // the right and below it.
+  const brushImage = useImage(require('./assets/brushstroke-transparent2.png'));
 
   const tintShader = useMemo(() => Skia.RuntimeEffect.Make(PAINT_TINT_SKSL), []);
   // Procedural fallback for during-load or asset-loading failure.
@@ -356,15 +358,20 @@ function PaintBrush({ hex }: { hex: string }) {
         {brushImage && tintShader ? (
           <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
             <Shader source={tintShader} uniforms={{ paintColor: rgba as unknown as number[] }}>
-              {/* ImageShader provides the brush as the `brush` uniform sampler
-                  to the tint shader above. fit="cover" scales the brush to
-                  fill the viewbox width — for a 2.5:1 source in a 5.45:1
-                  viewbox this scales up ~2x and crops some top/bottom margin.
-                  Brush body stays centered and fills the colored area. */}
+              {/* ImageShader rect anchored at (0,0) and sized to 75% of the
+                  viewbox dimensions, preserving the source image's 3.48:1
+                  aspect. Brush renders in the upper-left of the swoosh area;
+                  decal tile mode keeps the right and bottom margins
+                  transparent so the textured canvas shows through. */}
               <ImageShader
                 image={brushImage}
-                fit="cover"
-                rect={{ x: 0, y: 0, width: STROKE_VIEWBOX_W, height: STROKE_VIEWBOX_H }}
+                fit="contain"
+                rect={{
+                  x: 0,
+                  y: 0,
+                  width: STROKE_VIEWBOX_W * 0.75,
+                  height: STROKE_VIEWBOX_H * 0.75,
+                }}
                 tx="decal"
                 ty="decal"
               />
