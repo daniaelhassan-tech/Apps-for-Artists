@@ -387,7 +387,10 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
                 image={knifeImage}
                 fit="contain"
                 rect={{
-                  x: STROKE_VIEWBOX_W * 0.55,
+                  // Swatch sits horizontal and parallel to the target, slightly
+                  // overlapping its right edge so the two strokes read as a
+                  // tight side-by-side comparison.
+                  x: STROKE_VIEWBOX_W * 0.4,
                   y: 0,
                   width: STROKE_VIEWBOX_W * 0.485,
                   height: STROKE_VIEWBOX_H * 0.485,
