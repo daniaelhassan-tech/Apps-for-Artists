@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { hexToLab, labToHex, SubtractiveMixer, type MixInput } from '@afa/color-engine';
 import { requirePigment } from '@afa/paint-data';
-import { BrushStrokePair, PaintBlob, TexturedSurface } from './canvas';
+import { BrushStrokePair, BrushTool, KnifeTool, PaintBlob, TexturedSurface } from './canvas';
 import { makeTargetHex } from './colors';
 
 // Each row is yellow → green → blue → red. The COOL row uses each color
@@ -185,38 +185,43 @@ function ActionsRow({ hasMix, onClear, onNewTarget }: ActionsRowProps) {
   );
 }
 
-interface PaletteKnifeButtonProps {
-  enabled: boolean;
-  onCommit: () => void;
+interface ToolsStackProps {
+  knifeEnabled: boolean;
+  onKnifeTap: () => void;
 }
 
-function PaletteKnifeButton({ enabled, onCommit }: PaletteKnifeButtonProps) {
+function ToolsStack({ knifeEnabled, onKnifeTap }: ToolsStackProps) {
   return (
-    <button
-      type="button"
-      onClick={() => enabled && onCommit()}
-      disabled={!enabled}
+    <div
       style={{
-        appearance: 'none',
         marginTop: 8,
-        marginBottom: 4,
-        padding: '8px 16px',
-        background: enabled ? '#3D2B11' : 'rgba(61,43,17,0.35)',
-        color: '#F4EFE3',
-        border: 'none',
-        borderRadius: 14,
-        fontSize: 12,
-        fontWeight: 700,
-        letterSpacing: 1,
-        textTransform: 'uppercase',
-        cursor: enabled ? 'pointer' : 'default',
-        alignSelf: 'flex-start',
-        marginLeft: 4,
-        WebkitTapHighlightColor: 'transparent',
+        marginBottom: 2,
+        paddingLeft: 4,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'flex-start',
+        gap: 4,
       }}
     >
-      🎨 palette knife — commit mix
-    </button>
+      <BrushTool />
+      <button
+        type="button"
+        onClick={() => knifeEnabled && onKnifeTap()}
+        disabled={!knifeEnabled}
+        aria-label="Commit mix with palette knife"
+        style={{
+          appearance: 'none',
+          background: 'transparent',
+          border: 'none',
+          padding: 0,
+          margin: 0,
+          cursor: knifeEnabled ? 'pointer' : 'default',
+          WebkitTapHighlightColor: 'transparent',
+        }}
+      >
+        <KnifeTool enabled={knifeEnabled} />
+      </button>
+    </div>
   );
 }
 
@@ -347,7 +352,7 @@ export function App() {
           />
           <PigmentRow ids={WARM_IDS} onTap={onPigmentTap} />
           <PigmentRow ids={NEUTRAL_IDS} onTap={onPigmentTap} />
-          <PaletteKnifeButton enabled={mixInputs.length > 0} onCommit={onKnifeTap} />
+          <ToolsStack knifeEnabled={mixInputs.length > 0} onKnifeTap={onKnifeTap} />
         </div>
 
         <footer
