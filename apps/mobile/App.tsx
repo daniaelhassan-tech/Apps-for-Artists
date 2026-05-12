@@ -1,7 +1,9 @@
 import { requirePigment, type Pigment } from '@afa/paint-data';
 import {
+  BlendColor,
   Canvas,
   Circle,
+  Image as SkiaImage,
   Path,
   RadialGradient,
   Rect,
@@ -9,6 +11,7 @@ import {
   Shader,
   Shadow,
   Skia,
+  useImage,
   vec,
 } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
@@ -287,8 +290,17 @@ function PaintBrush({ hex }: { hex: string }) {
     transform: [{ translateY: (1 - enter.value) * 10 }],
   }));
 
-  const paintShader = useMemo(() => Skia.RuntimeEffect.Make(PAINT_BRUSH_SKSL), []);
+  // Real brush-stroke asset: AI-generated grayscale paint stroke with alpha
+  // channel for the soft brush edges. We tint at runtime via BlendColor with
+  // Multiply mode, so the image's luminance variation (bristle highlights,
+  // valleys, edge buildup) directly modulates the target color — every pixel
+  // of the stroke becomes (image_rgb × paint_rgb), which preserves the
+  // impasto lighting while shifting hue to whatever color we want to match.
+  const brushImage = useImage(require('./assets/brushstroke2.png'));
 
+  // Keep the procedural SkSL as a fallback for during-load and any future
+  // asset-loading issue. Once the PNG is loaded, the image path takes over.
+  const paintShader = useMemo(() => Skia.RuntimeEffect.Make(PAINT_BRUSH_SKSL), []);
   const rgba = useMemo(() => {
     const num = parseInt(hex.slice(1), 16);
     const r = ((num >> 16) & 0xff) / 255;
@@ -301,7 +313,18 @@ function PaintBrush({ hex }: { hex: string }) {
     <Animated.View style={[styles.swooshWrap, animStyle]}>
       <Canvas style={styles.swooshCanvas}>
         <TexturedCanvas width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H} />
-        {paintShader ? (
+        {brushImage ? (
+          <SkiaImage
+            image={brushImage}
+            x={0}
+            y={0}
+            width={STROKE_VIEWBOX_W}
+            height={STROKE_VIEWBOX_H}
+            fit="fill"
+          >
+            <BlendColor color={hex} mode="multiply" />
+          </SkiaImage>
+        ) : paintShader ? (
           <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
             <Shader
               source={paintShader}
