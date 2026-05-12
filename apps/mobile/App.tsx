@@ -670,6 +670,45 @@ function KnifeSmear({
   );
 }
 
+/**
+ * TestDaubLayer — Skia canvas overlay that renders the brush's "test paint"
+ * dabs as mini knife-smears (same Skia tint+mask pattern as the mix area).
+ * Absolute-positioned over the swoosh canvas; matches its dimensions via
+ * StyleSheet.absoluteFill so it shares the target band's coordinate system.
+ */
+function TestDaubLayer({
+  strokes,
+}: {
+  strokes: ReadonlyArray<{
+    id: string;
+    hex: string;
+    x: number;
+    y: number;
+    rot: number;
+    scale: number;
+  }>;
+}) {
+  const knifeImage = useImage(require('./assets/PaletteKnife.png'));
+  const tintShader = useMemo(() => Skia.RuntimeEffect.Make(KNIFE_TINT_SKSL), []);
+  if (strokes.length === 0) return null;
+  return (
+    <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+      {strokes.map((ts) => (
+        <KnifeSmear
+          key={ts.id}
+          hex={ts.hex}
+          x={ts.x}
+          y={ts.y}
+          rot={ts.rot}
+          scale={ts.scale}
+          knifeImage={knifeImage}
+          tintShader={tintShader}
+        />
+      ))}
+    </Canvas>
+  );
+}
+
 function MixingArea({
   dollops,
   onClear,
@@ -884,10 +923,21 @@ function Screen() {
   // mix that produced the target by construction). Toggle via the
   // "+ recipe" / "- hide" button in the target-actions row.
   const [showRecipe, setShowRecipe] = useState(false);
-  // Test daubs — small mini-strokes the player lays via the brush. They
-  // DON'T burn the commit; they're a "try before you commit" affordance.
-  // Keep the last 3 only (FIFO).
-  const [testStrokes, setTestStrokes] = useState<ReadonlyArray<{ id: string; hex: string }>>([]);
+  // Test daubs — small mini knife-smear strokes the player lays via the
+  // brush. They DON'T burn the commit; they're a "try before you commit"
+  // affordance. Each carries its own random position + rotation + scale so
+  // multiple daubs scatter across the target's textured band rather than
+  // stacking in a neat row. Last 5 kept (FIFO).
+  const [testStrokes, setTestStrokes] = useState<
+    ReadonlyArray<{
+      id: string;
+      hex: string;
+      x: number;
+      y: number;
+      rot: number;
+      scale: number;
+    }>
+  >([]);
 
   const targetLab = useMemo(() => hexToLab(target.hex), [target.hex]);
   const targetName = useMemo(() => nameForHex(target.hex), [target.hex]);
@@ -967,8 +1017,20 @@ function Screen() {
     if (mixInputs.length === 0) return;
     const hex = labToHex(mixer.mix(mixInputs));
     setTestStrokes((prev) => {
-      const next = [...prev, { id: `t-${Date.now()}`, hex }];
-      return next.slice(-3); // keep the most recent 3
+      // Scatter across the target band — random x within visible width,
+      // y in the lower half so they sit alongside or below the swoosh,
+      // ±28° rotation, 0.55–0.8 scale so a few can coexist without
+      // crowding. STROKE_HEIGHT_PT is the swoosh canvas height.
+      const ts = {
+        id: `t-${Date.now()}-${Math.random().toFixed(3)}`,
+        hex,
+        x: 50 + Math.random() * (DESIGN_W - 130),
+        y: 22 + Math.random() * (STROKE_HEIGHT_PT - 50),
+        rot: (Math.random() - 0.5) * 56,
+        scale: 0.55 + Math.random() * 0.25,
+      };
+      const next = [...prev, ts];
+      return next.slice(-5); // keep the most recent 5
     });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }, [phase, mixInputs, mixer]);
@@ -1001,6 +1063,7 @@ function Screen() {
   const onClearMix = useCallback(() => {
     if (phase !== 'placing') return;
     setDollops([]);
+    setTestStrokes([]);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }, [phase]);
 
@@ -1023,14 +1086,8 @@ function Screen() {
           {/* Swoosh + test daubs + recipe overlay — all share this card area. */}
           <View style={styles.swooshContainer}>
             <PaintBrush hex={target.hex} swatchHex={swatchedHex} swatchScore={swatchedScore} />
-            {/* Test daubs overlaid inside the target's textured cream band. */}
-            {testStrokes.length > 0 ? (
-              <View style={styles.testDaubLayer} pointerEvents="none">
-                {testStrokes.map((ts) => (
-                  <View key={ts.id} style={[styles.testDaub, { backgroundColor: ts.hex }]} />
-                ))}
-              </View>
-            ) : null}
+            {/* Test daubs — mini knife-smears scattered across the target band. */}
+            <TestDaubLayer strokes={testStrokes} />
             {showRecipe ? (
               <View style={styles.recipeOverlay} pointerEvents="auto">
                 <View style={styles.recipeHead}>
@@ -1516,30 +1573,6 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     opacity: 0.7,
     marginTop: 2,
-  },
-
-  // Test-daub layer — small commit-free mini-strokes the brush lays down.
-  // Absolutely positioned inside the swooshContainer so they overlay the
-  // target's textured cream band (not in their own row that shifts layout).
-  testDaubLayer: {
-    position: 'absolute',
-    left: 18,
-    right: 18,
-    bottom: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    gap: 8,
-    zIndex: 5,
-  },
-  testDaub: {
-    width: 50,
-    height: 16,
-    borderRadius: 4,
-    shadowColor: '#000',
-    shadowOpacity: 0.22,
-    shadowOffset: { width: 0, height: 1 },
-    shadowRadius: 2,
   },
 
   // Palette panel
