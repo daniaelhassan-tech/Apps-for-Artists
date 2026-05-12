@@ -1,5 +1,12 @@
 import { PIGMENTS, type Pigment } from '@afa/paint-data';
-import { Canvas, Circle, RoundedRect, Shadow } from '@shopify/react-native-skia';
+import {
+  Canvas,
+  Circle,
+  RadialGradient,
+  RoundedRect,
+  Shadow,
+  vec,
+} from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
@@ -14,17 +21,39 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-const DOLLOP_RADIUS = 30;
-const DOLLOP_CANVAS = (DOLLOP_RADIUS + 6) * 2;
+const DOLLOP_RADIUS = 26;
+const DOLLOP_CANVAS = (DOLLOP_RADIUS + 8) * 2; // extra space for cast shadow
 const COLUMNS = 4;
-const DOLLOP_ENTER_BASE_DELAY = 280;
-const DOLLOP_ENTER_STAGGER = 55;
+const DOLLOP_ENTER_BASE_DELAY = 240;
+const DOLLOP_ENTER_STAGGER = 50;
+const TARGET_HEIGHT = 92;
 
-/**
- * Quick HSL → hex for target generation. Lives here (not in color-engine)
- * because it's a UI-side convenience for the polish step; the gameplay
- * step will replace this with a target generator inside the color-match mode.
- */
+// ---- color utilities (kept local — pure UI helpers, not gameplay logic) ----
+
+function lightenHex(hex: string, amount: number): string {
+  const num = parseInt(hex.slice(1), 16);
+  const r = (num >> 16) & 0xff;
+  const g = (num >> 8) & 0xff;
+  const b = num & 0xff;
+  const lerp = (v: number) => Math.round(v + (255 - v) * amount);
+  return `#${[lerp(r), lerp(g), lerp(b)]
+    .map((v) => v.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase()}`;
+}
+
+function darkenHex(hex: string, amount: number): string {
+  const num = parseInt(hex.slice(1), 16);
+  const r = (num >> 16) & 0xff;
+  const g = (num >> 8) & 0xff;
+  const b = num & 0xff;
+  const lerp = (v: number) => Math.round(v * (1 - amount));
+  return `#${[lerp(r), lerp(g), lerp(b)]
+    .map((v) => v.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase()}`;
+}
+
 function hslToHex(h: number, s: number, l: number): string {
   const c = (1 - Math.abs(2 * l - 1)) * s;
   const hp = h / 60;
@@ -51,6 +80,60 @@ function makeTargetHex(): string {
   const s = 0.5 + Math.random() * 0.3;
   const l = 0.4 + Math.random() * 0.25;
   return hslToHex(h, s, l);
+}
+
+// ---- paint blob (Skia) ----
+
+interface PaintBlobProps {
+  hex: string;
+}
+
+/**
+ * A 3D-feeling paint dollop drawn with Skia:
+ * - cast shadow on the palette beneath the blob,
+ * - radial gradient from highlight (top-left) through base to shadow (bottom-right),
+ * - soft glossy highlight ellipse, and
+ * - a tiny bright sparkle to suggest a wet specular pinpoint.
+ *
+ * All overlays use rgba alpha — they compose over any base color without
+ * needing color-specific math.
+ */
+function PaintBlob({ hex }: PaintBlobProps) {
+  const { light, base, dark } = useMemo(
+    () => ({
+      light: lightenHex(hex, 0.42),
+      base: hex,
+      dark: darkenHex(hex, 0.32),
+    }),
+    [hex],
+  );
+
+  const cx = DOLLOP_CANVAS / 2;
+  const cy = DOLLOP_CANVAS / 2;
+  const r = DOLLOP_RADIUS;
+
+  return (
+    <Canvas style={styles.dollopCanvas}>
+      {/* Cast shadow beneath blob — warm-brown to harmonize with wood palette. */}
+      <Circle cx={cx + 0.5} cy={cy + 5} r={r * 0.92} color="rgba(70,46,20,0.32)" />
+
+      {/* Main blob with off-center radial gradient. Highlight side: top-left. */}
+      <Circle cx={cx} cy={cy} r={r}>
+        <RadialGradient
+          c={vec(cx - r * 0.3, cy - r * 0.35)}
+          r={r * 1.8}
+          colors={[light, base, dark]}
+          positions={[0, 0.5, 1]}
+        />
+      </Circle>
+
+      {/* Glossy highlight — soft white ellipse near top-left. */}
+      <Circle cx={cx - r * 0.32} cy={cy - r * 0.38} r={r * 0.22} color="rgba(255,255,255,0.55)" />
+
+      {/* Sparkle — tight specular pinpoint for the wet-paint feel. */}
+      <Circle cx={cx - r * 0.4} cy={cy - r * 0.44} r={r * 0.075} color="rgba(255,255,255,0.95)" />
+    </Canvas>
+  );
 }
 
 interface DollopProps {
@@ -85,16 +168,7 @@ function Dollop({ pigment, index }: DollopProps) {
   return (
     <Animated.View style={[styles.dollopCell, animatedStyle]}>
       <Pressable onPressIn={onPressIn} onPressOut={onPressOut} style={styles.dollopPressable}>
-        <Canvas style={styles.dollopCanvas}>
-          <Circle
-            cx={DOLLOP_CANVAS / 2}
-            cy={DOLLOP_CANVAS / 2}
-            r={DOLLOP_RADIUS}
-            color={pigment.masstoneHex}
-          >
-            <Shadow dx={0} dy={2} blur={6} color="rgba(0,0,0,0.22)" inner={false} />
-          </Circle>
-        </Canvas>
+        <PaintBlob hex={pigment.masstoneHex} />
         <Text style={styles.dollopCode} numberOfLines={1}>
           {pigment.ciCode}
         </Text>
@@ -102,6 +176,8 @@ function Dollop({ pigment, index }: DollopProps) {
     </Animated.View>
   );
 }
+
+// ---- target ----
 
 interface TargetCardProps {
   hex: string;
@@ -114,24 +190,27 @@ function TargetCard({ hex }: TargetCardProps) {
   }, [enter]);
   const style = useAnimatedStyle(() => ({
     opacity: enter.value,
-    transform: [{ translateY: (1 - enter.value) * 10 }],
+    transform: [{ translateY: (1 - enter.value) * 8 }],
   }));
 
   return (
     <Animated.View style={[styles.targetWrap, style]}>
-      <Text style={styles.targetLabel}>match this color</Text>
+      <View style={styles.targetHeader}>
+        <Text style={styles.targetLabel}>match this color</Text>
+        <Text style={styles.targetHex}>{hex}</Text>
+      </View>
       <Canvas style={styles.targetCanvas}>
-        <RoundedRect x={0} y={0} width={1200} height={130} r={20} color={hex}>
-          <Shadow dx={0} dy={5} blur={14} color="rgba(0,0,0,0.14)" inner={false} />
+        <RoundedRect x={0} y={0} width={1200} height={TARGET_HEIGHT} r={18} color={hex}>
+          <Shadow dx={0} dy={4} blur={10} color="rgba(0,0,0,0.12)" inner={false} />
         </RoundedRect>
       </Canvas>
-      <Text style={styles.targetHex}>{hex}</Text>
     </Animated.View>
   );
 }
 
+// ---- screen ----
+
 export default function App() {
-  // Target stays fixed for the session; gameplay step will add regenerate logic.
   const target = useMemo(makeTargetHex, []);
 
   return (
@@ -171,44 +250,47 @@ const styles = StyleSheet.create({
   },
   headerWrap: {
     paddingHorizontal: 4,
-    paddingTop: 8,
-    paddingBottom: 12,
+    paddingTop: 4,
+    paddingBottom: 8,
   },
   header: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: '700',
     color: '#1C1C1A',
     letterSpacing: -0.5,
   },
   subheader: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#8A8579',
-    marginTop: 4,
+    marginTop: 2,
   },
   targetWrap: {
-    marginTop: 8,
-    marginBottom: 20,
+    marginTop: 6,
+    marginBottom: 16,
+  },
+  targetHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginBottom: 8,
+    paddingHorizontal: 4,
   },
   targetLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
     color: '#8A8579',
     letterSpacing: 1.2,
     textTransform: 'uppercase',
-    marginBottom: 10,
-    marginLeft: 4,
+  },
+  targetHex: {
+    fontSize: 11,
+    color: '#8A8579',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: 1,
   },
   targetCanvas: {
     width: '100%',
-    height: 130,
-  },
-  targetHex: {
-    fontSize: 12,
-    color: '#8A8579',
-    marginTop: 8,
-    marginLeft: 4,
-    fontVariant: ['tabular-nums'],
-    letterSpacing: 1,
+    height: TARGET_HEIGHT,
   },
   paletteShadow: {
     shadowColor: '#7A5B33',
@@ -216,16 +298,15 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     shadowRadius: 16,
     elevation: 6,
-    borderRadius: 32,
-    marginTop: 4,
+    borderRadius: 28,
     flex: 1,
-    maxHeight: 380,
   },
   paletteSurface: {
     flex: 1,
     backgroundColor: PALETTE_WOOD,
-    borderRadius: 32,
-    padding: 14,
+    borderRadius: 28,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
     overflow: 'hidden',
   },
   dollopGrid: {
@@ -239,6 +320,7 @@ const styles = StyleSheet.create({
     width: `${100 / COLUMNS}%`,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 2,
   },
   dollopPressable: {
     alignItems: 'center',
@@ -249,10 +331,10 @@ const styles = StyleSheet.create({
     height: DOLLOP_CANVAS,
   },
   dollopCode: {
-    fontSize: 10,
+    fontSize: 9,
     color: '#6B4F2C',
     fontWeight: '600',
-    marginTop: 2,
+    marginTop: 0,
     fontVariant: ['tabular-nums'],
     letterSpacing: 0.5,
   },
