@@ -308,9 +308,10 @@ interface DollopProps {
   pigment: Pigment;
   index: number;
   label: string;
+  technicalName?: string;
 }
 
-function Dollop({ pigment, index, label }: DollopProps) {
+function Dollop({ pigment, index, label, technicalName }: DollopProps) {
   const enter = useSharedValue(0);
   const press = useSharedValue(1);
 
@@ -341,6 +342,11 @@ function Dollop({ pigment, index, label }: DollopProps) {
         <Text style={styles.dollopName} numberOfLines={2}>
           {label}
         </Text>
+        {technicalName ? (
+          <Text style={styles.dollopTechnical} numberOfLines={2}>
+            {technicalName}
+          </Text>
+        ) : null}
       </Pressable>
     </Animated.View>
   );
@@ -348,23 +354,20 @@ function Dollop({ pigment, index, label }: DollopProps) {
 
 // ---- color rows ----
 
-function PigmentRow({
-  ids,
-  label,
-  startIndex,
-}: {
-  ids: ReadonlyArray<string>;
-  label: string;
-  startIndex: number;
-}) {
+function PigmentRow({ ids, startIndex }: { ids: ReadonlyArray<string>; startIndex: number }) {
   return (
     <View style={styles.rowSection}>
-      <Text style={styles.rowLabel}>{label}</Text>
       <View style={styles.rowCells}>
         {ids.map((id, i) => {
           const pigment = requirePigment(id);
           return (
-            <Dollop key={id} pigment={pigment} index={startIndex + i} label={displayName(id)} />
+            <Dollop
+              key={id}
+              pigment={pigment}
+              index={startIndex + i}
+              label={displayName(id)}
+              technicalName={pigment.name}
+            />
           );
         })}
       </View>
@@ -525,10 +528,10 @@ function Screen() {
 
       <View style={styles.paletteShadow}>
         <View style={styles.paletteSurface}>
-          <PigmentRow ids={WARM_IDS} label="warm" startIndex={0} />
+          <PigmentRow ids={WARM_IDS} startIndex={0} />
           <MixingArea />
-          <PigmentRow ids={COOL_IDS} label="cool" startIndex={4} />
-          <PigmentRow ids={NEUTRAL_IDS} label="neutrals" startIndex={8} />
+          <PigmentRow ids={COOL_IDS} startIndex={4} />
+          <PigmentRow ids={NEUTRAL_IDS} startIndex={8} />
           <View style={styles.toolsStack}>
             <Brush />
             <PaletteKnife />
@@ -655,18 +658,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
 
-  // Color rows (warm / cool / neutrals)
+  // Color rows
   rowSection: {
     marginVertical: 4,
-  },
-  rowLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#5C3F1E',
-    letterSpacing: 1.6,
-    textTransform: 'uppercase',
-    marginLeft: 4,
-    marginBottom: 2,
   },
   rowCells: {
     flexDirection: 'row',
@@ -696,6 +690,16 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     width: 72,
     minHeight: 24,
+  },
+  dollopTechnical: {
+    fontSize: 8,
+    color: '#6B4F2C',
+    fontStyle: 'italic',
+    textAlign: 'center',
+    width: 72,
+    marginTop: 1,
+    minHeight: 18,
+    lineHeight: 10,
   },
 
   // Tools stacked at bottom
