@@ -708,6 +708,10 @@ function Screen() {
   // the italic name slot stays empty in that common case.
   const [tipIndex, setTipIndex] = useState(() => Math.floor(Math.random() * COLOR_TIPS.length));
   const [hint, setHint] = useState<string | null>(null);
+  // Recipe overlay visibility. Recipe is always available (we know the
+  // mix that produced the target by construction). Toggle via the
+  // "+ recipe" / "- hide" button in the target-actions row.
+  const [showRecipe, setShowRecipe] = useState(false);
 
   const targetLab = useMemo(() => hexToLab(target.hex), [target.hex]);
   const targetName = useMemo(() => nameForHex(target.hex), [target.hex]);
@@ -754,9 +758,20 @@ function Screen() {
     setSwatchedHex(null);
     setSwatchedScore(null);
     setHint(null);
+    setShowRecipe(false);
     setTipIndex(Math.floor(Math.random() * COLOR_TIPS.length));
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   }, [mixer]);
+
+  const onTryAgain = useCallback(() => {
+    // Same target. Reset dollops, swatch, score, hint, recipe overlay.
+    setMixInputs([]);
+    setSwatchedHex(null);
+    setSwatchedScore(null);
+    setHint(null);
+    setShowRecipe(false);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, []);
 
   const onClearMix = useCallback(() => {
     setMixInputs([]);
@@ -777,7 +792,41 @@ function Screen() {
         </View>
       ) : null}
 
-      <PaintBrush hex={target.hex} swatchHex={swatchedHex} swatchScore={swatchedScore} />
+      {/* Swoosh + recipe overlay. The overlay covers the swoosh area when toggled. */}
+      <View style={styles.swooshContainer}>
+        <PaintBrush hex={target.hex} swatchHex={swatchedHex} swatchScore={swatchedScore} />
+        {showRecipe ? (
+          <View style={styles.recipeOverlay} pointerEvents="auto">
+            <View style={styles.recipeHead}>
+              <Text style={styles.recipeTitle}>RECIPE</Text>
+              <Pressable
+                onPress={() => setShowRecipe(false)}
+                style={styles.recipeClose}
+                hitSlop={8}
+              >
+                <Text style={styles.recipeCloseText}>×</Text>
+              </Pressable>
+            </View>
+            <Text style={styles.recipeName} numberOfLines={1}>
+              {targetName ?? 'your color'}
+            </Text>
+            <View style={styles.recipeChips}>
+              {target.recipe.map((part) => {
+                const pigment = requirePigment(part.pigmentId);
+                return (
+                  <View key={part.pigmentId} style={styles.recipeChip}>
+                    <View style={[styles.recipeDot, { backgroundColor: pigment.masstoneHex }]} />
+                    <Text style={styles.recipeChipText} numberOfLines={1}>
+                      {pigment.name}
+                    </Text>
+                    <Text style={styles.recipeChipX}>×{part.grams}</Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+      </View>
 
       {/* Tip bar — contextual hint after commit, otherwise ambient color-theory tip. */}
       <View style={styles.tipBar}>
@@ -786,22 +835,45 @@ function Screen() {
         </Text>
       </View>
 
+      {/* Target-actions row — pill buttons. Layout depends on whether a swatch is committed. */}
+      <View style={styles.targetActions}>
+        {swatchedHex !== null ? (
+          <>
+            <Pressable onPress={onTryAgain} style={styles.tBtn} hitSlop={6}>
+              <Text style={styles.tBtnText}>↺ try again</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setShowRecipe((s) => !s)}
+              style={[styles.tBtn, showRecipe ? styles.tBtnOn : null]}
+              hitSlop={6}
+            >
+              <Text style={[styles.tBtnText, showRecipe ? styles.tBtnTextOn : null]}>
+                {showRecipe ? '– hide' : '+ recipe'}
+              </Text>
+            </Pressable>
+            <Pressable onPress={onNewTarget} style={styles.tBtn} hitSlop={6}>
+              <Text style={styles.tBtnText}>↻ new color</Text>
+            </Pressable>
+          </>
+        ) : (
+          <Pressable onPress={onNewTarget} style={[styles.tBtn, styles.tBtnSolo]} hitSlop={6}>
+            <Text style={styles.tBtnText}>↻ new color</Text>
+          </Pressable>
+        )}
+      </View>
+
       <View style={styles.paletteShadow}>
         <View style={styles.paletteSurface}>
           <PigmentRow ids={COOL_IDS} startIndex={0} onTap={onPigmentTap} />
           <MixingArea mixedHex={mixedHex} />
-          <View style={styles.actionsRow}>
-            {mixInputs.length > 0 ? (
+          {/* Palette-internal actions — just "clear" now, only when dollops present. */}
+          {mixInputs.length > 0 && swatchedHex === null ? (
+            <View style={styles.actionsRow}>
               <Pressable onPress={onClearMix} style={styles.actionButton}>
                 <Text style={styles.actionButtonText}>clear</Text>
               </Pressable>
-            ) : (
-              <View style={{ width: 0 }} />
-            )}
-            <Pressable onPress={onNewTarget} style={styles.actionButton}>
-              <Text style={styles.actionButtonText}>↻ new color</Text>
-            </Pressable>
-          </View>
+            </View>
+          ) : null}
           <PigmentRow ids={WARM_IDS} startIndex={4} onTap={onPigmentTap} />
           <PigmentRow ids={NEUTRAL_IDS} startIndex={8} onTap={onPigmentTap} />
           <View style={styles.toolsStack}>
@@ -920,10 +992,123 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
 
-  // Swoosh
+  // Swoosh — container is the positioning ancestor for the recipe overlay
+  swooshContainer: {
+    position: 'relative',
+  },
   swooshWrap: {
     marginTop: 4,
     marginBottom: 4,
+  },
+
+  // Recipe overlay (covers the swoosh area when "+ recipe" is toggled on)
+  recipeOverlay: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    top: 4,
+    bottom: 4,
+    backgroundColor: 'rgba(244, 239, 227, 0.97)',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  recipeHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  recipeTitle: {
+    fontSize: 10,
+    letterSpacing: 2.2,
+    color: '#8A8579',
+    fontWeight: '600',
+  },
+  recipeClose: {
+    width: 22,
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recipeCloseText: {
+    fontSize: 20,
+    color: '#5C4022',
+    lineHeight: 22,
+    fontWeight: '300',
+  },
+  recipeName: {
+    fontFamily: undefined,
+    fontStyle: 'italic',
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#1C1C1A',
+    marginBottom: 6,
+  },
+  recipeChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  recipeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.6)',
+    borderRadius: 100,
+    paddingLeft: 4,
+    paddingRight: 8,
+    paddingVertical: 4,
+    gap: 5,
+  },
+  recipeDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+  },
+  recipeChipText: {
+    fontSize: 10.5,
+    color: '#3D2B11',
+    fontWeight: '500',
+    maxWidth: 130,
+  },
+  recipeChipX: {
+    fontSize: 10,
+    color: '#8A8579',
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    marginLeft: 2,
+  },
+
+  // Target-actions row (pill buttons, between tip bar and palette)
+  targetActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+  },
+  tBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(60, 45, 25, 0.06)',
+    borderRadius: 100,
+  },
+  tBtnSolo: {
+    backgroundColor: 'transparent',
+    opacity: 0.7,
+  },
+  tBtnOn: {
+    backgroundColor: '#3D2B11',
+  },
+  tBtnText: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#5C4022',
+    letterSpacing: 0.2,
+  },
+  tBtnTextOn: {
+    color: '#F4EFE3',
   },
   swooshCanvas: {
     width: '100%',
