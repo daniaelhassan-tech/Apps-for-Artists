@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { PIGMENTS, getPigment, requirePigment } from '../pigments';
 
 describe('PIGMENTS palette', () => {
-  it('contains exactly the 8 starter pigments', () => {
-    expect(PIGMENTS).toHaveLength(8);
+  it('contains exactly the 12 v0.1 pigments', () => {
+    expect(PIGMENTS).toHaveLength(12);
   });
 
   it('has unique ids', () => {
@@ -32,9 +32,9 @@ describe('PIGMENTS palette', () => {
     }
   });
 
-  it('ciCode matches the Color Index format (P + letter(s) + digits)', () => {
+  it('ciCode matches the Color Index format (P + letter(s) + digits, optional :variant)', () => {
     for (const p of PIGMENTS) {
-      expect(p.ciCode).toMatch(/^P[A-Za-z]+\d+$/);
+      expect(p.ciCode).toMatch(/^P[A-Za-z]+\d+(:\d+)?$/);
     }
   });
 
@@ -48,7 +48,12 @@ describe('PIGMENTS palette', () => {
 describe('pigment lookups', () => {
   it('getPigment returns the pigment for a known id', () => {
     expect(getPigment('PW6')?.name).toBe('Titanium White');
-    expect(getPigment('PB15')?.name).toBe('Phthalo Blue');
+    expect(getPigment('PB15:3')?.name).toBe('Phthalo Blue (Green Shade)');
+  });
+
+  it('getPigment handles colon-suffix Color Index variants', () => {
+    expect(getPigment('PB15:0')?.name).toBe('Phthalo Blue (Red Shade)');
+    expect(getPigment('PW6:1')?.name).toBe('Titan Buff');
   });
 
   it('getPigment returns undefined for an unknown id', () => {
@@ -60,6 +65,6 @@ describe('pigment lookups', () => {
   });
 
   it('requirePigment returns the pigment for a known id', () => {
-    expect(requirePigment('PY35').name).toBe('Cadmium Yellow Medium');
+    expect(requirePigment('PY154').name).toBe('Benzimidazolone Yellow Medium');
   });
 });

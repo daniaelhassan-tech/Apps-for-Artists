@@ -1,53 +1,42 @@
 import type { Pigment } from './types';
 
 /**
- * Starter palette of 8 widely-used pigments. Names and Color Index codes are
- * generic industry-wide identifiers (public domain). Masstone hex values are
- * approximations adequate for the v0.1 NaiveRGBMixer. Reflectance curves are
- * deferred until the KubelkaMunkMixer ships.
+ * v0.1 palette of 12 pigments, modeled on a common 12-tube professional acrylic
+ * starter set. All names and Color Index codes are generic industry-wide
+ * identifiers (public domain) — no brand names appear anywhere.
  *
- * Sources for masstone approximations: handprint.com (Bruce MacEvoy), Color
- * Index database. All values are factual reference data, not brand-specific.
+ * Masstone hex values are approximations adequate for the NaiveRGBMixer.
+ * They'll be replaced by spectral reflectance curves when KubelkaMunkMixer
+ * lands. Sources for approximations: handprint.com (Bruce MacEvoy), Color
+ * Index database, published pigment swatches.
+ *
+ * Color Index notation: PB15:3, PW6:1, etc. — the colon-suffix denotes a
+ * specific crystalline form or variant of the base pigment. Standard
+ * nomenclature; not brand-specific.
  */
 export const PIGMENTS: readonly Pigment[] = [
   {
-    id: 'PW6',
-    name: 'Titanium White',
-    ciCode: 'PW6',
-    masstoneHex: '#F8F8F4',
-    opacity: 'opaque',
-    reflectance: null,
-  },
-  {
-    id: 'PBk11',
-    name: 'Mars Black',
-    ciCode: 'PBk11',
-    masstoneHex: '#1B1B1A',
-    opacity: 'opaque',
-    reflectance: null,
-  },
-  {
-    id: 'PY35',
-    name: 'Cadmium Yellow Medium',
-    ciCode: 'PY35',
-    masstoneHex: '#FFCB05',
-    opacity: 'opaque',
-    reflectance: null,
-  },
-  {
-    id: 'PY3',
-    name: 'Hansa Yellow Light',
-    ciCode: 'PY3',
-    masstoneHex: '#F9E11F',
+    id: 'PY175',
+    name: 'Benzimidazolone Yellow Light',
+    ciCode: 'PY175',
+    masstoneHex: '#FAEC1F',
     opacity: 'semiOpaque',
     reflectance: null,
   },
   {
-    id: 'PR108',
-    name: 'Cadmium Red Medium',
-    ciCode: 'PR108',
-    masstoneHex: '#D02830',
-    opacity: 'opaque',
+    id: 'PY154',
+    name: 'Benzimidazolone Yellow Medium',
+    ciCode: 'PY154',
+    masstoneHex: '#FBC916',
+    opacity: 'semiOpaque',
+    reflectance: null,
+  },
+  {
+    id: 'PR112',
+    name: 'Naphthol Red Light',
+    ciCode: 'PR112',
+    masstoneHex: '#D63B2C',
+    opacity: 'semiOpaque',
     reflectance: null,
   },
   {
@@ -59,19 +48,67 @@ export const PIGMENTS: readonly Pigment[] = [
     reflectance: null,
   },
   {
-    id: 'PB15',
-    name: 'Phthalo Blue',
-    ciCode: 'PB15',
-    masstoneHex: '#0E1B45',
+    id: 'PB15:0',
+    name: 'Phthalo Blue (Red Shade)',
+    ciCode: 'PB15:0',
+    masstoneHex: '#0F1B45',
     opacity: 'transparent',
     reflectance: null,
   },
   {
-    id: 'PB29',
-    name: 'Ultramarine Blue',
-    ciCode: 'PB29',
-    masstoneHex: '#1F2D77',
+    id: 'PB15:3',
+    name: 'Phthalo Blue (Green Shade)',
+    ciCode: 'PB15:3',
+    masstoneHex: '#0E2B60',
+    opacity: 'transparent',
+    reflectance: null,
+  },
+  {
+    id: 'PG7',
+    name: 'Phthalo Green (Blue Shade)',
+    ciCode: 'PG7',
+    masstoneHex: '#004C3B',
+    opacity: 'transparent',
+    reflectance: null,
+  },
+  {
+    id: 'PG36',
+    name: 'Phthalo Green (Yellow Shade)',
+    ciCode: 'PG36',
+    masstoneHex: '#2B6E37',
+    opacity: 'transparent',
+    reflectance: null,
+  },
+  {
+    id: 'PBr7',
+    name: 'Raw Umber',
+    ciCode: 'PBr7',
+    masstoneHex: '#6B4423',
     opacity: 'semiOpaque',
+    reflectance: null,
+  },
+  {
+    id: 'PW6:1',
+    name: 'Titan Buff',
+    ciCode: 'PW6:1',
+    masstoneHex: '#E0D6BC',
+    opacity: 'opaque',
+    reflectance: null,
+  },
+  {
+    id: 'PBk7',
+    name: 'Carbon Black',
+    ciCode: 'PBk7',
+    masstoneHex: '#0D0D0D',
+    opacity: 'opaque',
+    reflectance: null,
+  },
+  {
+    id: 'PW6',
+    name: 'Titanium White',
+    ciCode: 'PW6',
+    masstoneHex: '#F8F8F4',
+    opacity: 'opaque',
     reflectance: null,
   },
 ];
