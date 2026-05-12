@@ -770,20 +770,20 @@ function Screen() {
         <Text style={styles.header}>Apps for Artists</Text>
       </View>
 
-      {/* Target name — italic, only visible when target hex maps to a known reference. */}
+      {/* Target name — italic, only rendered when target hex maps to a known reference. */}
       {targetName ? (
         <View style={styles.targetNameRow}>
           <Text style={styles.targetName}>{targetName}</Text>
         </View>
-      ) : (
-        <View style={styles.targetNameRow} />
-      )}
+      ) : null}
 
       <PaintBrush hex={target.hex} swatchHex={swatchedHex} swatchScore={swatchedScore} />
 
       {/* Tip bar — contextual hint after commit, otherwise ambient color-theory tip. */}
       <View style={styles.tipBar}>
-        <Text style={hint ? styles.hintText : styles.tipText}>{hint ?? COLOR_TIPS[tipIndex]}</Text>
+        <Text style={hint ? styles.hintText : styles.tipText} numberOfLines={2}>
+          {hint ?? COLOR_TIPS[tipIndex]}
+        </Text>
       </View>
 
       <View style={styles.paletteShadow}>
@@ -877,52 +877,53 @@ const styles = StyleSheet.create({
   // Target name (italic, shown only when target maps to a named reference)
   targetNameRow: {
     paddingHorizontal: 20,
-    paddingTop: 4,
-    paddingBottom: 2,
-    minHeight: 24,
+    paddingTop: 2,
+    paddingBottom: 0,
     alignItems: 'flex-start',
-    justifyContent: 'center',
   },
   targetName: {
-    fontSize: 18,
+    fontSize: 17,
     fontStyle: 'italic',
     fontWeight: '500',
     color: '#1C1C1A',
     letterSpacing: 0.1,
+    lineHeight: 22,
   },
 
   // Tip bar (rotating ambient color-theory tip OR contextual post-commit hint)
+  // Tight by design — eats minimum vertical so the palette panel stays in frame.
   tipBar: {
     marginHorizontal: 16,
-    marginTop: 4,
-    marginBottom: 4,
-    minHeight: 30,
+    marginTop: 0,
+    marginBottom: 2,
+    minHeight: 18,
+    maxHeight: 36,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,
   },
   tipText: {
-    fontSize: 13,
+    fontSize: 12,
     fontStyle: 'italic',
     color: '#5C4022',
     textAlign: 'center',
     opacity: 0.78,
-    lineHeight: 17,
+    lineHeight: 15,
   },
   hintText: {
-    fontSize: 13,
+    fontSize: 12,
     fontStyle: 'italic',
     fontWeight: '500',
     color: '#3D2B11',
     textAlign: 'center',
     opacity: 1,
-    lineHeight: 17,
+    lineHeight: 15,
   },
 
   // Swoosh
   swooshWrap: {
-    marginTop: 6,
-    marginBottom: 10,
+    marginTop: 4,
+    marginBottom: 4,
   },
   swooshCanvas: {
     width: '100%',
