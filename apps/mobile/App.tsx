@@ -1,9 +1,8 @@
 import { requirePigment, type Pigment } from '@afa/paint-data';
 import {
-  BlendColor,
   Canvas,
   Circle,
-  Image as SkiaImage,
+  ImageShader,
   Path,
   RadialGradient,
   Rect,
@@ -280,6 +279,47 @@ half4 main(float2 coord) {
 }
 `;
 
+/**
+ * Tint shader for the AI-generated brush stroke PNG.
+ *
+ * Reads a child shader (the brush image) and produces tinted, alpha-keyed
+ * paint:
+ *   - Chroma-keys white → transparent. The PNG has a white background
+ *     (even though RGBA, the alpha channel was opaque-white), so a plain
+ *     Multiply blend tinted the whole rectangle. Computing alpha from
+ *     luminance gives us paint only where the image is darker than white.
+ *   - Brightness from image luminance modulates the target color, so the
+ *     bristle highlights / shadows / edge buildup baked into the PNG come
+ *     through as bright/dark variations of the target hue.
+ *   - Soft edge: smoothstep on luminance gives a gentle transparency ramp
+ *     where bristles fade off, matching the brush's natural taper.
+ *
+ * Outputs pre-multiplied alpha as Skia expects.
+ */
+const PAINT_TINT_SKSL = `
+uniform shader brush;
+uniform float4 paintColor;
+
+half4 main(float2 coord) {
+  half4 src = brush.eval(coord);
+  float lum = src.r * 0.299 + src.g * 0.587 + src.b * 0.114;
+
+  // White-keyed alpha. Luminance below 0.86 = solidly paint; above 0.98 = pure
+  // background; smooth ramp between gives the soft brush taper.
+  float keyed = 1.0 - smoothstep(0.86, 0.98, lum);
+  float a = keyed * src.a;
+
+  // Brightness from image luminance, mapped to a useful range so shadows
+  // stay readable (don't crush to black) and highlights reach full target.
+  float brightness = clamp(0.45 + (lum / 0.86) * 0.55, 0.45, 1.0);
+
+  half3 col = half3(paintColor.rgb) * half(brightness);
+
+  // Pre-multiplied alpha output.
+  return half4(col * half(a), half(a));
+}
+`;
+
 function PaintBrush({ hex }: { hex: string }) {
   const enter = useSharedValue(0);
   useEffect(() => {
@@ -290,17 +330,13 @@ function PaintBrush({ hex }: { hex: string }) {
     transform: [{ translateY: (1 - enter.value) * 10 }],
   }));
 
-  // Real brush-stroke asset: AI-generated grayscale paint stroke with alpha
-  // channel for the soft brush edges. We tint at runtime via BlendColor with
-  // Multiply mode, so the image's luminance variation (bristle highlights,
-  // valleys, edge buildup) directly modulates the target color — every pixel
-  // of the stroke becomes (image_rgb × paint_rgb), which preserves the
-  // impasto lighting while shifting hue to whatever color we want to match.
+  // Real brush-stroke asset (AI-generated grayscale paint stroke).
   const brushImage = useImage(require('./assets/brushstroke2.png'));
 
-  // Keep the procedural SkSL as a fallback for during-load and any future
-  // asset-loading issue. Once the PNG is loaded, the image path takes over.
+  const tintShader = useMemo(() => Skia.RuntimeEffect.Make(PAINT_TINT_SKSL), []);
+  // Procedural fallback for during-load or asset-loading failure.
   const paintShader = useMemo(() => Skia.RuntimeEffect.Make(PAINT_BRUSH_SKSL), []);
+
   const rgba = useMemo(() => {
     const num = parseInt(hex.slice(1), 16);
     const r = ((num >> 16) & 0xff) / 255;
@@ -313,17 +349,22 @@ function PaintBrush({ hex }: { hex: string }) {
     <Animated.View style={[styles.swooshWrap, animStyle]}>
       <Canvas style={styles.swooshCanvas}>
         <TexturedCanvas width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H} />
-        {brushImage ? (
-          <SkiaImage
-            image={brushImage}
-            x={0}
-            y={0}
-            width={STROKE_VIEWBOX_W}
-            height={STROKE_VIEWBOX_H}
-            fit="fill"
-          >
-            <BlendColor color={hex} mode="multiply" />
-          </SkiaImage>
+        {brushImage && tintShader ? (
+          <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
+            <Shader source={tintShader} uniforms={{ paintColor: rgba as unknown as number[] }}>
+              {/* ImageShader provides the brush as the `brush` uniform sampler
+                  to the tint shader above. fit="contain" preserves aspect,
+                  decal tile mode makes out-of-image samples transparent so
+                  the textured canvas shows through the brush margins. */}
+              <ImageShader
+                image={brushImage}
+                fit="contain"
+                rect={{ x: 0, y: 0, width: STROKE_VIEWBOX_W, height: STROKE_VIEWBOX_H }}
+                tx="decal"
+                ty="decal"
+              />
+            </Shader>
+          </Rect>
         ) : paintShader ? (
           <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
             <Shader
