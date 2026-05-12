@@ -444,9 +444,10 @@ interface DollopProps {
   index: number;
   label: string;
   onTap?: (pigmentId: string) => void;
+  disabled?: boolean;
 }
 
-function Dollop({ pigment, index, label, onTap }: DollopProps) {
+function Dollop({ pigment, index, label, onTap, disabled }: DollopProps) {
   const enter = useSharedValue(0);
   const press = useSharedValue(1);
 
@@ -458,11 +459,12 @@ function Dollop({ pigment, index, label, onTap }: DollopProps) {
   }, [enter, index]);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    opacity: enter.value,
+    opacity: enter.value * (disabled ? 0.5 : 1),
     transform: [{ scale: 0.7 + 0.3 * enter.value }, { scale: press.value }],
   }));
 
   const onPressIn = () => {
+    if (disabled) return;
     press.value = withSpring(0.9, { damping: 16, stiffness: 320 });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
@@ -470,6 +472,7 @@ function Dollop({ pigment, index, label, onTap }: DollopProps) {
     press.value = withSpring(1, { damping: 14, stiffness: 200 });
   };
   const onPress = () => {
+    if (disabled) return;
     onTap?.(pigment.id);
   };
 
@@ -480,6 +483,7 @@ function Dollop({ pigment, index, label, onTap }: DollopProps) {
         onPressOut={onPressOut}
         onPress={onPress}
         style={styles.dollopPressable}
+        disabled={disabled}
       >
         <PaintBlob hex={pigment.masstoneHex} />
         <Text style={styles.dollopName} numberOfLines={3}>
@@ -496,10 +500,12 @@ function PigmentRow({
   ids,
   startIndex,
   onTap,
+  disabled,
 }: {
   ids: ReadonlyArray<string>;
   startIndex: number;
   onTap?: (pigmentId: string) => void;
+  disabled?: boolean;
 }) {
   return (
     <View style={styles.rowSection}>
@@ -513,6 +519,7 @@ function PigmentRow({
               index={startIndex + i}
               label={pigment.name}
               onTap={onTap}
+              disabled={disabled}
             />
           );
         })}
@@ -820,6 +827,11 @@ function Screen() {
   // Target is a real-world color produced by mixing a random recipe through
   // the engine — achievable by construction, recipe known by construction.
   const [target, setTarget] = useState<RandomTarget>(() => pickRandomAchievableTarget(mixer));
+  // Three-phase gameplay state. `placing` — player adds dollops. `mixing` —
+  // brief transient during the knife-commit animation (a no-op currently;
+  // slice 7 makes this a cinematic ~2.2s figure-8 sweep). `revealed` —
+  // swatch laid down, score + hint shown, pigments and knife disabled.
+  const [phase, setPhase] = useState<'placing' | 'mixing' | 'revealed'>('placing');
   // Dollops are the source of truth for the placement phase. Each dollop is
   // a pigment cluster of one or more knife-smear stamps. The mixer consumes
   // the derived (pigmentId, grams = stamp count) view of these.
@@ -862,46 +874,57 @@ function Screen() {
     return labToHex(mixer.mix(mixInputs));
   }, [mixInputs, mixer]);
 
-  const onPigmentTap = useCallback((pigmentId: string) => {
-    setDollops((prev) => {
-      const existing = prev.find((d) => d.pigmentId === pigmentId);
-      const offsets = makeStampOffsets(existing ? existing.stamps.length : 0);
-      const stamp: Stamp = {
-        id: `s-${Date.now()}-${Math.random().toFixed(4)}`,
-        ...offsets,
-      };
-      if (existing) {
-        return prev.map((d) =>
-          d.pigmentId === pigmentId ? { ...d, stamps: [...d.stamps, stamp] } : d,
-        );
-      }
-      const pigment = requirePigment(pigmentId);
-      const center = pickClusterCenter(prev);
-      return [
-        ...prev,
-        {
-          pigmentId,
-          hex: pigment.masstoneHex,
-          x: center.x,
-          y: center.y,
-          stamps: [stamp],
-        },
-      ];
-    });
-  }, []);
+  const onPigmentTap = useCallback(
+    (pigmentId: string) => {
+      if (phase !== 'placing') return;
+      setDollops((prev) => {
+        const existing = prev.find((d) => d.pigmentId === pigmentId);
+        const offsets = makeStampOffsets(existing ? existing.stamps.length : 0);
+        const stamp: Stamp = {
+          id: `s-${Date.now()}-${Math.random().toFixed(4)}`,
+          ...offsets,
+        };
+        if (existing) {
+          return prev.map((d) =>
+            d.pigmentId === pigmentId ? { ...d, stamps: [...d.stamps, stamp] } : d,
+          );
+        }
+        const pigment = requirePigment(pigmentId);
+        const center = pickClusterCenter(prev);
+        return [
+          ...prev,
+          {
+            pigmentId,
+            hex: pigment.masstoneHex,
+            x: center.x,
+            y: center.y,
+            stamps: [stamp],
+          },
+        ];
+      });
+    },
+    [phase],
+  );
 
   const onKnifeTap = useCallback(() => {
+    if (phase !== 'placing') return;
     if (mixInputs.length === 0) return;
     const lab = mixer.mix(mixInputs);
     const newSwatchHex = labToHex(lab);
+    // Slice 7 will insert a ~2.2s cinematic mix here. For now we transition
+    // through 'mixing' for one tick so any phase-gated UI gets a chance to
+    // react, then land in 'revealed'.
+    setPhase('mixing');
     setSwatchedHex(newSwatchHex);
     setSwatchedScore(mixer.score(targetLab, lab));
     setHint(suggestHint(target.hex, newSwatchHex));
+    setPhase('revealed');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-  }, [mixInputs, mixer, targetLab, target.hex]);
+  }, [phase, mixInputs, mixer, targetLab, target.hex]);
 
   const onNewTarget = useCallback(() => {
     setTarget((cur) => pickRandomAchievableTarget(mixer, { excludeHex: cur.hex }));
+    setPhase('placing');
     setDollops([]);
     setSwatchedHex(null);
     setSwatchedScore(null);
@@ -913,6 +936,7 @@ function Screen() {
 
   const onTryAgain = useCallback(() => {
     // Same target. Reset dollops, swatch, score, hint, recipe overlay.
+    setPhase('placing');
     setDollops([]);
     setSwatchedHex(null);
     setSwatchedScore(null);
@@ -922,9 +946,10 @@ function Screen() {
   }, []);
 
   const onClearMix = useCallback(() => {
+    if (phase !== 'placing') return;
     setDollops([]);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }, []);
+  }, [phase]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
@@ -983,9 +1008,9 @@ function Screen() {
         </Text>
       </View>
 
-      {/* Target-actions row — pill buttons. Layout depends on whether a swatch is committed. */}
+      {/* Target-actions row — pill buttons. Layout depends on phase. */}
       <View style={styles.targetActions}>
-        {swatchedHex !== null ? (
+        {phase === 'revealed' ? (
           <>
             <Pressable onPress={onTryAgain} style={styles.tBtn} hitSlop={6}>
               <Text style={styles.tBtnText}>↺ try again</Text>
@@ -1012,21 +1037,43 @@ function Screen() {
 
       <View style={styles.paletteShadow}>
         <View style={styles.paletteSurface}>
-          <PigmentRow ids={COOL_IDS} startIndex={0} onTap={onPigmentTap} />
+          <PigmentRow
+            ids={COOL_IDS}
+            startIndex={0}
+            onTap={onPigmentTap}
+            disabled={phase !== 'placing'}
+          />
           <MixingArea dollops={dollops} />
-          {/* Palette-internal actions — just "clear" now, only when dollops present. */}
-          {mixInputs.length > 0 && swatchedHex === null ? (
+          {/* Palette-internal actions — just "clear" now, only when dollops present in placing phase. */}
+          {dollops.length > 0 && phase === 'placing' ? (
             <View style={styles.actionsRow}>
               <Pressable onPress={onClearMix} style={styles.actionButton}>
                 <Text style={styles.actionButtonText}>clear</Text>
               </Pressable>
             </View>
           ) : null}
-          <PigmentRow ids={WARM_IDS} startIndex={4} onTap={onPigmentTap} />
-          <PigmentRow ids={NEUTRAL_IDS} startIndex={8} onTap={onPigmentTap} />
+          <PigmentRow
+            ids={WARM_IDS}
+            startIndex={4}
+            onTap={onPigmentTap}
+            disabled={phase !== 'placing'}
+          />
+          <PigmentRow
+            ids={NEUTRAL_IDS}
+            startIndex={8}
+            onTap={onPigmentTap}
+            disabled={phase !== 'placing'}
+          />
           <View style={styles.toolsStack}>
             <Brush />
-            <Pressable onPress={onKnifeTap} style={styles.knifePressable}>
+            <Pressable
+              onPress={onKnifeTap}
+              style={[
+                styles.knifePressable,
+                phase !== 'placing' || dollops.length === 0 ? styles.knifeDisabled : null,
+              ]}
+              disabled={phase !== 'placing' || dollops.length === 0}
+            >
               <PaletteKnife />
             </Pressable>
           </View>
@@ -1330,6 +1377,9 @@ const styles = StyleSheet.create({
   // Pressable wrapper around the procedural palette knife icon
   knifePressable: {
     alignItems: 'flex-start',
+  },
+  knifeDisabled: {
+    opacity: 0.45,
   },
 
   // Palette panel
