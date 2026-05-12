@@ -6,7 +6,9 @@ import {
   RadialGradient,
   Rect,
   RoundedRect,
+  Shader,
   Shadow,
+  Skia,
   vec,
 } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
@@ -31,9 +33,9 @@ const DOLLOP_CANVAS = (DOLLOP_RADIUS + 6) * 2;
 
 const STROKE_VIEWBOX_W = 1200;
 const STROKE_VIEWBOX_H = 220;
-const STROKE_HEIGHT_PT = 120;
+const STROKE_HEIGHT_PT = 116;
 
-const MIX_SQUARE = 240;
+const MIX_SQUARE = 220;
 
 const TOOL_CANVAS_W = 200;
 const TOOL_CANVAS_H = 34;
@@ -172,89 +174,81 @@ function TexturedCanvas({
   );
 }
 
-// ---- brush-stroke target ----
-
-interface Bristle {
-  startX: number;
-  startY: number;
-  endX: number;
-  endY: number;
-  color: string;
-  width: number;
-}
+// ---- brush-stroke target (procedural SkSL shader) ----
 
 /**
- * Build a horizontal brush stroke as a stack of individual bristle lines.
- * Each bristle has its own opacity, slight color variation, and small
- * positional jitter — collectively they read as a single layered paint
- * stroke with canvas tooth showing through at low-opacity bristles.
- *
- * Vertical edge falloff (less paint at the top and bottom of the brush)
- * is shaped by a soft bell curve. Horizontal endpoint jitter creates
- * the soft brush-on / brush-off feathering at the stroke ends.
+ * SkSL fragment shader that renders a horizontal brush stroke at the
+ * target paint color. Two octaves of noise: one anisotropic (stretched
+ * horizontally) for bristle direction, one larger-scale for paint
+ * thickness variation. A smoothstep mask shapes the stroke's vertical
+ * and horizontal edges. The final alpha is the product of mask and
+ * thickness, so where paint is thin OR near the stroke edge, the
+ * underlying canvas tooth (rendered separately beneath) shows through.
  */
-function buildBristles(width: number, height: number, hex: string, seed: number): Bristle[] {
-  const rng = makeRng(seed);
-  const num = parseInt(hex.slice(1), 16);
-  const r = (num >> 16) & 0xff;
-  const g = (num >> 8) & 0xff;
-  const b = num & 0xff;
+const PAINT_BRUSH_SKSL = `
+uniform float2 size;
+uniform float4 paintColor;
 
-  const brushH = height * 0.78;
-  const yTop = (height - brushH) / 2;
-  const SPACING = 2.6;
-  const count = Math.floor(brushH / SPACING);
-
-  const result: Bristle[] = [];
-  for (let i = 0; i < count; i++) {
-    const baseY = yTop + (i + 0.5) * SPACING + (rng() - 0.5) * 1.5;
-    const yNorm = (baseY - yTop) / brushH;
-    // Bell-curve falloff: 1.0 at middle of brush, 0.0 at top/bottom edges.
-    const verticalEdge = 4 * yNorm * (1 - yNorm);
-    const verticalFactor = Math.pow(Math.max(0, verticalEdge), 0.55);
-
-    const startX = width * 0.04 + rng() * width * 0.07;
-    const endX = width * 0.96 - rng() * width * 0.07;
-    const startY = baseY + (rng() - 0.5) * 0.6;
-    const endY = baseY + (rng() - 0.5) * 0.6;
-
-    const baseOpacity = 0.38 + rng() * 0.48;
-    const opacity = baseOpacity * verticalFactor;
-    if (opacity < 0.03) continue;
-
-    // Per-bristle tonal variation: ~12% lighter streaks, ~12% darker streaks.
-    let dr = 0;
-    let dg = 0;
-    let db = 0;
-    const variation = rng();
-    if (variation < 0.12) {
-      const amt = 22 + rng() * 28;
-      dr = amt;
-      dg = amt;
-      db = amt;
-    } else if (variation < 0.24) {
-      const amt = 18 + rng() * 22;
-      dr = -amt;
-      dg = -amt;
-      db = -amt;
-    }
-    const cr = Math.max(0, Math.min(255, r + dr));
-    const cg = Math.max(0, Math.min(255, g + dg));
-    const cb = Math.max(0, Math.min(255, b + db));
-
-    result.push({
-      startX,
-      startY,
-      endX,
-      endY,
-      color: `rgba(${cr},${cg},${cb},${opacity.toFixed(2)})`,
-      width: 1.4 + rng() * 1.0,
-    });
-  }
-  return result;
+float hash21(float2 p) {
+  return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
 }
 
-function PaintStroke({ hex }: { hex: string }) {
+float vnoise(float2 p) {
+  float2 i = floor(p);
+  float2 f = fract(p);
+  float2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i);
+  float b = hash21(i + float2(1.0, 0.0));
+  float c = hash21(i + float2(0.0, 1.0));
+  float d = hash21(i + float2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float fbm(float2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * vnoise(p);
+    p = p * 2.07;
+    a = a * 0.5;
+  }
+  return v;
+}
+
+half4 main(float2 coord) {
+  float2 uv = coord / size;
+
+  // Anisotropic bristle texture: noise stretched horizontally.
+  float bristle = fbm(float2(uv.x * 7.0, uv.y * 38.0));
+
+  // Larger-scale paint thickness variation.
+  float blob = fbm(float2(uv.x * 3.2, uv.y * 5.8));
+
+  // Stroke shape mask: vertical fade (top/bottom of brush) + horizontal fade
+  // (brush-on / brush-off at left/right ends).
+  float dy = abs(uv.y - 0.5) * 2.0;
+  float yMask = 1.0 - smoothstep(0.40, 1.0, dy);
+  float dx = abs(uv.x - 0.5) * 2.0;
+  float xMask = 1.0 - smoothstep(0.85, 1.0, dx);
+  float mask = yMask * xMask;
+
+  // Paint thickness: mix of blob (large-scale) and bristle (small-scale).
+  float thickness = mix(0.40, 1.0, blob * 0.65 + bristle * 0.35);
+
+  // Edges of the bristle pattern fade out further, so canvas tooth shows
+  // through more in low-paint streaks.
+  float alpha = mask * thickness;
+
+  // Slight per-pixel color variation modulated by bristle, gives subtle
+  // tonal life rather than a flat color.
+  float colorVar = 0.88 + 0.14 * bristle;
+  half3 col = half3(paintColor.rgb) * half(colorVar);
+
+  return half4(col, half(alpha));
+}
+`;
+
+function PaintBrush({ hex }: { hex: string }) {
   const enter = useSharedValue(0);
   useEffect(() => {
     enter.value = withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) });
@@ -264,35 +258,31 @@ function PaintStroke({ hex }: { hex: string }) {
     transform: [{ translateY: (1 - enter.value) * 10 }],
   }));
 
-  // Hash the target hex so each color gets a stable but unique bristle pattern.
-  const seed = useMemo(() => {
-    let h = 0;
-    for (let i = 0; i < hex.length; i++) h = (Math.imul(h, 31) + hex.charCodeAt(i)) | 0;
-    return h;
-  }, [hex]);
+  const paintShader = useMemo(() => Skia.RuntimeEffect.Make(PAINT_BRUSH_SKSL), []);
 
-  const bristles = useMemo(
-    () => buildBristles(STROKE_VIEWBOX_W, STROKE_VIEWBOX_H, hex, seed),
-    [hex, seed],
-  );
+  const rgba = useMemo(() => {
+    const num = parseInt(hex.slice(1), 16);
+    const r = ((num >> 16) & 0xff) / 255;
+    const g = ((num >> 8) & 0xff) / 255;
+    const b = (num & 0xff) / 255;
+    return [r, g, b, 1] as const;
+  }, [hex]);
 
   return (
     <Animated.View style={[styles.swooshWrap, animStyle]}>
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionLabel}>match this color</Text>
-        <Text style={styles.sectionMeta}>{hex}</Text>
-      </View>
       <Canvas style={styles.swooshCanvas}>
         <TexturedCanvas width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H} />
-        {bristles.map((b, i) => (
-          <Path
-            key={i}
-            path={`M ${b.startX.toFixed(1)} ${b.startY.toFixed(1)} L ${b.endX.toFixed(1)} ${b.endY.toFixed(1)}`}
-            color={b.color}
-            style="stroke"
-            strokeWidth={b.width}
-          />
-        ))}
+        {paintShader ? (
+          <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
+            <Shader
+              source={paintShader}
+              uniforms={{
+                size: [STROKE_VIEWBOX_W, STROKE_VIEWBOX_H],
+                paintColor: rgba as unknown as number[],
+              }}
+            />
+          </Rect>
+        ) : null}
       </Canvas>
     </Animated.View>
   );
@@ -375,18 +365,9 @@ function Dollop({ pigment, index, label }: DollopProps) {
 
 // ---- color rows ----
 
-function PigmentRow({
-  ids,
-  category,
-  startIndex,
-}: {
-  ids: ReadonlyArray<string>;
-  category: string;
-  startIndex: number;
-}) {
+function PigmentRow({ ids, startIndex }: { ids: ReadonlyArray<string>; startIndex: number }) {
   return (
     <View style={styles.rowSection}>
-      <Text style={styles.rowLabel}>{category}</Text>
       <View style={styles.rowCells}>
         {ids.map((id, i) => {
           const pigment = requirePigment(id);
@@ -414,10 +395,6 @@ function MixingArea() {
 
   return (
     <Animated.View style={[styles.mixWrap, style]}>
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionLabel}>your mix</Text>
-        <Text style={styles.sectionMeta}>—</Text>
-      </View>
       <View style={styles.mixSquareWrap}>
         <View style={styles.mixSquare}>
           <Canvas style={StyleSheet.absoluteFill}>
@@ -546,14 +523,14 @@ function Screen() {
         <Text style={styles.header}>Apps for Artists</Text>
       </View>
 
-      <PaintStroke hex={target} />
+      <PaintBrush hex={target} />
 
       <View style={styles.paletteShadow}>
         <View style={styles.paletteSurface}>
-          <PigmentRow ids={COOL_IDS} category="cool" startIndex={0} />
+          <PigmentRow ids={COOL_IDS} startIndex={0} />
           <MixingArea />
-          <PigmentRow ids={WARM_IDS} category="warm" startIndex={4} />
-          <PigmentRow ids={NEUTRAL_IDS} category="neutral" startIndex={8} />
+          <PigmentRow ids={WARM_IDS} startIndex={4} />
+          <PigmentRow ids={NEUTRAL_IDS} startIndex={8} />
           <View style={styles.toolsStack}>
             <Brush />
             <PaletteKnife />
@@ -701,7 +678,7 @@ const styles = StyleSheet.create({
 
   // Dollop
   dollopCell: {
-    width: 76,
+    width: 80,
     alignItems: 'center',
     justifyContent: 'flex-start',
   },
@@ -714,14 +691,14 @@ const styles = StyleSheet.create({
     height: DOLLOP_CANVAS,
   },
   dollopName: {
-    fontSize: 9,
+    fontSize: 10.5,
     color: '#3D2B11',
     fontWeight: '600',
-    marginTop: 1,
+    marginTop: 2,
     textAlign: 'center',
-    width: 76,
-    minHeight: 36,
-    lineHeight: 11,
+    width: 80,
+    minHeight: 32,
+    lineHeight: 13,
   },
 
   // Tools stacked at bottom
