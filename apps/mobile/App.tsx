@@ -1,5 +1,14 @@
-import { hexToLab, labToHex, SubtractiveMixer, type MixInput } from '@afa/color-engine';
-import { requirePigment, type Pigment } from '@afa/paint-data';
+import {
+  hexToLab,
+  labToHex,
+  nameForHex,
+  pickRandomAchievableTarget,
+  SubtractiveMixer,
+  suggestHint,
+  type MixInput,
+  type RandomTarget,
+} from '@afa/color-engine';
+import { COLOR_TIPS, requirePigment, type Pigment } from '@afa/paint-data';
 import {
   Canvas,
   Circle,
@@ -76,34 +85,6 @@ function darkenHex(hex: string, amount: number): string {
     .map((v) => v.toString(16).padStart(2, '0'))
     .join('')
     .toUpperCase()}`;
-}
-
-function hslToHex(h: number, s: number, l: number): string {
-  const c = (1 - Math.abs(2 * l - 1)) * s;
-  const hp = h / 60;
-  const x = c * (1 - Math.abs((hp % 2) - 1));
-  let r1 = 0;
-  let g1 = 0;
-  let b1 = 0;
-  if (hp < 1) [r1, g1, b1] = [c, x, 0];
-  else if (hp < 2) [r1, g1, b1] = [x, c, 0];
-  else if (hp < 3) [r1, g1, b1] = [0, c, x];
-  else if (hp < 4) [r1, g1, b1] = [0, x, c];
-  else if (hp < 5) [r1, g1, b1] = [x, 0, c];
-  else [r1, g1, b1] = [c, 0, x];
-  const m = l - c / 2;
-  const to255 = (v: number) =>
-    Math.max(0, Math.min(255, Math.round((v + m) * 255)))
-      .toString(16)
-      .padStart(2, '0');
-  return `#${to255(r1)}${to255(g1)}${to255(b1)}`.toUpperCase();
-}
-
-function makeTargetHex(): string {
-  const h = Math.random() * 360;
-  const s = 0.5 + Math.random() * 0.3;
-  const l = 0.4 + Math.random() * 0.25;
-  return hslToHex(h, s, l);
 }
 
 // ---- textured canvas (replaces grid-based weave) ----
@@ -714,14 +695,31 @@ function ThumbHole() {
 // ---- screen ----
 
 function Screen() {
-  const [target, setTarget] = useState<string>(makeTargetHex);
+  const mixer = useMemo(() => new SubtractiveMixer(), []);
+  // Target is a real-world color produced by mixing a random recipe through
+  // the engine — achievable by construction, recipe known by construction.
+  const [target, setTarget] = useState<RandomTarget>(() => pickRandomAchievableTarget(mixer));
   const [mixInputs, setMixInputs] = useState<ReadonlyArray<MixInput>>([]);
   // Committed swatch — what the player laid down with the palette knife.
   const [swatchedHex, setSwatchedHex] = useState<string | null>(null);
   const [swatchedScore, setSwatchedScore] = useState<number | null>(null);
+  // Ambient color-theory tip cycles while playing; contextual hint replaces
+  // it after a swatch commit. nameForHex returns null for most targets —
+  // the italic name slot stays empty in that common case.
+  const [tipIndex, setTipIndex] = useState(() => Math.floor(Math.random() * COLOR_TIPS.length));
+  const [hint, setHint] = useState<string | null>(null);
 
-  const mixer = useMemo(() => new SubtractiveMixer(), []);
-  const targetLab = useMemo(() => hexToLab(target), [target]);
+  const targetLab = useMemo(() => hexToLab(target.hex), [target.hex]);
+  const targetName = useMemo(() => nameForHex(target.hex), [target.hex]);
+
+  // Rotate ambient tips every 28s while no contextual hint is showing.
+  useEffect(() => {
+    if (hint) return;
+    const id = setInterval(() => {
+      setTipIndex((i) => (i + 1) % COLOR_TIPS.length);
+    }, 28000);
+    return () => clearInterval(id);
+  }, [hint]);
 
   // Live mixed color shown in the mix square. Score is NOT shown here —
   // it appears only after the player commits a swatch via the knife.
@@ -743,18 +741,22 @@ function Screen() {
   const onKnifeTap = useCallback(() => {
     if (mixInputs.length === 0) return;
     const lab = mixer.mix(mixInputs);
-    setSwatchedHex(labToHex(lab));
+    const mixedHex = labToHex(lab);
+    setSwatchedHex(mixedHex);
     setSwatchedScore(mixer.score(targetLab, lab));
+    setHint(suggestHint(target.hex, mixedHex));
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-  }, [mixInputs, mixer, targetLab]);
+  }, [mixInputs, mixer, targetLab, target.hex]);
 
   const onNewTarget = useCallback(() => {
-    setTarget(makeTargetHex());
+    setTarget((cur) => pickRandomAchievableTarget(mixer, { excludeHex: cur.hex }));
     setMixInputs([]);
     setSwatchedHex(null);
     setSwatchedScore(null);
+    setHint(null);
+    setTipIndex(Math.floor(Math.random() * COLOR_TIPS.length));
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-  }, []);
+  }, [mixer]);
 
   const onClearMix = useCallback(() => {
     setMixInputs([]);
@@ -768,7 +770,21 @@ function Screen() {
         <Text style={styles.header}>Apps for Artists</Text>
       </View>
 
-      <PaintBrush hex={target} swatchHex={swatchedHex} swatchScore={swatchedScore} />
+      {/* Target name — italic, only visible when target hex maps to a known reference. */}
+      {targetName ? (
+        <View style={styles.targetNameRow}>
+          <Text style={styles.targetName}>{targetName}</Text>
+        </View>
+      ) : (
+        <View style={styles.targetNameRow} />
+      )}
+
+      <PaintBrush hex={target.hex} swatchHex={swatchedHex} swatchScore={swatchedScore} />
+
+      {/* Tip bar — contextual hint after commit, otherwise ambient color-theory tip. */}
+      <View style={styles.tipBar}>
+        <Text style={hint ? styles.hintText : styles.tipText}>{hint ?? COLOR_TIPS[tipIndex]}</Text>
+      </View>
 
       <View style={styles.paletteShadow}>
         <View style={styles.paletteSurface}>
@@ -856,6 +872,51 @@ const styles = StyleSheet.create({
     color: '#8A8579',
     fontVariant: ['tabular-nums'],
     letterSpacing: 1,
+  },
+
+  // Target name (italic, shown only when target maps to a named reference)
+  targetNameRow: {
+    paddingHorizontal: 20,
+    paddingTop: 4,
+    paddingBottom: 2,
+    minHeight: 24,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
+  targetName: {
+    fontSize: 18,
+    fontStyle: 'italic',
+    fontWeight: '500',
+    color: '#1C1C1A',
+    letterSpacing: 0.1,
+  },
+
+  // Tip bar (rotating ambient color-theory tip OR contextual post-commit hint)
+  tipBar: {
+    marginHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 4,
+    minHeight: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  tipText: {
+    fontSize: 13,
+    fontStyle: 'italic',
+    color: '#5C4022',
+    textAlign: 'center',
+    opacity: 0.78,
+    lineHeight: 17,
+  },
+  hintText: {
+    fontSize: 13,
+    fontStyle: 'italic',
+    fontWeight: '500',
+    color: '#3D2B11',
+    textAlign: 'center',
+    opacity: 1,
+    lineHeight: 17,
   },
 
   // Swoosh
