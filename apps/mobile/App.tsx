@@ -48,7 +48,7 @@ const STROKE_VIEWBOX_W = 1200;
 const STROKE_VIEWBOX_H = 220;
 const STROKE_HEIGHT_PT = 116;
 
-const MIX_SQUARE = 220;
+const MIX_SQUARE = 196;
 
 const TOOL_CANVAS_W = 200;
 const TOOL_CANVAS_H = 34;
@@ -1469,6 +1469,8 @@ const styles = StyleSheet.create({
 
   // Palette panel
   paletteShadow: {
+    flex: 1,
+    minHeight: 0,
     shadowColor: '#7A5B33',
     shadowOpacity: 0.18,
     shadowOffset: { width: 0, height: 6 },
@@ -1476,18 +1478,21 @@ const styles = StyleSheet.create({
     elevation: 6,
     borderRadius: 24,
     marginTop: 4,
+    marginHorizontal: 14,
+    marginBottom: 10,
   },
   paletteSurface: {
+    flex: 1,
     backgroundColor: PALETTE_WOOD,
     borderRadius: 24,
-    paddingVertical: 10,
+    paddingVertical: 8,
     paddingHorizontal: 12,
     overflow: 'hidden',
   },
 
   // Color rows
   rowSection: {
-    marginVertical: 4,
+    marginVertical: 2,
   },
   rowLabel: {
     fontSize: 10,
