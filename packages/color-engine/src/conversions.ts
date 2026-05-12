@@ -69,3 +69,45 @@ export function xyzToLab(xyz: XYZ): Lab {
 export function hexToLab(hex: string): Lab {
   return xyzToLab(linearToXyz(srgbToLinear(hexToRgb(hex))));
 }
+
+// ---- inverse path: Lab → XYZ → linear → sRGB → hex ----
+
+function labFInv(t: number): number {
+  const t3 = t * t * t;
+  return t3 > DELTA3 ? t3 : (t - 4 / 29) * 3 * DELTA * DELTA;
+}
+
+/** CIE Lab (D65) → CIE XYZ (D65). Inverse of xyzToLab. */
+export function labToXyz(lab: Lab): XYZ {
+  const fy = (lab.L + 16) / 116;
+  const fx = lab.a / 500 + fy;
+  const fz = fy - lab.b / 200;
+  return {
+    x: XN * labFInv(fx),
+    y: YN * labFInv(fy),
+    z: ZN * labFInv(fz),
+  };
+}
+
+/** CIE XYZ (D65) → linear RGB. Inverse of linearToXyz. sRGB primaries. */
+export function xyzToLinear(xyz: XYZ): LinearRGB {
+  return {
+    r: xyz.x * 3.2404542 + xyz.y * -1.5371385 + xyz.z * -0.4985314,
+    g: xyz.x * -0.969266 + xyz.y * 1.8760108 + xyz.z * 0.041556,
+    b: xyz.x * 0.0556434 + xyz.y * -0.2040259 + xyz.z * 1.0572252,
+  };
+}
+
+/** Format an sRGB color as a #RRGGBB hex string. Clamps channels to [0, 255]. */
+export function rgbToHex(rgb: RGB): string {
+  const ch = (v: number) =>
+    Math.max(0, Math.min(255, Math.round(v)))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${ch(rgb.r)}${ch(rgb.g)}${ch(rgb.b)}`.toUpperCase();
+}
+
+/** Convenience: Lab → hex in one call. */
+export function labToHex(lab: Lab): string {
+  return rgbToHex(linearToSrgb(xyzToLinear(labToXyz(lab))));
+}

@@ -1,3 +1,4 @@
+import { hexToLab, labToHex, NaiveRGBMixer, type MixInput } from '@afa/color-engine';
 import { requirePigment, type Pigment } from '@afa/paint-data';
 import {
   Canvas,
@@ -15,7 +16,7 @@ import {
 } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
@@ -430,9 +431,10 @@ interface DollopProps {
   pigment: Pigment;
   index: number;
   label: string;
+  onTap?: (pigmentId: string) => void;
 }
 
-function Dollop({ pigment, index, label }: DollopProps) {
+function Dollop({ pigment, index, label, onTap }: DollopProps) {
   const enter = useSharedValue(0);
   const press = useSharedValue(1);
 
@@ -455,10 +457,18 @@ function Dollop({ pigment, index, label }: DollopProps) {
   const onPressOut = () => {
     press.value = withSpring(1, { damping: 14, stiffness: 200 });
   };
+  const onPress = () => {
+    onTap?.(pigment.id);
+  };
 
   return (
     <Animated.View style={[styles.dollopCell, animatedStyle]}>
-      <Pressable onPressIn={onPressIn} onPressOut={onPressOut} style={styles.dollopPressable}>
+      <Pressable
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        onPress={onPress}
+        style={styles.dollopPressable}
+      >
         <PaintBlob hex={pigment.masstoneHex} />
         <Text style={styles.dollopName} numberOfLines={3}>
           {label}
@@ -470,13 +480,29 @@ function Dollop({ pigment, index, label }: DollopProps) {
 
 // ---- color rows ----
 
-function PigmentRow({ ids, startIndex }: { ids: ReadonlyArray<string>; startIndex: number }) {
+function PigmentRow({
+  ids,
+  startIndex,
+  onTap,
+}: {
+  ids: ReadonlyArray<string>;
+  startIndex: number;
+  onTap?: (pigmentId: string) => void;
+}) {
   return (
     <View style={styles.rowSection}>
       <View style={styles.rowCells}>
         {ids.map((id, i) => {
           const pigment = requirePigment(id);
-          return <Dollop key={id} pigment={pigment} index={startIndex + i} label={pigment.name} />;
+          return (
+            <Dollop
+              key={id}
+              pigment={pigment}
+              index={startIndex + i}
+              label={pigment.name}
+              onTap={onTap}
+            />
+          );
         })}
       </View>
     </View>
@@ -485,7 +511,42 @@ function PigmentRow({ ids, startIndex }: { ids: ReadonlyArray<string>; startInde
 
 // ---- mixing area (now in the center of the palette) ----
 
-function MixingArea() {
+const MIX_BLOB_RADIUS = 72;
+const MIX_BLOB_CANVAS_R = MIX_BLOB_RADIUS + 10;
+
+/**
+ * Larger paint blob for the mix area. Same anatomy as PaintBlob but scaled up.
+ */
+function MixBlob({ hex }: { hex: string }) {
+  const { light, base, dark } = useMemo(
+    () => ({
+      light: lightenHex(hex, 0.42),
+      base: hex,
+      dark: darkenHex(hex, 0.32),
+    }),
+    [hex],
+  );
+  const cx = MIX_BLOB_CANVAS_R;
+  const cy = MIX_BLOB_CANVAS_R;
+  const r = MIX_BLOB_RADIUS;
+  return (
+    <Canvas style={styles.mixBlobCanvas}>
+      <Circle cx={cx + 1} cy={cy + 8} r={r * 0.94} color="rgba(70,46,20,0.30)" />
+      <Circle cx={cx} cy={cy} r={r}>
+        <RadialGradient
+          c={vec(cx - r * 0.3, cy - r * 0.35)}
+          r={r * 1.8}
+          colors={[light, base, dark]}
+          positions={[0, 0.5, 1]}
+        />
+      </Circle>
+      <Circle cx={cx - r * 0.32} cy={cy - r * 0.38} r={r * 0.24} color="rgba(255,255,255,0.50)" />
+      <Circle cx={cx - r * 0.4} cy={cy - r * 0.44} r={r * 0.07} color="rgba(255,255,255,0.95)" />
+    </Canvas>
+  );
+}
+
+function MixingArea({ mixedHex }: { mixedHex: string | null }) {
   const enter = useSharedValue(0);
   useEffect(() => {
     enter.value = withDelay(
@@ -505,7 +566,11 @@ function MixingArea() {
           <Canvas style={StyleSheet.absoluteFill}>
             <TexturedCanvas width={MIX_SQUARE} height={MIX_SQUARE} seed={71} />
           </Canvas>
-          <Text style={styles.mixHintText}>scoop a color with the brush or knife</Text>
+          {mixedHex ? (
+            <MixBlob hex={mixedHex} />
+          ) : (
+            <Text style={styles.mixHintText}>tap a color to start mixing</Text>
+          )}
         </View>
       </View>
     </Animated.View>
@@ -619,7 +684,43 @@ function ThumbHole() {
 // ---- screen ----
 
 function Screen() {
-  const target = useMemo(makeTargetHex, []);
+  const [target, setTarget] = useState<string>(makeTargetHex);
+  const [mixInputs, setMixInputs] = useState<ReadonlyArray<MixInput>>([]);
+
+  const mixer = useMemo(() => new NaiveRGBMixer(), []);
+  const targetLab = useMemo(() => hexToLab(target), [target]);
+
+  const { mixedHex, score } = useMemo(() => {
+    if (mixInputs.length === 0) {
+      return { mixedHex: null as string | null, score: null as number | null };
+    }
+    const lab = mixer.mix(mixInputs);
+    return {
+      mixedHex: labToHex(lab),
+      score: mixer.score(targetLab, lab),
+    };
+  }, [mixInputs, mixer, targetLab]);
+
+  const onPigmentTap = useCallback((pigmentId: string) => {
+    setMixInputs((prev) => {
+      const existing = prev.find((p) => p.pigmentId === pigmentId);
+      if (existing) {
+        return prev.map((p) => (p.pigmentId === pigmentId ? { ...p, grams: p.grams + 1 } : p));
+      }
+      return [...prev, { pigmentId, grams: 1 }];
+    });
+  }, []);
+
+  const onNewTarget = useCallback(() => {
+    setTarget(makeTargetHex());
+    setMixInputs([]);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  }, []);
+
+  const onClearMix = useCallback(() => {
+    setMixInputs([]);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, []);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
@@ -632,10 +733,25 @@ function Screen() {
 
       <View style={styles.paletteShadow}>
         <View style={styles.paletteSurface}>
-          <PigmentRow ids={COOL_IDS} startIndex={0} />
-          <MixingArea />
-          <PigmentRow ids={WARM_IDS} startIndex={4} />
-          <PigmentRow ids={NEUTRAL_IDS} startIndex={8} />
+          <PigmentRow ids={COOL_IDS} startIndex={0} onTap={onPigmentTap} />
+          <MixingArea mixedHex={mixedHex} />
+          <View style={styles.scoreRow}>
+            <Text style={styles.scoreText}>
+              {score === null ? '— / 100' : `${Math.round(score)} / 100`}
+            </Text>
+            <View style={styles.scoreActions}>
+              {mixInputs.length > 0 ? (
+                <Pressable onPress={onClearMix} style={styles.actionButton}>
+                  <Text style={styles.actionButtonText}>clear</Text>
+                </Pressable>
+              ) : null}
+              <Pressable onPress={onNewTarget} style={styles.actionButton}>
+                <Text style={styles.actionButtonText}>↻ new color</Text>
+              </Pressable>
+            </View>
+          </View>
+          <PigmentRow ids={WARM_IDS} startIndex={4} onTap={onPigmentTap} />
+          <PigmentRow ids={NEUTRAL_IDS} startIndex={8} onTap={onPigmentTap} />
           <View style={styles.toolsStack}>
             <Brush />
             <PaletteKnife />
@@ -742,6 +858,43 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     textAlign: 'center',
     paddingHorizontal: 20,
+  },
+  mixBlobCanvas: {
+    width: MIX_BLOB_CANVAS_R * 2,
+    height: MIX_BLOB_CANVAS_R * 2,
+  },
+
+  // Score + action row (between mix square and warm row)
+  scoreRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    marginTop: 6,
+    marginBottom: 2,
+  },
+  scoreText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#3D2B11',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: 0.5,
+  },
+  scoreActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  actionButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    backgroundColor: 'rgba(255,255,255,0.45)',
+    borderRadius: 12,
+  },
+  actionButtonText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#3D2B11',
+    letterSpacing: 0.5,
   },
 
   // Palette panel

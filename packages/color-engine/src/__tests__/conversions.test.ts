@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hexToLab, hexToRgb, linearToSrgb, srgbToLinear } from '../conversions';
+import { hexToLab, hexToRgb, labToHex, linearToSrgb, rgbToHex, srgbToLinear } from '../conversions';
 
 describe('hexToRgb', () => {
   it('parses common hex values', () => {
@@ -23,6 +23,42 @@ describe('sRGB ↔ linear round-trip', () => {
       const linear = srgbToLinear({ r: sample, g: sample, b: sample });
       const back = linearToSrgb(linear);
       expect(Math.abs(back.r - sample)).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('rgbToHex', () => {
+  it('formats common values', () => {
+    expect(rgbToHex({ r: 0, g: 0, b: 0 })).toBe('#000000');
+    expect(rgbToHex({ r: 255, g: 255, b: 255 })).toBe('#FFFFFF');
+    expect(rgbToHex({ r: 255, g: 0, b: 0 })).toBe('#FF0000');
+  });
+
+  it('clamps out-of-range channels', () => {
+    expect(rgbToHex({ r: -10, g: 999, b: 128.7 })).toBe('#00FF81');
+  });
+});
+
+describe('hex ↔ Lab round-trip', () => {
+  it('produces near-identical hex after a round-trip through Lab for several colors', () => {
+    for (const hex of [
+      '#000000',
+      '#FFFFFF',
+      '#FF0000',
+      '#00FF00',
+      '#0000FF',
+      '#A0234A',
+      '#0E2B60',
+    ]) {
+      const lab = hexToLab(hex);
+      const back = labToHex(lab);
+      // Channel-wise tolerance of ±2 (out of 255) is plenty: sRGB has only
+      // 256 quantization steps so round-trip can't be bit-exact.
+      const orig = hexToRgb(hex);
+      const final = hexToRgb(back);
+      expect(Math.abs(final.r - orig.r)).toBeLessThanOrEqual(2);
+      expect(Math.abs(final.g - orig.g)).toBeLessThanOrEqual(2);
+      expect(Math.abs(final.b - orig.b)).toBeLessThanOrEqual(2);
     }
   });
 });
