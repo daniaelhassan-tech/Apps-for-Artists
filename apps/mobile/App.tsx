@@ -367,10 +367,10 @@ function PaintBrush({ hex }: { hex: string }) {
                 image={brushImage}
                 fit="contain"
                 rect={{
-                  x: -150,
+                  x: -50,
                   y: 0,
-                  width: STROKE_VIEWBOX_W * 0.5625,
-                  height: STROKE_VIEWBOX_H * 0.5625,
+                  width: STROKE_VIEWBOX_W * 0.421875,
+                  height: STROKE_VIEWBOX_H * 0.421875,
                 }}
                 tx="decal"
                 ty="decal"
