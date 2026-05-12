@@ -240,7 +240,7 @@ half4 main(float2 coord) {
   }
 
   // ---- bristle height field (strongly stretched horizontally) ----
-  float bristle = fbm(float2(uv.x * 9.0, uv.y * 55.0));
+  float bristle = fbm(float2(uv.x * 7.0, uv.y * 45.0));
 
   // ---- mid-scale paint thickness variation ----
   float blob = fbm(float2(uv.x * 3.8, uv.y * 6.5));
@@ -248,18 +248,18 @@ half4 main(float2 coord) {
   // ---- micro-scale pigment grain ----
   float grain = vnoise(float2(uv.x * 220.0, uv.y * 220.0));
 
-  // ---- brightness modulation (fake lighting on impasto surface) ----
-  // Strong contrast on bristle ridges/valleys: 0.55 dark to 1.18 highlight.
-  float bristleLight = clamp(0.55 + bristle * 0.78, 0.55, 1.18);
-  // Mid-scale blob adds gentler tonal patches.
-  float blobLight = 0.85 + blob * 0.30;
-  // Grain is a tiny tactile micro-variation.
-  float grainLight = 1.0 + (grain - 0.5) * 0.08;
+  // ---- brightness modulation (subtle lighting on impasto surface) ----
+  // Narrow range: paint reads as one color with tactile texture, not
+  // a chromatic wash. ±6% on bristle, ±4% on blob, ±2.5% on grain.
+  float bristleLight = 0.94 + bristle * 0.12;
+  float blobLight = 0.97 + blob * 0.06;
+  float grainLight = 1.0 + (grain - 0.5) * 0.05;
   float brightness = bristleLight * blobLight * grainLight;
 
   // ---- edge rim: paint pools / darkens just inside the stroke boundary ----
+  // Subtle — just enough to suggest paint buildup, not a harsh outline.
   float edgeDist = max(dy, dx);
-  float rim = smoothstep(0.80, 0.94, edgeDist) * 0.32;
+  float rim = smoothstep(0.82, 0.95, edgeDist) * 0.14;
   brightness = brightness - rim;
 
   // ---- final color: uniform luminance multiplier on the base color ----
