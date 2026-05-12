@@ -40,28 +40,12 @@ const TOOL_CANVAS_H = 34;
 
 const THUMB_HOLE_R = 16;
 
-const WARM_IDS: ReadonlyArray<string> = ['PY175', 'PY154', 'PR112', 'PR122'];
-const COOL_IDS: ReadonlyArray<string> = ['PG36', 'PG7', 'PB15:3', 'PB15:0'];
+// Each row is yellow → green → blue → red. The COOL row uses each color
+// family's cooler (further from yellow) pigment; the WARM row uses each
+// family's warmer (closer to yellow) pigment. Per justpaint.org color theory.
+const COOL_IDS: ReadonlyArray<string> = ['PY175', 'PG7', 'PB15:3', 'PR122'];
+const WARM_IDS: ReadonlyArray<string> = ['PY154', 'PG36', 'PB15:0', 'PR112'];
 const NEUTRAL_IDS: ReadonlyArray<string> = ['PBr7', 'PW6:1', 'PBk7', 'PW6'];
-
-const DISPLAY_NAMES: Record<string, string> = {
-  PY175: 'Yellow (cool)',
-  PY154: 'Yellow (warm)',
-  PR112: 'Red (warm)',
-  PR122: 'Red (cool)',
-  'PB15:0': 'Blue (warm)',
-  'PB15:3': 'Blue (cool)',
-  PG7: 'Green (cool)',
-  PG36: 'Green (warm)',
-  PBr7: 'Raw Umber',
-  'PW6:1': 'Titan Buff',
-  PBk7: 'Black',
-  PW6: 'White',
-};
-
-function displayName(id: string): string {
-  return DISPLAY_NAMES[id] ?? id;
-}
 
 // ---- color utilities ----
 
@@ -351,10 +335,9 @@ interface DollopProps {
   pigment: Pigment;
   index: number;
   label: string;
-  technicalName?: string;
 }
 
-function Dollop({ pigment, index, label, technicalName }: DollopProps) {
+function Dollop({ pigment, index, label }: DollopProps) {
   const enter = useSharedValue(0);
   const press = useSharedValue(1);
 
@@ -382,14 +365,9 @@ function Dollop({ pigment, index, label, technicalName }: DollopProps) {
     <Animated.View style={[styles.dollopCell, animatedStyle]}>
       <Pressable onPressIn={onPressIn} onPressOut={onPressOut} style={styles.dollopPressable}>
         <PaintBlob hex={pigment.masstoneHex} />
-        <Text style={styles.dollopName} numberOfLines={2}>
+        <Text style={styles.dollopName} numberOfLines={3}>
           {label}
         </Text>
-        {technicalName ? (
-          <Text style={styles.dollopTechnical} numberOfLines={2}>
-            {technicalName}
-          </Text>
-        ) : null}
       </Pressable>
     </Animated.View>
   );
@@ -397,21 +375,22 @@ function Dollop({ pigment, index, label, technicalName }: DollopProps) {
 
 // ---- color rows ----
 
-function PigmentRow({ ids, startIndex }: { ids: ReadonlyArray<string>; startIndex: number }) {
+function PigmentRow({
+  ids,
+  category,
+  startIndex,
+}: {
+  ids: ReadonlyArray<string>;
+  category: string;
+  startIndex: number;
+}) {
   return (
     <View style={styles.rowSection}>
+      <Text style={styles.rowLabel}>{category}</Text>
       <View style={styles.rowCells}>
         {ids.map((id, i) => {
           const pigment = requirePigment(id);
-          return (
-            <Dollop
-              key={id}
-              pigment={pigment}
-              index={startIndex + i}
-              label={displayName(id)}
-              technicalName={pigment.name}
-            />
-          );
+          return <Dollop key={id} pigment={pigment} index={startIndex + i} label={pigment.name} />;
         })}
       </View>
     </View>
@@ -571,10 +550,10 @@ function Screen() {
 
       <View style={styles.paletteShadow}>
         <View style={styles.paletteSurface}>
-          <PigmentRow ids={WARM_IDS} startIndex={0} />
+          <PigmentRow ids={COOL_IDS} category="cool" startIndex={0} />
           <MixingArea />
-          <PigmentRow ids={COOL_IDS} startIndex={4} />
-          <PigmentRow ids={NEUTRAL_IDS} startIndex={8} />
+          <PigmentRow ids={WARM_IDS} category="warm" startIndex={4} />
+          <PigmentRow ids={NEUTRAL_IDS} category="neutral" startIndex={8} />
           <View style={styles.toolsStack}>
             <Brush />
             <PaletteKnife />
@@ -705,6 +684,15 @@ const styles = StyleSheet.create({
   rowSection: {
     marginVertical: 4,
   },
+  rowLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#5C3F1E',
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+    marginLeft: 4,
+    marginBottom: 2,
+  },
   rowCells: {
     flexDirection: 'row',
     justifyContent: 'space-around',
@@ -726,23 +714,14 @@ const styles = StyleSheet.create({
     height: DOLLOP_CANVAS,
   },
   dollopName: {
-    fontSize: 10,
+    fontSize: 9,
     color: '#3D2B11',
     fontWeight: '600',
-    marginTop: 0,
-    textAlign: 'center',
-    width: 72,
-    minHeight: 24,
-  },
-  dollopTechnical: {
-    fontSize: 8,
-    color: '#6B4F2C',
-    fontStyle: 'italic',
-    textAlign: 'center',
-    width: 72,
     marginTop: 1,
-    minHeight: 18,
-    lineHeight: 10,
+    textAlign: 'center',
+    width: 76,
+    minHeight: 36,
+    lineHeight: 11,
   },
 
   // Tools stacked at bottom
