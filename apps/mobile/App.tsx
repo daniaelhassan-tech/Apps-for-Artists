@@ -367,7 +367,7 @@ function PaintBrush({ hex }: { hex: string }) {
                 image={brushImage}
                 fit="contain"
                 rect={{
-                  x: 0,
+                  x: -200,
                   y: 0,
                   width: STROKE_VIEWBOX_W * 0.75,
                   height: STROKE_VIEWBOX_H * 0.75,
