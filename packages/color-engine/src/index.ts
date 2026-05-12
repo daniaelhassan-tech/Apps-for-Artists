@@ -15,3 +15,4 @@ export {
 export { deltaE2000, score, scoreFromDeltaE } from './scoring';
 export { NaiveRGBMixer } from './NaiveRGBMixer';
 export { SubtractiveMixer } from './SubtractiveMixer';
+export { MixboxMixer } from './MixboxMixer';

@@ -14,7 +14,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@afa/paint-data": "workspace:*"
+    "@afa/paint-data": "workspace:*",
+    "mixbox": "^2.0.0"
   },
   "devDependencies": {
     "typescript": "^5.6.3",
