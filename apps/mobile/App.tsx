@@ -989,6 +989,10 @@ function Screen() {
     setSwatchedHex(newSwatchHex);
     setSwatchedScore(mixer.score(targetLab, lab));
     setHint(suggestHint(target.hex, newSwatchHex));
+    // Clear test daubs on commit — they were trials before this commit;
+    // leaving them on the target band would visually obscure the
+    // newly-laid swatch on the right half of the target card.
+    setTestStrokes([]);
     setPhase('revealed');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   }, [phase, mixInputs, mixer, targetLab, target.hex]);
