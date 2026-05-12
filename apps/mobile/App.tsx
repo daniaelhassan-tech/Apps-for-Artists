@@ -848,6 +848,10 @@ function Screen() {
   // mix that produced the target by construction). Toggle via the
   // "+ recipe" / "- hide" button in the target-actions row.
   const [showRecipe, setShowRecipe] = useState(false);
+  // Test daubs — small mini-strokes the player lays via the brush. They
+  // DON'T burn the commit; they're a "try before you commit" affordance.
+  // Keep the last 3 only (FIFO).
+  const [testStrokes, setTestStrokes] = useState<ReadonlyArray<{ id: string; hex: string }>>([]);
 
   const targetLab = useMemo(() => hexToLab(target.hex), [target.hex]);
   const targetName = useMemo(() => nameForHex(target.hex), [target.hex]);
@@ -922,6 +926,17 @@ function Screen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   }, [phase, mixInputs, mixer, targetLab, target.hex]);
 
+  const onBrushTap = useCallback(() => {
+    if (phase !== 'placing') return;
+    if (mixInputs.length === 0) return;
+    const hex = labToHex(mixer.mix(mixInputs));
+    setTestStrokes((prev) => {
+      const next = [...prev, { id: `t-${Date.now()}`, hex }];
+      return next.slice(-3); // keep the most recent 3
+    });
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, [phase, mixInputs, mixer]);
+
   const onNewTarget = useCallback(() => {
     setTarget((cur) => pickRandomAchievableTarget(mixer, { excludeHex: cur.hex }));
     setPhase('placing');
@@ -930,18 +945,20 @@ function Screen() {
     setSwatchedScore(null);
     setHint(null);
     setShowRecipe(false);
+    setTestStrokes([]);
     setTipIndex(Math.floor(Math.random() * COLOR_TIPS.length));
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   }, [mixer]);
 
   const onTryAgain = useCallback(() => {
-    // Same target. Reset dollops, swatch, score, hint, recipe overlay.
+    // Same target. Reset dollops, swatch, score, hint, recipe overlay, test daubs.
     setPhase('placing');
     setDollops([]);
     setSwatchedHex(null);
     setSwatchedScore(null);
     setHint(null);
     setShowRecipe(false);
+    setTestStrokes([]);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }, []);
 
@@ -1035,6 +1052,15 @@ function Screen() {
         )}
       </View>
 
+      {/* Test daubs — small commit-free mini-strokes laid by the brush. */}
+      {testStrokes.length > 0 ? (
+        <View style={styles.testDaubRow}>
+          {testStrokes.map((ts) => (
+            <View key={ts.id} style={[styles.testDaub, { backgroundColor: ts.hex, width: 56 }]} />
+          ))}
+        </View>
+      ) : null}
+
       <View style={styles.paletteShadow}>
         <View style={styles.paletteSurface}>
           <PigmentRow
@@ -1064,17 +1090,30 @@ function Screen() {
             onTap={onPigmentTap}
             disabled={phase !== 'placing'}
           />
-          <View style={styles.toolsStack}>
-            <Brush />
+          <View style={styles.toolsRow}>
+            <Pressable
+              onPress={onBrushTap}
+              style={[
+                styles.toolBtn,
+                phase !== 'placing' || dollops.length === 0 ? styles.toolBtnDisabled : null,
+              ]}
+              disabled={phase !== 'placing' || dollops.length === 0}
+              hitSlop={6}
+            >
+              <Brush />
+              <Text style={styles.toolLabel}>test</Text>
+            </Pressable>
             <Pressable
               onPress={onKnifeTap}
               style={[
-                styles.knifePressable,
-                phase !== 'placing' || dollops.length === 0 ? styles.knifeDisabled : null,
+                styles.toolBtn,
+                phase !== 'placing' || dollops.length === 0 ? styles.toolBtnDisabled : null,
               ]}
               disabled={phase !== 'placing' || dollops.length === 0}
+              hitSlop={6}
             >
               <PaletteKnife />
+              <Text style={styles.toolLabel}>mix</Text>
             </Pressable>
           </View>
           <ThumbHole />
@@ -1380,6 +1419,52 @@ const styles = StyleSheet.create({
   },
   knifeDisabled: {
     opacity: 0.45,
+  },
+
+  // Tool row — horizontal, side-by-side test (brush) + mix (knife).
+  toolsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 6,
+    gap: 18,
+  },
+  toolBtn: {
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  toolBtnDisabled: {
+    opacity: 0.45,
+  },
+  toolLabel: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#3D2B11',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    opacity: 0.7,
+    marginTop: 2,
+  },
+
+  // Test-daub row — small mini-swooshes the brush lays down without burning the commit.
+  testDaubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: 8,
+    paddingHorizontal: 18,
+    minHeight: 22,
+    marginTop: -4,
+    marginBottom: 2,
+  },
+  testDaub: {
+    height: 18,
+    borderRadius: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowOffset: { width: 0, height: 1 },
+    shadowRadius: 2,
   },
 
   // Palette panel
