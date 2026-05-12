@@ -1,9 +1,9 @@
-import { PIGMENTS } from '@afa/paint-data';
-import { Canvas, RoundedRect, Shadow } from '@shopify/react-native-skia';
-import { StatusBar } from 'expo-status-bar';
+import { PIGMENTS, type Pigment } from '@afa/paint-data';
+import { Canvas, Circle, RoundedRect, Shadow } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
-import { useEffect } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useMemo } from 'react';
+import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -14,161 +14,246 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-const TILE_SWATCH_HEIGHT = 100;
+const DOLLOP_RADIUS = 30;
+const DOLLOP_CANVAS = (DOLLOP_RADIUS + 6) * 2;
+const COLUMNS = 4;
+const DOLLOP_ENTER_BASE_DELAY = 280;
+const DOLLOP_ENTER_STAGGER = 55;
 
-interface PigmentTileProps {
-  name: string;
-  ciCode: string;
-  masstoneHex: string;
+/**
+ * Quick HSL → hex for target generation. Lives here (not in color-engine)
+ * because it's a UI-side convenience for the polish step; the gameplay
+ * step will replace this with a target generator inside the color-match mode.
+ */
+function hslToHex(h: number, s: number, l: number): string {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const hp = h / 60;
+  const x = c * (1 - Math.abs((hp % 2) - 1));
+  let r1 = 0;
+  let g1 = 0;
+  let b1 = 0;
+  if (hp < 1) [r1, g1, b1] = [c, x, 0];
+  else if (hp < 2) [r1, g1, b1] = [x, c, 0];
+  else if (hp < 3) [r1, g1, b1] = [0, c, x];
+  else if (hp < 4) [r1, g1, b1] = [0, x, c];
+  else if (hp < 5) [r1, g1, b1] = [x, 0, c];
+  else [r1, g1, b1] = [c, 0, x];
+  const m = l - c / 2;
+  const to255 = (v: number) =>
+    Math.max(0, Math.min(255, Math.round((v + m) * 255)))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${to255(r1)}${to255(g1)}${to255(b1)}`.toUpperCase();
+}
+
+function makeTargetHex(): string {
+  const h = Math.random() * 360;
+  const s = 0.5 + Math.random() * 0.3;
+  const l = 0.4 + Math.random() * 0.25;
+  return hslToHex(h, s, l);
+}
+
+interface DollopProps {
+  pigment: Pigment;
   index: number;
 }
 
-function PigmentTile({ name, ciCode, masstoneHex, index }: PigmentTileProps) {
-  // Entrance: each tile fades in and rises 12pt, staggered ~60ms apart.
-  const enterProgress = useSharedValue(0);
-  // Press feedback: spring-scale on tap.
-  const pressScale = useSharedValue(1);
+function Dollop({ pigment, index }: DollopProps) {
+  const enter = useSharedValue(0);
+  const press = useSharedValue(1);
 
   useEffect(() => {
-    enterProgress.value = withDelay(
-      index * 60,
-      withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) }),
+    enter.value = withDelay(
+      DOLLOP_ENTER_BASE_DELAY + index * DOLLOP_ENTER_STAGGER,
+      withTiming(1, { duration: 460, easing: Easing.out(Easing.cubic) }),
     );
-  }, [enterProgress, index]);
+  }, [enter, index]);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    opacity: enterProgress.value,
-    transform: [{ translateY: (1 - enterProgress.value) * 12 }, { scale: pressScale.value }],
+    opacity: enter.value,
+    transform: [{ scale: 0.7 + 0.3 * enter.value }, { scale: press.value }],
   }));
 
   const onPressIn = () => {
-    pressScale.value = withSpring(0.96, { damping: 18, stiffness: 320 });
+    press.value = withSpring(0.9, { damping: 16, stiffness: 320 });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
   const onPressOut = () => {
-    pressScale.value = withSpring(1, { damping: 14, stiffness: 220 });
+    press.value = withSpring(1, { damping: 14, stiffness: 200 });
   };
 
   return (
-    <Animated.View style={[styles.tile, animatedStyle]}>
-      <Pressable onPressIn={onPressIn} onPressOut={onPressOut} style={styles.tilePressable}>
-        <Canvas style={styles.swatchCanvas}>
-          <RoundedRect
-            x={0}
-            y={0}
-            width={1000}
-            height={TILE_SWATCH_HEIGHT}
-            r={28}
-            color={masstoneHex}
+    <Animated.View style={[styles.dollopCell, animatedStyle]}>
+      <Pressable onPressIn={onPressIn} onPressOut={onPressOut} style={styles.dollopPressable}>
+        <Canvas style={styles.dollopCanvas}>
+          <Circle
+            cx={DOLLOP_CANVAS / 2}
+            cy={DOLLOP_CANVAS / 2}
+            r={DOLLOP_RADIUS}
+            color={pigment.masstoneHex}
           >
-            <Shadow dx={0} dy={3} blur={8} color="rgba(0,0,0,0.10)" inner={false} />
-          </RoundedRect>
+            <Shadow dx={0} dy={2} blur={6} color="rgba(0,0,0,0.22)" inner={false} />
+          </Circle>
         </Canvas>
-        <Text style={styles.tileName} numberOfLines={2}>
-          {name}
+        <Text style={styles.dollopCode} numberOfLines={1}>
+          {pigment.ciCode}
         </Text>
-        <Text style={styles.tileCode}>{ciCode}</Text>
       </Pressable>
     </Animated.View>
   );
 }
 
-export default function App() {
-  // Header fades in once, slightly faster than tiles, no delay.
-  const headerOpacity = useSharedValue(0);
+interface TargetCardProps {
+  hex: string;
+}
+
+function TargetCard({ hex }: TargetCardProps) {
+  const enter = useSharedValue(0);
   useEffect(() => {
-    headerOpacity.value = withTiming(1, { duration: 320, easing: Easing.out(Easing.cubic) });
-  }, [headerOpacity]);
-  const headerStyle = useAnimatedStyle(() => ({ opacity: headerOpacity.value }));
+    enter.value = withTiming(1, { duration: 460, easing: Easing.out(Easing.cubic) });
+  }, [enter]);
+  const style = useAnimatedStyle(() => ({
+    opacity: enter.value,
+    transform: [{ translateY: (1 - enter.value) * 10 }],
+  }));
+
+  return (
+    <Animated.View style={[styles.targetWrap, style]}>
+      <Text style={styles.targetLabel}>match this color</Text>
+      <Canvas style={styles.targetCanvas}>
+        <RoundedRect x={0} y={0} width={1200} height={130} r={20} color={hex}>
+          <Shadow dx={0} dy={5} blur={14} color="rgba(0,0,0,0.14)" inner={false} />
+        </RoundedRect>
+      </Canvas>
+      <Text style={styles.targetHex}>{hex}</Text>
+    </Animated.View>
+  );
+}
+
+export default function App() {
+  // Target stays fixed for the session; gameplay step will add regenerate logic.
+  const target = useMemo(makeTargetHex, []);
 
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaView style={styles.safe}>
         <StatusBar style="dark" />
-        <Animated.View style={[styles.headerWrap, headerStyle]}>
+        <View style={styles.headerWrap}>
           <Text style={styles.header}>Apps for Artists</Text>
-          <Text style={styles.subheader}>v0.1 palette · {PIGMENTS.length} pigments</Text>
-        </Animated.View>
-        <ScrollView contentContainerStyle={styles.grid}>
-          {PIGMENTS.map((pigment, index) => (
-            <PigmentTile
-              key={pigment.id}
-              name={pigment.name}
-              ciCode={pigment.ciCode}
-              masstoneHex={pigment.masstoneHex}
-              index={index}
-            />
-          ))}
-          <View style={styles.gridFooter} />
-        </ScrollView>
+          <Text style={styles.subheader}>{PIGMENTS.length} pigments · v0.1</Text>
+        </View>
+        <TargetCard hex={target} />
+        <View style={styles.paletteShadow}>
+          <View style={styles.paletteSurface}>
+            <View style={styles.dollopGrid}>
+              {PIGMENTS.map((pigment, index) => (
+                <Dollop key={pigment.id} pigment={pigment} index={index} />
+              ))}
+            </View>
+          </View>
+        </View>
       </SafeAreaView>
     </GestureHandlerRootView>
   );
 }
 
+const PALETTE_WOOD = '#D8B98C';
+const BG_CREAM = '#F4EFE3';
+
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#FAFAF7',
+    backgroundColor: BG_CREAM,
   },
   safe: {
     flex: 1,
+    paddingHorizontal: 16,
   },
   headerWrap: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 16,
+    paddingHorizontal: 4,
+    paddingTop: 8,
+    paddingBottom: 12,
   },
   header: {
-    fontSize: 30,
+    fontSize: 28,
     fontWeight: '700',
     color: '#1C1C1A',
     letterSpacing: -0.5,
   },
   subheader: {
-    fontSize: 14,
-    color: '#7A7A75',
+    fontSize: 13,
+    color: '#8A8579',
     marginTop: 4,
   },
-  grid: {
-    paddingHorizontal: 16,
+  targetWrap: {
+    marginTop: 8,
+    marginBottom: 20,
+  },
+  targetLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#8A8579',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    marginBottom: 10,
+    marginLeft: 4,
+  },
+  targetCanvas: {
+    width: '100%',
+    height: 130,
+  },
+  targetHex: {
+    fontSize: 12,
+    color: '#8A8579',
+    marginTop: 8,
+    marginLeft: 4,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: 1,
+  },
+  paletteShadow: {
+    shadowColor: '#7A5B33',
+    shadowOpacity: 0.18,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 16,
+    elevation: 6,
+    borderRadius: 32,
+    marginTop: 4,
+    flex: 1,
+    maxHeight: 380,
+  },
+  paletteSurface: {
+    flex: 1,
+    backgroundColor: PALETTE_WOOD,
+    borderRadius: 32,
+    padding: 14,
+    overflow: 'hidden',
+  },
+  dollopGrid: {
+    flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    justifyContent: 'space-around',
   },
-  tile: {
-    width: '48%',
-    marginBottom: 14,
+  dollopCell: {
+    width: `${100 / COLUMNS}%`,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  tilePressable: {
-    padding: 10,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowOffset: { width: 0, height: 1 },
-    shadowRadius: 3,
-    elevation: 1,
+  dollopPressable: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  swatchCanvas: {
-    width: '100%',
-    height: TILE_SWATCH_HEIGHT,
-    marginBottom: 10,
+  dollopCanvas: {
+    width: DOLLOP_CANVAS,
+    height: DOLLOP_CANVAS,
   },
-  tileName: {
-    fontSize: 13,
+  dollopCode: {
+    fontSize: 10,
+    color: '#6B4F2C',
     fontWeight: '600',
-    color: '#1C1C1A',
-    minHeight: 32,
-  },
-  tileCode: {
-    fontSize: 11,
-    color: '#7A7A75',
     marginTop: 2,
     fontVariant: ['tabular-nums'],
-  },
-  gridFooter: {
-    height: 40,
-    width: '100%',
+    letterSpacing: 0.5,
   },
 });
