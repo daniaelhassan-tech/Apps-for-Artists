@@ -5,6 +5,7 @@ import {
   Group,
   Path,
   RadialGradient,
+  Rect,
   RoundedRect,
   Shadow,
   vec,
@@ -12,7 +13,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
-import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -22,23 +23,28 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-const DOLLOP_RADIUS = 24;
-const DOLLOP_CANVAS = (DOLLOP_RADIUS + 8) * 2;
+// ---- sizing constants ----
+
+const DOLLOP_RADIUS = 22;
+const DOLLOP_CANVAS = (DOLLOP_RADIUS + 7) * 2;
 const COLUMNS = 4;
-const DOLLOP_ENTER_BASE_DELAY = 300;
-const DOLLOP_ENTER_STAGGER = 50;
+const DOLLOP_ENTER_BASE_DELAY = 320;
+const DOLLOP_ENTER_STAGGER = 45;
 
 const SWOOSH_VIEWBOX_W = 1200;
-const SWOOSH_VIEWBOX_H = 130;
-const SWOOSH_HEIGHT_PT = 96;
+const SWOOSH_VIEWBOX_H = 140;
+const SWOOSH_HEIGHT_PT = 102;
 
-const MIX_HEIGHT_PT = 80;
-const TOOLS_ROW_HEIGHT = 56;
-const THUMB_HOLE_RADIUS = 18;
-const THUMB_HOLE_INSET = 14;
+const MIX_SQUARE = 240; // mix well is a square — 3x taller than before
 
-// ---- color utilities (local UI helpers) ----
+const TOOL_CANVAS_W = 200;
+const TOOL_CANVAS_H = 34;
+
+const THUMB_HOLE_R = 16;
+
+// ---- color utilities ----
 
 function lightenHex(hex: string, amount: number): string {
   const num = parseInt(hex.slice(1), 16);
@@ -92,18 +98,45 @@ function makeTargetHex(): string {
   return hslToHex(h, s, l);
 }
 
-// ---- swoosh target ----
+// ---- canvas weave texture ----
 
 /**
- * Build a brush-stroke shape: tapered ends, swollen middle. Two cubic Bezier
- * curves (top and bottom edges) sharing endpoints at left and right tips.
+ * Renders a primed-canvas-style background with a sparse weave pattern,
+ * suitable to layer semi-transparent paint over. Static — one texture for
+ * all paints, regardless of color.
  */
+function CanvasWeave({ width, height }: { width: number; height: number }) {
+  const horizontals = useMemo(() => {
+    const lines: number[] = [];
+    for (let y = 0; y < height; y += 7) lines.push(y);
+    return lines;
+  }, [height]);
+  const verticals = useMemo(() => {
+    const lines: number[] = [];
+    for (let x = 0; x < width; x += 7) lines.push(x);
+    return lines;
+  }, [width]);
+
+  return (
+    <>
+      <Rect x={0} y={0} width={width} height={height} color="#E9DEC4" />
+      {horizontals.map((y) => (
+        <Rect key={`h${y}`} x={0} y={y} width={width} height={1.2} color="rgba(150,118,70,0.16)" />
+      ))}
+      {verticals.map((x) => (
+        <Rect key={`v${x}`} x={x} y={0} width={1.2} height={height} color="rgba(165,135,90,0.14)" />
+      ))}
+    </>
+  );
+}
+
+// ---- swoosh target ----
+
 function buildSwooshPath(w: number, h: number): string {
   const midY = h / 2;
   const peak = h * 0.34;
-  const x1 = w * 0.03;
-  const x2 = w * 0.97;
-  // Slight asymmetric tilt: right end a hair lower for natural feel.
+  const x1 = w * 0.04;
+  const x2 = w * 0.96;
   const rightY = midY + 4;
   const topC1x = w * 0.18;
   const topC1y = midY - peak * 1.5;
@@ -135,36 +168,54 @@ function PaintSwoosh({ hex }: PaintSwooshProps) {
   }));
 
   const path = useMemo(() => buildSwooshPath(SWOOSH_VIEWBOX_W, SWOOSH_VIEWBOX_H), []);
-  const { light, base, dark } = useMemo(
+  const colors = useMemo(
     () => ({
-      light: lightenHex(hex, 0.36),
+      light: lightenHex(hex, 0.2),
       base: hex,
       dark: darkenHex(hex, 0.28),
+      edge: darkenHex(hex, 0.55),
     }),
     [hex],
   );
 
   return (
     <Animated.View style={[styles.swooshWrap, animStyle]}>
-      <View style={styles.swooshHeader}>
-        <Text style={styles.swooshLabel}>match this color</Text>
-        <Text style={styles.swooshHex}>{hex}</Text>
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionLabel}>match this color</Text>
+        <Text style={styles.sectionMeta}>{hex}</Text>
       </View>
       <Canvas style={styles.swooshCanvas}>
-        <Path path={path}>
+        {/* Primed canvas background — same texture for every target. */}
+        <CanvasWeave width={SWOOSH_VIEWBOX_W} height={SWOOSH_VIEWBOX_H} />
+
+        {/* Paint body. opacity < 1 so canvas weave shows through, matching
+            how thin acrylic glazes look on primed canvas. */}
+        <Path path={path} opacity={0.88}>
           <RadialGradient
             c={vec(SWOOSH_VIEWBOX_W * 0.35, SWOOSH_VIEWBOX_H * 0.3)}
             r={SWOOSH_VIEWBOX_W * 0.7}
-            colors={[light, base, dark]}
+            colors={[colors.light, colors.base, colors.dark]}
             positions={[0, 0.45, 1]}
           />
         </Path>
-        {/* Soft inner highlight along the top curve, creates a wet sheen */}
+
+        {/* Paint gathering: darker outline along the swoosh edges, mimicking
+            the way real paint pools at brush-stroke borders. */}
+        <Path
+          path={path}
+          color={colors.edge}
+          opacity={0.55}
+          style="stroke"
+          strokeWidth={4}
+          strokeJoin="round"
+        />
+
+        {/* Soft sheen across the top — suggests wet specular highlight. */}
         <Path path={path}>
           <RadialGradient
             c={vec(SWOOSH_VIEWBOX_W * 0.4, SWOOSH_VIEWBOX_H * 0.15)}
-            r={SWOOSH_VIEWBOX_W * 0.3}
-            colors={['rgba(255,255,255,0.32)', 'rgba(255,255,255,0)']}
+            r={SWOOSH_VIEWBOX_W * 0.25}
+            colors={['rgba(255,255,255,0.30)', 'rgba(255,255,255,0)']}
             positions={[0, 1]}
           />
         </Path>
@@ -190,12 +241,17 @@ function MixingArea() {
 
   return (
     <Animated.View style={[styles.mixWrap, style]}>
-      <View style={styles.mixHeader}>
-        <Text style={styles.mixLabel}>your mix</Text>
-        <Text style={styles.mixScoreHint}>—</Text>
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionLabel}>your mix</Text>
+        <Text style={styles.sectionMeta}>—</Text>
       </View>
-      <View style={styles.mixWell}>
-        <Text style={styles.mixHintText}>scoop a color with the brush or knife</Text>
+      <View style={styles.mixSquareWrap}>
+        <View style={styles.mixSquare}>
+          <Canvas style={StyleSheet.absoluteFill}>
+            <CanvasWeave width={MIX_SQUARE} height={MIX_SQUARE} />
+          </Canvas>
+          <Text style={styles.mixHintText}>scoop a color with the brush or knife</Text>
+        </View>
       </View>
     </Animated.View>
   );
@@ -281,9 +337,6 @@ function Dollop({ pigment, index }: DollopProps) {
 
 // ---- tools: brush and palette knife ----
 
-const TOOL_CANVAS_W = 180;
-const TOOL_CANVAS_H = TOOLS_ROW_HEIGHT;
-
 const WOOD_HANDLE = '#8E6B3D';
 const WOOD_HANDLE_DARK = '#6B4F2C';
 const METAL_FERRULE = '#7A7A7A';
@@ -291,135 +344,101 @@ const METAL_FERRULE_DARK = '#4F4F4F';
 const BRISTLES_LIGHT = '#F2E3C2';
 const BRISTLES_DARK = '#C9AE7E';
 
-/**
- * Stylized paintbrush. Three parts left-to-right: bristles (cream teardrop),
- * silver ferrule, wooden handle. Tilted slightly so it doesn't read as a flat
- * icon. Drawn with Skia Path + RoundedRect; fully decorative for now — will
- * become interactive in the gameplay step.
- */
 function Brush() {
-  // Bristles: triangular path with rounded tip on the left.
-  // Approximate dims: total length ~150, vertical center at 28.
-  const bristlesPath =
-    'M 8 28 ' + 'Q 14 18, 48 14 ' + 'L 60 22 L 60 34 L 48 42 ' + 'Q 14 38, 8 28 Z';
-
+  // Brush is sized to fit a TOOL_CANVAS_W × TOOL_CANVAS_H = 200 × 34 area.
+  // Layout left-to-right: bristles (≈48) → ferrule (≈18) → handle (≈110).
+  // Vertically centered around y=17.
+  const bristlesPath = 'M 4 17 ' + 'Q 10 8, 40 6 ' + 'L 50 12 L 50 22 L 40 28 ' + 'Q 10 26, 4 17 Z';
   return (
     <Canvas style={{ width: TOOL_CANVAS_W, height: TOOL_CANVAS_H }}>
-      <Group
-        transform={[{ rotate: -0.12 }, { translateX: 4 }, { translateY: 0 }]}
-        origin={vec(80, 28)}
-      >
-        {/* Cast shadow */}
-        <Path
-          path={
-            'M 10 36 ' +
-            'Q 18 32, 50 32 ' +
-            'L 150 36 ' +
-            'Q 150 40, 130 42 ' +
-            'L 50 42 ' +
-            'Q 18 42, 10 36 Z'
-          }
-          color="rgba(70,46,20,0.18)"
-        />
+      {/* Cast shadow */}
+      <Path
+        path={'M 8 25 Q 18 23, 50 23 L 188 26 Q 188 31, 168 32 L 50 32 Q 18 31, 8 25 Z'}
+        color="rgba(70,46,20,0.20)"
+      />
 
-        {/* Bristles */}
-        <Path path={bristlesPath}>
-          <RadialGradient
-            c={vec(30, 22)}
-            r={40}
-            colors={[BRISTLES_LIGHT, BRISTLES_DARK]}
-            positions={[0, 1]}
-          />
-        </Path>
-        {/* Bristle streaks (slightly darker strokes for texture) */}
-        <Path
-          path="M 14 24 Q 30 21, 46 20"
-          color="rgba(120,90,50,0.25)"
-          style="stroke"
-          strokeWidth={1.2}
+      {/* Bristles */}
+      <Path path={bristlesPath}>
+        <RadialGradient
+          c={vec(22, 13)}
+          r={36}
+          colors={[BRISTLES_LIGHT, BRISTLES_DARK]}
+          positions={[0, 1]}
         />
-        <Path
-          path="M 14 32 Q 30 33, 46 34"
-          color="rgba(120,90,50,0.25)"
-          style="stroke"
-          strokeWidth={1.2}
+      </Path>
+      <Path
+        path="M 10 13 Q 26 11, 42 12"
+        color="rgba(120,90,50,0.30)"
+        style="stroke"
+        strokeWidth={1}
+      />
+      <Path
+        path="M 10 21 Q 26 23, 42 22"
+        color="rgba(120,90,50,0.30)"
+        style="stroke"
+        strokeWidth={1}
+      />
+
+      {/* Ferrule (metal band) */}
+      <RoundedRect x={50} y={7} width={20} height={20} r={3} color={METAL_FERRULE}>
+        <Shadow dx={0} dy={1} blur={2} color="rgba(0,0,0,0.30)" inner />
+      </RoundedRect>
+      <RoundedRect x={52} y={9} width={16} height={4} r={1.5} color="rgba(255,255,255,0.35)" />
+
+      {/* Handle */}
+      <RoundedRect x={68} y={10} width={128} height={14} r={6}>
+        <RadialGradient
+          c={vec(110, 12)}
+          r={90}
+          colors={[lightenHex(WOOD_HANDLE, 0.25), WOOD_HANDLE, WOOD_HANDLE_DARK]}
+          positions={[0, 0.5, 1]}
         />
-
-        {/* Ferrule (metal band) */}
-        <RoundedRect x={58} y={16} width={22} height={24} r={3} color={METAL_FERRULE}>
-          <Shadow dx={0} dy={1} blur={2} color="rgba(0,0,0,0.30)" inner />
-        </RoundedRect>
-        {/* Ferrule highlight */}
-        <RoundedRect x={60} y={18} width={18} height={6} r={1.5} color="rgba(255,255,255,0.35)" />
-
-        {/* Handle */}
-        <RoundedRect x={78} y={20} width={100} height={16} r={7}>
-          <RadialGradient
-            c={vec(120, 22)}
-            r={80}
-            colors={[lightenHex(WOOD_HANDLE, 0.25), WOOD_HANDLE, WOOD_HANDLE_DARK]}
-            positions={[0, 0.5, 1]}
-          />
-        </RoundedRect>
-        {/* Handle gloss line */}
-        <RoundedRect x={86} y={22} width={84} height={2} r={1} color="rgba(255,255,255,0.32)" />
-      </Group>
+      </RoundedRect>
+      <RoundedRect x={74} y={12} width={114} height={1.6} r={0.8} color="rgba(255,255,255,0.32)" />
     </Canvas>
   );
 }
 
-/**
- * Stylized palette knife. Triangular flat metal blade with a small offset bend
- * at the wooden handle. Smaller silhouette than the brush.
- */
 function PaletteKnife() {
-  // Blade: long triangle with rounded tip.
-  const bladePath = 'M 6 28 Q 12 22, 26 20 L 92 24 Q 96 28, 92 32 L 26 36 Q 12 34, 6 28 Z';
-
+  // 200 × 34. Layout: blade (≈92) → neck (≈8) → handle (≈90).
+  const bladePath = 'M 4 17 Q 10 11, 22 9 L 100 13 Q 104 17, 100 21 L 22 25 Q 10 23, 4 17 Z';
   return (
     <Canvas style={{ width: TOOL_CANVAS_W, height: TOOL_CANVAS_H }}>
-      <Group
-        transform={[{ rotate: 0.18 }, { translateX: 0 }, { translateY: 4 }]}
-        origin={vec(80, 28)}
-      >
-        {/* Cast shadow */}
-        <Path
-          path={'M 10 36 L 92 36 L 150 38 L 150 42 L 92 42 L 10 40 Z'}
-          color="rgba(70,46,20,0.18)"
+      {/* Cast shadow */}
+      <Path
+        path={'M 8 24 L 100 24 L 188 26 L 188 31 L 100 31 L 8 29 Z'}
+        color="rgba(70,46,20,0.20)"
+      />
+
+      {/* Blade */}
+      <Path path={bladePath}>
+        <RadialGradient
+          c={vec(24, 13)}
+          r={70}
+          colors={[lightenHex(METAL_FERRULE, 0.35), METAL_FERRULE, METAL_FERRULE_DARK]}
+          positions={[0, 0.5, 1]}
         />
+      </Path>
+      <Path
+        path="M 14 15 Q 50 13, 92 15"
+        color="rgba(255,255,255,0.50)"
+        style="stroke"
+        strokeWidth={1.3}
+      />
 
-        {/* Blade */}
-        <Path path={bladePath}>
-          <RadialGradient
-            c={vec(30, 22)}
-            r={70}
-            colors={[lightenHex(METAL_FERRULE, 0.35), METAL_FERRULE, METAL_FERRULE_DARK]}
-            positions={[0, 0.5, 1]}
-          />
-        </Path>
-        {/* Blade gloss streak */}
-        <Path
-          path="M 16 26 Q 50 24, 86 26"
-          color="rgba(255,255,255,0.50)"
-          style="stroke"
-          strokeWidth={1.5}
+      {/* Neck */}
+      <RoundedRect x={100} y={11} width={8} height={12} r={2} color={METAL_FERRULE_DARK} />
+
+      {/* Handle */}
+      <RoundedRect x={106} y={9} width={90} height={16} r={7}>
+        <RadialGradient
+          c={vec(140, 12)}
+          r={70}
+          colors={[lightenHex(WOOD_HANDLE, 0.25), WOOD_HANDLE, WOOD_HANDLE_DARK]}
+          positions={[0, 0.5, 1]}
         />
-
-        {/* Bend/neck (short dark band where blade meets handle) */}
-        <RoundedRect x={92} y={22} width={10} height={12} r={2} color={METAL_FERRULE_DARK} />
-
-        {/* Handle */}
-        <RoundedRect x={100} y={20} width={70} height={16} r={7}>
-          <RadialGradient
-            c={vec(135, 22)}
-            r={60}
-            colors={[lightenHex(WOOD_HANDLE, 0.25), WOOD_HANDLE, WOOD_HANDLE_DARK]}
-            positions={[0, 0.5, 1]}
-          />
-        </RoundedRect>
-        {/* Handle gloss line */}
-        <RoundedRect x={108} y={22} width={56} height={2} r={1} color="rgba(255,255,255,0.32)" />
-      </Group>
+      </RoundedRect>
+      <RoundedRect x={114} y={11} width={76} height={1.6} r={0.8} color="rgba(255,255,255,0.32)" />
     </Canvas>
   );
 }
@@ -430,13 +449,8 @@ function ThumbHole() {
   return (
     <View style={styles.thumbHoleWrap} pointerEvents="none">
       <Canvas style={styles.thumbHoleCanvas}>
-        <Circle
-          cx={THUMB_HOLE_RADIUS + 4}
-          cy={THUMB_HOLE_RADIUS + 4}
-          r={THUMB_HOLE_RADIUS}
-          color={BG_CREAM}
-        >
-          <Shadow dx={0} dy={2} blur={4} color="rgba(0,0,0,0.45)" inner />
+        <Circle cx={THUMB_HOLE_R + 4} cy={THUMB_HOLE_R + 4} r={THUMB_HOLE_R} color={BG_CREAM}>
+          <Shadow dx={0} dy={1.5} blur={3.5} color="rgba(0,0,0,0.45)" inner />
         </Circle>
       </Canvas>
     </View>
@@ -445,46 +459,49 @@ function ThumbHole() {
 
 // ---- screen ----
 
-export default function App() {
+function Screen() {
   const target = useMemo(makeTargetHex, []);
 
   return (
-    <GestureHandlerRootView style={styles.root}>
-      <SafeAreaView style={styles.safe}>
-        <StatusBar style="dark" />
-        <View style={styles.headerWrap}>
-          <Text style={styles.header}>Apps for Artists</Text>
-        </View>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
+      <StatusBar style="dark" />
+      <View style={styles.headerWrap}>
+        <Text style={styles.header}>Apps for Artists</Text>
+      </View>
 
-        <PaintSwoosh hex={target} />
-        <MixingArea />
+      <PaintSwoosh hex={target} />
+      <MixingArea />
 
-        <View style={styles.paletteShadow}>
-          <View style={styles.paletteSurface}>
-            <View style={styles.toolsRow}>
-              <View style={styles.toolSlot}>
-                <Brush />
-              </View>
-              <View style={styles.toolSlot}>
-                <PaletteKnife />
-              </View>
-            </View>
-            <View style={styles.dollopGrid}>
-              {PIGMENTS.map((pigment, index) => (
-                <Dollop key={pigment.id} pigment={pigment} index={index} />
-              ))}
-            </View>
-            <ThumbHole />
+      <View style={styles.paletteShadow}>
+        <View style={styles.paletteSurface}>
+          <View style={styles.dollopGrid}>
+            {PIGMENTS.map((pigment, index) => (
+              <Dollop key={pigment.id} pigment={pigment} index={index} />
+            ))}
           </View>
+          <View style={styles.toolsStack}>
+            <Brush />
+            <PaletteKnife />
+          </View>
+          <ThumbHole />
         </View>
-      </SafeAreaView>
-    </GestureHandlerRootView>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <GestureHandlerRootView style={styles.root}>
+        <Screen />
+      </GestureHandlerRootView>
+    </SafeAreaProvider>
   );
 }
 
 const PALETTE_WOOD = '#D8B98C';
 const BG_CREAM = '#F4EFE3';
-const MIX_WELL_BG = '#FBF7EE';
 
 const styles = StyleSheet.create({
   root: {
@@ -494,7 +511,9 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     paddingHorizontal: 16,
+    backgroundColor: BG_CREAM,
   },
+
   headerWrap: {
     paddingHorizontal: 4,
     paddingTop: 4,
@@ -507,78 +526,65 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
 
-  // Swoosh
-  swooshWrap: {
-    marginTop: 6,
-    marginBottom: 12,
-  },
-  swooshHeader: {
+  sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
     marginBottom: 4,
     paddingHorizontal: 4,
   },
-  swooshLabel: {
+  sectionLabel: {
     fontSize: 11,
     fontWeight: '600',
     color: '#8A8579',
     letterSpacing: 1.2,
     textTransform: 'uppercase',
   },
-  swooshHex: {
+  sectionMeta: {
     fontSize: 11,
     color: '#8A8579',
     fontVariant: ['tabular-nums'],
     letterSpacing: 1,
+  },
+
+  // Swoosh
+  swooshWrap: {
+    marginTop: 6,
+    marginBottom: 12,
   },
   swooshCanvas: {
     width: '100%',
     height: SWOOSH_HEIGHT_PT,
   },
 
-  // Mix area
+  // Mix square
   mixWrap: {
     marginBottom: 14,
+    alignItems: 'stretch',
   },
-  mixHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: 6,
-    paddingHorizontal: 4,
+  mixSquareWrap: {
+    alignItems: 'center',
   },
-  mixLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#8A8579',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-  },
-  mixScoreHint: {
-    fontSize: 11,
-    color: '#8A8579',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: 1,
-  },
-  mixWell: {
-    height: MIX_HEIGHT_PT,
-    backgroundColor: MIX_WELL_BG,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(138,133,121,0.18)',
+  mixSquare: {
+    width: MIX_SQUARE,
+    height: MIX_SQUARE,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowOffset: { width: 0, height: 1 },
-    shadowRadius: 3,
-    elevation: 1,
+    shadowOpacity: 0.06,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 5,
+    elevation: 2,
+    overflow: 'hidden',
+    backgroundColor: '#FBF7EE',
   },
   mixHintText: {
     fontSize: 12,
     color: '#A8A395',
     fontStyle: 'italic',
+    textAlign: 'center',
+    paddingHorizontal: 20,
   },
 
   // Palette
@@ -586,35 +592,21 @@ const styles = StyleSheet.create({
     shadowColor: '#7A5B33',
     shadowOpacity: 0.18,
     shadowOffset: { width: 0, height: 6 },
-    shadowRadius: 16,
+    shadowRadius: 14,
     elevation: 6,
-    borderRadius: 28,
-    flex: 1,
+    borderRadius: 24,
+    marginTop: 6,
   },
   paletteSurface: {
-    flex: 1,
     backgroundColor: PALETTE_WOOD,
-    borderRadius: 28,
-    paddingVertical: 6,
+    borderRadius: 24,
+    paddingVertical: 10,
     paddingHorizontal: 10,
     overflow: 'hidden',
   },
-  toolsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    height: TOOLS_ROW_HEIGHT,
-  },
-  toolSlot: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   dollopGrid: {
-    flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'center',
     justifyContent: 'space-around',
   },
   dollopCell: {
@@ -640,13 +632,21 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
 
-  // Thumb hole (absolute, bottom-right)
+  // Tools stacked at bottom (parallel: brush above knife)
+  toolsStack: {
+    marginTop: 8,
+    marginBottom: 4,
+    alignItems: 'flex-start',
+    paddingLeft: 6,
+  },
+
+  // Thumb hole (absolute, bottom-right of palette)
   thumbHoleWrap: {
     position: 'absolute',
-    bottom: THUMB_HOLE_INSET,
-    right: THUMB_HOLE_INSET,
-    width: (THUMB_HOLE_RADIUS + 4) * 2,
-    height: (THUMB_HOLE_RADIUS + 4) * 2,
+    bottom: 10,
+    right: 10,
+    width: (THUMB_HOLE_R + 4) * 2,
+    height: (THUMB_HOLE_R + 4) * 2,
   },
   thumbHoleCanvas: {
     flex: 1,
