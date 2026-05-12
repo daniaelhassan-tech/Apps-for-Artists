@@ -34,5 +34,10 @@
     "*.{json,md,yml,yaml}": [
       "prettier --write"
     ]
+  },
+  "pnpm": {
+    "overrides": {
+      "@types/react": "19.1.17"
+    }
   }
 }
