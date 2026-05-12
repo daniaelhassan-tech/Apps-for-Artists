@@ -331,9 +331,11 @@ function PaintBrush({ hex }: { hex: string }) {
     transform: [{ translateY: (1 - enter.value) * 10 }],
   }));
 
-  // Real brush-stroke asset — resized to match the viewbox aspect exactly,
-  // so the brush fills the swoosh area without distortion or letterboxing.
-  const brushImage = useImage(require('./assets/brushstroke-display.png'));
+  // Real brush-stroke asset. The transparent-bg variant is ~2.5:1 (narrower
+  // than the swoosh viewbox at 5.45:1), so fit="contain" preserves the
+  // natural brush proportions and centers it; transparent margins show the
+  // canvas texture through decal sampling.
+  const brushImage = useImage(require('./assets/brushstroke-transparent.png'));
 
   const tintShader = useMemo(() => Skia.RuntimeEffect.Make(PAINT_TINT_SKSL), []);
   // Procedural fallback for during-load or asset-loading failure.
@@ -355,13 +357,14 @@ function PaintBrush({ hex }: { hex: string }) {
           <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
             <Shader source={tintShader} uniforms={{ paintColor: rgba as unknown as number[] }}>
               {/* ImageShader provides the brush as the `brush` uniform sampler
-                  to the tint shader above. Image is pre-sized to match the
-                  viewbox aspect (1200x220), so fit="fill" maps it 1:1 without
-                  distortion. Decal tile mode keeps any sample outside bounds
-                  transparent, so the textured canvas shows through. */}
+                  to the tint shader above. fit="contain" preserves the brush
+                  stroke's natural aspect ratio and centers it within the
+                  viewbox. Decal tile mode keeps out-of-image samples
+                  transparent so the textured canvas shows through the side
+                  margins. */}
               <ImageShader
                 image={brushImage}
-                fit="fill"
+                fit="contain"
                 rect={{ x: 0, y: 0, width: STROKE_VIEWBOX_W, height: STROKE_VIEWBOX_H }}
                 tx="decal"
                 ty="decal"
