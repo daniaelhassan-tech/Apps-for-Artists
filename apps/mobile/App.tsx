@@ -1,4 +1,4 @@
-import { hexToLab, labToHex, NaiveRGBMixer, type MixInput } from '@afa/color-engine';
+import { hexToLab, labToHex, SubtractiveMixer, type MixInput } from '@afa/color-engine';
 import { requirePigment, type Pigment } from '@afa/paint-data';
 import {
   Canvas,
@@ -720,7 +720,7 @@ function Screen() {
   const [swatchedHex, setSwatchedHex] = useState<string | null>(null);
   const [swatchedScore, setSwatchedScore] = useState<number | null>(null);
 
-  const mixer = useMemo(() => new NaiveRGBMixer(), []);
+  const mixer = useMemo(() => new SubtractiveMixer(), []);
   const targetLab = useMemo(() => hexToLab(target), [target]);
 
   // Live mixed color shown in the mix square. Score is NOT shown here —
