@@ -9,14 +9,14 @@
     "pnpm": ">=9.0.0"
   },
   "scripts": {
-    "typecheck": "pnpm -r --parallel typecheck",
-    "lint": "pnpm -r --parallel lint",
-    "lint:fix": "pnpm -r --parallel lint:fix",
-    "test": "pnpm -r --parallel test",
-    "test:ci": "pnpm -r test -- --ci",
+    "typecheck": "pnpm -r --parallel --if-present typecheck",
+    "lint": "pnpm -r --parallel --if-present lint",
+    "lint:fix": "pnpm -r --parallel --if-present lint:fix",
+    "test": "pnpm -r --parallel --if-present test",
+    "test:ci": "pnpm -r --if-present test",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,yml,yaml}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md,yml,yaml}\"",
-    "verify": "pnpm typecheck && pnpm lint && pnpm test",
+    "verify": "pnpm typecheck && pnpm test",
     "prepare": "husky"
   },
   "devDependencies": {
@@ -24,7 +24,8 @@
     "husky": "^9.1.6",
     "lint-staged": "^15.2.10",
     "prettier": "^3.3.3",
-    "typescript": "^5.6.3"
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx}": [

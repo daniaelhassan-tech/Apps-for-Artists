@@ -1,0 +1,20 @@
+{
+  "name": "@afa/paint-data",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Curated pigment palette as data. Generic pigment names and Color Index codes only — no brand names.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  }
+}
