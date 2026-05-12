@@ -1,129 +1,51 @@
 /**
- * Player-facing color description, naming, and hint generation.
+ * Player-facing name lookup and hint generation.
  *
- *   nameForHex(hex)       → "Burnt Sienna" | null  (named only when close)
- *   describeHex(hex)      → "deep cool blue" | "muted olive" | "pale yellow"
+ *   nameForHex(hex)       → "Burnt Sienna" | "warm indigo" | null
  *   suggestHint(t, m)     → one natural sentence: "A touch of Yellow Medium would warm it."
  *
- * Ported from the design prototype (paint-data.js). All three are pure
- * functions over Lab-space — no mixer dependency, no state.
- *
- * `suggestHint` is bias-aware in its pigment picks:
- *   - going warmer on the b axis → suggest Yellow Medium (warm yellow)
- *   - going cooler on the b axis → suggest Phthalo Blue (cool blue)
- *   - going warmer on the a axis → suggest Naphthol Red (warm red)
- *   - going cooler on the a axis → suggest Phthalo Green (cool green)
- * It picks the bias-matching pigment from our 12, never a wrong-bias one.
+ * describeHex lives in its own file (./describeHex) and is re-exported below
+ * for backward compatibility. Both this module and generatedColors use it,
+ * which would create a cycle if it lived here.
  */
 
-import { findClosestReferenceName } from '@afa/paint-data';
 import { hexToLab } from './conversions';
+import { describeHex } from './describeHex';
+import { getActiveNameCatalog } from './generatedColors';
 import { deltaE2000 } from './scoring';
+
+export { describeHex };
 
 // ─── nameForHex ─────────────────────────────────────────────────────────────
 
 export interface NameForHexOptions {
-  /** Max ΔE2000 distance to count as a match. Default 6. */
+  /**
+   * Max ΔE2000 distance to count as a match. Default 6.
+   *
+   * The active catalog is built from achievable mixes (NAMED_RECIPES with
+   * computed hexes plus procedurally-generated achievable colors labeled
+   * via describeHex), so a match returns either a poetic art-historical
+   * name or a clear descriptive one. Returns null if nothing matches —
+   * the UI layer should fall back to describeHex(hex) when null.
+   */
   readonly maxDeltaE?: number;
 }
 
 /**
- * Look up the closest named reference color. Returns null when nothing is
- * within `maxDeltaE` (default 6, matches the design's threshold).
+ * Look up the closest achievable name. Returns null when nothing in the
+ * active catalog is within `maxDeltaE` (default 6).
  */
 export function nameForHex(hex: string, options: NameForHexOptions = {}): string | null {
   const maxDeltaE = options.maxDeltaE ?? 6;
-  return findClosestReferenceName(
-    hex,
-    (a: string, b: string) => deltaE2000(hexToLab(a), hexToLab(b)),
-    maxDeltaE,
-  );
-}
-
-// ─── describeHex ────────────────────────────────────────────────────────────
-
-/**
- * Auto-describe an arbitrary color in plain language, e.g. "warm indigo",
- * "muted olive", "deep crimson", "pale grey". Used for the player's swatch
- * label when it doesn't match any named reference.
- */
-export function describeHex(hex: string): string {
-  const { L, a, b } = hexToLab(hex);
-  const C = Math.hypot(a, b);
-  const h = ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
-
-  // Near-greyscale
-  if (C < 6) {
-    if (L > 85) return 'off-white';
-    if (L > 65) return 'pale grey';
-    if (L > 45) return 'mid grey';
-    if (L > 22) return 'charcoal';
-    return 'near-black';
-  }
-
-  // Hue family + nominal center hue for tilt math
-  let family: string;
-  let center: number;
-  if (h >= 350 || h < 22) {
-    family = 'red';
-    center = 12;
-  } else if (h < 55) {
-    family = 'orange';
-    center = 38;
-  } else if (h < 95) {
-    family = 'yellow';
-    center = 80;
-  } else if (h < 145) {
-    family = 'green';
-    center = 120;
-  } else if (h < 200) {
-    family = 'teal';
-    center = 170;
-  } else if (h < 260) {
-    family = 'blue';
-    center = 240;
-  } else if (h < 305) {
-    family = 'indigo';
-    center = 285;
-  } else {
-    family = 'magenta';
-    center = 325;
-  }
-
-  // Lower-chroma warm hues read as brown/olive, not red/orange/yellow.
-  if (C < 48 && L < 60) {
-    if (family === 'red' || family === 'orange') {
-      family = 'brown';
-      center = 35;
-    } else if (family === 'yellow') {
-      family = 'olive';
-      center = 85;
+  const targetLab = hexToLab(hex);
+  let best: { name: string; d: number } | null = null;
+  for (const entry of getActiveNameCatalog()) {
+    const d = deltaE2000(targetLab, hexToLab(entry.hex));
+    if (d < maxDeltaE && (best == null || d < best.d)) {
+      best = { name: entry.name, d };
     }
   }
-
-  const tilt = ((h - center + 540) % 360) - 180; // signed (-180..180)
-  const mods: string[] = [];
-
-  if (L < 26) mods.push('deep');
-  else if (L > 80) mods.push('pale');
-
-  if (C < 14) mods.push('muted');
-
-  // Warmth modifier — only marked when atypically shifted within the family.
-  if (family === 'red' || family === 'orange' || family === 'yellow') {
-    // already warm; mark "cool" only on strong negative tilt
-    if (tilt < -18) mods.push('cool');
-  } else if (family === 'indigo') {
-    if (tilt > 12) mods.push('warm');
-    else if (tilt < -18) mods.push('cool');
-  } else if (family === 'blue') {
-    if (tilt > 22) mods.push('warm');
-  } else {
-    if (tilt > 14) mods.push('warm');
-    else if (tilt < -14) mods.push('cool');
-  }
-
-  return mods.length > 0 ? `${mods.join(' ')} ${family}` : family;
+  return best?.name ?? null;
 }
 
 // ─── suggestHint ────────────────────────────────────────────────────────────
@@ -144,6 +66,10 @@ interface Move {
  * Pigments named in hints are the SHORT colloquial names ("Yellow Medium",
  * "Phthalo Blue") rather than the full Color Index names ("Benzimidazolone
  * Yellow Medium"). Easier to scan in a one-line hint.
+ *
+ * Bias-aware: choosing Yellow Medium (warm) over Yellow Light (cool) for
+ * "warmer" recommendations, Phthalo Blue Green-Shade (cool) over Phthalo
+ * Blue Red-Shade (warm) for "cooler" recommendations, etc.
  */
 export function suggestHint(targetHex: string, mixedHex: string | null | undefined): string | null {
   if (!mixedHex) return null;

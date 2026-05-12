@@ -10,5 +10,7 @@ export {
 export type { NamedRecipe, RecipePart } from './namedRecipes';
 export { NAMED_RECIPES, getRecipeByName } from './namedRecipes';
 export { COLOR_TIPS } from './colorTips';
-export type { ReferenceColor } from './referenceColors';
-export { REFERENCE_COLORS, findClosestReferenceName } from './referenceColors';
+// NOTE: referenceColors.archive.ts intentionally NOT exported.
+// 109 Golden tube colors held there as dormant data for a future
+// paid-pack feature. Active name catalog: NAMED_RECIPES (hand-authored,
+// recipe-based) plus generatedColors in @afa/color-engine.

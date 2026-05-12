@@ -1,25 +1,25 @@
 /**
- * Reference catalog of named oil/acrylic painting colors, used ONLY for fuzzy
- * name-matching of arbitrary target hexes. NOT a target source — targets are
- * generated from real-world color space (see slice 1.6) and named only when
- * they happen to land within ΔE of an entry here.
+ * ARCHIVED — future paid-add-on color catalog. NOT exported from the package
+ * index; not used by the active runtime.
  *
- * Names sourced from the Golden Heavy Body Acrylics product line as listed on
- * dickblick.com — ~100 entries covering the full hue circle plus neutrals.
+ * Sourced from the Golden Heavy Body Acrylics product line (109 entries
+ * covering the full hue circle plus neutrals). MANY of these are tube colors
+ * that cannot be mixed from our 12-pigment Mixing Set — Cadmium Red Medium,
+ * Cobalt Blue, Ultramarine Blue, Cerulean, etc. are single-pigment paints
+ * we don't carry. Using them as the active name catalog would mislead the
+ * player: targets near those hexes are unreachable, and naming them is a lie.
  *
- * Hex values authored from common art-pigment knowledge (handprint.com /
- * MacEvoy, Color Index references, published pigment swatches). These are
- * approximations adequate for ΔE-6 fuzzy matching. They should be validated
- * against authoritative Golden product photos before production ship.
+ * Kept here for a future monetization path: each Golden tube becomes a
+ * purchasable "pigment pack" that adds new pigments to the player's palette,
+ * unlocking the named targets in this catalog. Until that ships, this file
+ * is inert dead data.
  *
- * Why this is name-only (no recipes): most entries can't be reached from our
- * 12-pigment Golden Mixing Set. Cadmium Red Medium, for example, is a single
- * pigment (PR108) we don't carry. The catalog gives the player a name when
- * their target hex happens to be close to a recognizable color — it doesn't
- * promise that color is mixable from our palette.
+ * Active catalog: generated procedurally from achievable mixes in
+ * @afa/color-engine's generatedColors.ts. See also @afa/paint-data's
+ * NAMED_RECIPES for the hand-authored poetic-name layer.
  */
 
-export interface ReferenceColor {
+export interface ArchivedReferenceColor {
   /** Marketing name as Golden lists it (no brand prefix). */
   readonly name: string;
   /** Approximate masstone/applied-appearance hex (#RRGGBB). */
@@ -28,7 +28,7 @@ export interface ReferenceColor {
   readonly ciCode?: string;
 }
 
-export const REFERENCE_COLORS: readonly ReferenceColor[] = [
+export const ARCHIVED_GOLDEN_COLORS: readonly ArchivedReferenceColor[] = [
   // ─── Yellows ─────────────────────────────────────────────────
   { name: 'Cadmium Yellow Light', hex: '#FCEC36', ciCode: 'PY35' },
   { name: 'Cadmium Yellow Medium', hex: '#FBC916', ciCode: 'PY35' },
@@ -178,18 +178,18 @@ export const REFERENCE_COLORS: readonly ReferenceColor[] = [
 ];
 
 /**
- * Find the closest reference color name to `hex`, returning null if nothing
- * is within `maxDeltaE`. The caller supplies a distance function so this
- * file stays engine-agnostic (color-engine depends on this file, not the
- * other way around).
+ * Find the closest archived-color name to `hex`, returning null if nothing
+ * is within `maxDeltaE`. Kept here so a future paid-pack feature can pull
+ * names from this archive without re-deriving the lookup. Not exported
+ * from the package index.
  */
-export function findClosestReferenceName(
+export function findClosestArchivedName(
   hex: string,
   distance: (a: string, b: string) => number,
   maxDeltaE: number,
 ): string | null {
   let best: { name: string; d: number } | null = null;
-  for (const ref of REFERENCE_COLORS) {
+  for (const ref of ARCHIVED_GOLDEN_COLORS) {
     const d = distance(ref.hex, hex);
     if (d < maxDeltaE && (best == null || d < best.d)) {
       best = { name: ref.name, d };

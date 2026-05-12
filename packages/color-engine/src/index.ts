@@ -24,3 +24,5 @@ export type {
 export { findRecipeFor, makeRng, pickRandomAchievableTarget } from './targetGeneration';
 export type { NameForHexOptions } from './hints';
 export { describeHex, nameForHex, suggestHint } from './hints';
+export type { NamedColor } from './generatedColors';
+export { getActiveNameCatalog } from './generatedColors';
