@@ -177,13 +177,24 @@ function TexturedCanvas({
 // ---- brush-stroke target (procedural SkSL shader) ----
 
 /**
- * SkSL fragment shader that renders a horizontal brush stroke at the
- * target paint color. Two octaves of noise: one anisotropic (stretched
- * horizontally) for bristle direction, one larger-scale for paint
- * thickness variation. A smoothstep mask shapes the stroke's vertical
- * and horizontal edges. The final alpha is the product of mask and
- * thickness, so where paint is thin OR near the stroke edge, the
- * underlying canvas tooth (rendered separately beneath) shows through.
+ * SkSL fragment shader rendering a heavy-body acrylic brush stroke.
+ *
+ * Key principles (different from a watercolor / airbrush shader):
+ * - Paint is OPAQUE in the body. Alpha is the mask only — no thickness
+ *   modulation of alpha. Canvas tooth shows through only at the very
+ *   tapered edges of the stroke, not throughout the body.
+ * - Bristle texture modulates BRIGHTNESS, not opacity. The noise field
+ *   is treated as a height map; peaks read as light hitting impasto
+ *   ridges, valleys read as shadow between bristle grooves. This is
+ *   what gives the "thick paint with body" feel vs. flat transparency.
+ * - All luminance modulation is uniform across RGB channels — never
+ *   per-channel — so the color never shifts hue. Heavy body acrylic
+ *   stays the same color throughout the stroke; only brightness varies.
+ * - Stroke edges are sharper (steeper smoothstep) so the stroke reads
+ *   as having a defined boundary, not an airbrushed plume.
+ * - A darker rim at the inner edge of the mask simulates paint pooling
+ *   where bristles deposit extra pigment at the brush border.
+ * - High-frequency grain layer adds subtle pigment-particle texture.
  */
 const PAINT_BRUSH_SKSL = `
 uniform float2 size;
@@ -218,33 +229,47 @@ float fbm(float2 p) {
 half4 main(float2 coord) {
   float2 uv = coord / size;
 
-  // Anisotropic bristle texture: noise stretched horizontally.
-  float bristle = fbm(float2(uv.x * 7.0, uv.y * 38.0));
-
-  // Larger-scale paint thickness variation.
-  float blob = fbm(float2(uv.x * 3.2, uv.y * 5.8));
-
-  // Stroke shape mask: vertical fade (top/bottom of brush) + horizontal fade
-  // (brush-on / brush-off at left/right ends).
+  // ---- stroke shape mask: sharp body, fade only at the very edges ----
   float dy = abs(uv.y - 0.5) * 2.0;
-  float yMask = 1.0 - smoothstep(0.40, 1.0, dy);
+  float yMask = 1.0 - smoothstep(0.72, 0.96, dy);
   float dx = abs(uv.x - 0.5) * 2.0;
-  float xMask = 1.0 - smoothstep(0.85, 1.0, dx);
+  float xMask = 1.0 - smoothstep(0.92, 1.0, dx);
   float mask = yMask * xMask;
+  if (mask < 0.01) {
+    return half4(0.0);
+  }
 
-  // Paint thickness: mix of blob (large-scale) and bristle (small-scale).
-  float thickness = mix(0.40, 1.0, blob * 0.65 + bristle * 0.35);
+  // ---- bristle height field (strongly stretched horizontally) ----
+  float bristle = fbm(float2(uv.x * 9.0, uv.y * 55.0));
 
-  // Edges of the bristle pattern fade out further, so canvas tooth shows
-  // through more in low-paint streaks.
-  float alpha = mask * thickness;
+  // ---- mid-scale paint thickness variation ----
+  float blob = fbm(float2(uv.x * 3.8, uv.y * 6.5));
 
-  // Slight per-pixel color variation modulated by bristle, gives subtle
-  // tonal life rather than a flat color.
-  float colorVar = 0.88 + 0.14 * bristle;
-  half3 col = half3(paintColor.rgb) * half(colorVar);
+  // ---- micro-scale pigment grain ----
+  float grain = vnoise(float2(uv.x * 220.0, uv.y * 220.0));
 
-  return half4(col, half(alpha));
+  // ---- brightness modulation (fake lighting on impasto surface) ----
+  // Strong contrast on bristle ridges/valleys: 0.55 dark to 1.18 highlight.
+  float bristleLight = clamp(0.55 + bristle * 0.78, 0.55, 1.18);
+  // Mid-scale blob adds gentler tonal patches.
+  float blobLight = 0.85 + blob * 0.30;
+  // Grain is a tiny tactile micro-variation.
+  float grainLight = 1.0 + (grain - 0.5) * 0.08;
+  float brightness = bristleLight * blobLight * grainLight;
+
+  // ---- edge rim: paint pools / darkens just inside the stroke boundary ----
+  float edgeDist = max(dy, dx);
+  float rim = smoothstep(0.80, 0.94, edgeDist) * 0.32;
+  brightness = brightness - rim;
+
+  // ---- final color: uniform luminance multiplier on the base color ----
+  // Same factor for R, G, B — color stays heavy-body acrylic hue, only
+  // brightness varies. Never per-channel shift, which would read as watercolor.
+  half3 col = half3(paintColor.rgb) * half(clamp(brightness, 0.0, 1.0));
+
+  // Opacity is purely the mask — paint body is fully opaque, only the very
+  // edges fade. Canvas tooth shows only at the soft taper, not under paint.
+  return half4(col, half(mask));
 }
 `;
 
