@@ -22,3 +22,5 @@ export type {
   RecipeMatch,
 } from './targetGeneration';
 export { findRecipeFor, makeRng, pickRandomAchievableTarget } from './targetGeneration';
+export type { NameForHexOptions } from './hints';
+export { describeHex, nameForHex, suggestHint } from './hints';
