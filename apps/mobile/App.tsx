@@ -670,7 +670,15 @@ function KnifeSmear({
   );
 }
 
-function MixingArea({ dollops }: { dollops: ReadonlyArray<Dollop> }) {
+function MixingArea({
+  dollops,
+  onClear,
+  canClear,
+}: {
+  dollops: ReadonlyArray<Dollop>;
+  onClear?: () => void;
+  canClear?: boolean;
+}) {
   const enter = useSharedValue(0);
   useEffect(() => {
     enter.value = withDelay(
@@ -710,6 +718,17 @@ function MixingArea({ dollops }: { dollops: ReadonlyArray<Dollop> }) {
             )}
           </Canvas>
           {empty ? <Text style={styles.mixHintText}>tap a pigment</Text> : null}
+          {/* Corner clear button — absolute, doesn't shift any other layout. */}
+          {canClear && !empty && onClear ? (
+            <Pressable
+              onPress={onClear}
+              style={styles.mixClearBtn}
+              hitSlop={6}
+              accessibilityLabel="Scrape the mix clean"
+            >
+              <Text style={styles.mixClearText}>×</Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </Animated.View>
@@ -1074,15 +1093,6 @@ function Screen() {
                   <Text style={styles.tBtnText}>↻ new color</Text>
                 </Pressable>
               </>
-            ) : dollops.length > 0 ? (
-              <>
-                <Pressable onPress={onClearMix} style={styles.tBtn} hitSlop={6}>
-                  <Text style={styles.tBtnText}>× clear</Text>
-                </Pressable>
-                <Pressable onPress={onNewTarget} style={styles.tBtn} hitSlop={6}>
-                  <Text style={styles.tBtnText}>↻ new color</Text>
-                </Pressable>
-              </>
             ) : (
               <Pressable onPress={onNewTarget} style={[styles.tBtn, styles.tBtnSolo]} hitSlop={6}>
                 <Text style={styles.tBtnText}>↻ new color</Text>
@@ -1098,7 +1108,7 @@ function Screen() {
                 onTap={onPigmentTap}
                 disabled={phase !== 'placing'}
               />
-              <MixingArea dollops={dollops} />
+              <MixingArea dollops={dollops} onClear={onClearMix} canClear={phase === 'placing'} />
               <PigmentRow
                 ids={WARM_IDS}
                 startIndex={4}
@@ -1415,6 +1425,29 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     textAlign: 'center',
     paddingHorizontal: 20,
+  },
+  // Corner clear button (× glyph) — absolute-positioned so it doesn't affect
+  // surrounding layout. Replaces the old palette-internal "clear" row.
+  mixClearBtn: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.7)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowOffset: { width: 0, height: 1 },
+    shadowRadius: 2,
+  },
+  mixClearText: {
+    fontSize: 16,
+    color: '#5C4022',
+    lineHeight: 16,
+    fontWeight: '400',
   },
 
   // Action row (clear, new color) between mix square and warm row
