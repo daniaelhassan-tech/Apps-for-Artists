@@ -29,9 +29,9 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 const DOLLOP_RADIUS = 18;
 const DOLLOP_CANVAS = (DOLLOP_RADIUS + 6) * 2;
 
-const SWOOSH_VIEWBOX_W = 1200;
-const SWOOSH_VIEWBOX_H = 140;
-const SWOOSH_HEIGHT_PT = 102;
+const STROKE_VIEWBOX_W = 1200;
+const STROKE_VIEWBOX_H = 220;
+const STROKE_HEIGHT_PT = 120;
 
 const MIX_SQUARE = 240;
 
@@ -188,48 +188,108 @@ function TexturedCanvas({
   );
 }
 
-// ---- swoosh target ----
+// ---- brush-stroke target ----
 
-function buildSwooshPath(w: number, h: number): string {
-  const midY = h / 2;
-  const peak = h * 0.34;
-  const x1 = w * 0.04;
-  const x2 = w * 0.96;
-  const rightY = midY + 4;
-  const topC1x = w * 0.18;
-  const topC1y = midY - peak * 1.5;
-  const topC2x = w * 0.78;
-  const topC2y = midY - peak * 1.5;
-  const botC1x = w * 0.78;
-  const botC1y = midY + peak * 1.5;
-  const botC2x = w * 0.18;
-  const botC2y = midY + peak * 1.5;
-  return (
-    `M ${x1} ${midY} ` +
-    `C ${topC1x} ${topC1y}, ${topC2x} ${topC2y}, ${x2} ${rightY} ` +
-    `C ${botC1x} ${botC1y}, ${botC2x} ${botC2y}, ${x1} ${midY} Z`
-  );
+interface Bristle {
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+  color: string;
+  width: number;
 }
 
-function PaintSwoosh({ hex }: { hex: string }) {
+/**
+ * Build a horizontal brush stroke as a stack of individual bristle lines.
+ * Each bristle has its own opacity, slight color variation, and small
+ * positional jitter — collectively they read as a single layered paint
+ * stroke with canvas tooth showing through at low-opacity bristles.
+ *
+ * Vertical edge falloff (less paint at the top and bottom of the brush)
+ * is shaped by a soft bell curve. Horizontal endpoint jitter creates
+ * the soft brush-on / brush-off feathering at the stroke ends.
+ */
+function buildBristles(width: number, height: number, hex: string, seed: number): Bristle[] {
+  const rng = makeRng(seed);
+  const num = parseInt(hex.slice(1), 16);
+  const r = (num >> 16) & 0xff;
+  const g = (num >> 8) & 0xff;
+  const b = num & 0xff;
+
+  const brushH = height * 0.78;
+  const yTop = (height - brushH) / 2;
+  const SPACING = 2.6;
+  const count = Math.floor(brushH / SPACING);
+
+  const result: Bristle[] = [];
+  for (let i = 0; i < count; i++) {
+    const baseY = yTop + (i + 0.5) * SPACING + (rng() - 0.5) * 1.5;
+    const yNorm = (baseY - yTop) / brushH;
+    // Bell-curve falloff: 1.0 at middle of brush, 0.0 at top/bottom edges.
+    const verticalEdge = 4 * yNorm * (1 - yNorm);
+    const verticalFactor = Math.pow(Math.max(0, verticalEdge), 0.55);
+
+    const startX = width * 0.04 + rng() * width * 0.07;
+    const endX = width * 0.96 - rng() * width * 0.07;
+    const startY = baseY + (rng() - 0.5) * 0.6;
+    const endY = baseY + (rng() - 0.5) * 0.6;
+
+    const baseOpacity = 0.38 + rng() * 0.48;
+    const opacity = baseOpacity * verticalFactor;
+    if (opacity < 0.03) continue;
+
+    // Per-bristle tonal variation: ~12% lighter streaks, ~12% darker streaks.
+    let dr = 0;
+    let dg = 0;
+    let db = 0;
+    const variation = rng();
+    if (variation < 0.12) {
+      const amt = 22 + rng() * 28;
+      dr = amt;
+      dg = amt;
+      db = amt;
+    } else if (variation < 0.24) {
+      const amt = 18 + rng() * 22;
+      dr = -amt;
+      dg = -amt;
+      db = -amt;
+    }
+    const cr = Math.max(0, Math.min(255, r + dr));
+    const cg = Math.max(0, Math.min(255, g + dg));
+    const cb = Math.max(0, Math.min(255, b + db));
+
+    result.push({
+      startX,
+      startY,
+      endX,
+      endY,
+      color: `rgba(${cr},${cg},${cb},${opacity.toFixed(2)})`,
+      width: 1.4 + rng() * 1.0,
+    });
+  }
+  return result;
+}
+
+function PaintStroke({ hex }: { hex: string }) {
   const enter = useSharedValue(0);
   useEffect(() => {
-    enter.value = withTiming(1, { duration: 540, easing: Easing.out(Easing.cubic) });
+    enter.value = withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) });
   }, [enter]);
   const animStyle = useAnimatedStyle(() => ({
     opacity: enter.value,
     transform: [{ translateY: (1 - enter.value) * 10 }],
   }));
 
-  const path = useMemo(() => buildSwooshPath(SWOOSH_VIEWBOX_W, SWOOSH_VIEWBOX_H), []);
-  const colors = useMemo(
-    () => ({
-      light: lightenHex(hex, 0.2),
-      base: hex,
-      dark: darkenHex(hex, 0.28),
-      edge: darkenHex(hex, 0.55),
-    }),
-    [hex],
+  // Hash the target hex so each color gets a stable but unique bristle pattern.
+  const seed = useMemo(() => {
+    let h = 0;
+    for (let i = 0; i < hex.length; i++) h = (Math.imul(h, 31) + hex.charCodeAt(i)) | 0;
+    return h;
+  }, [hex]);
+
+  const bristles = useMemo(
+    () => buildBristles(STROKE_VIEWBOX_W, STROKE_VIEWBOX_H, hex, seed),
+    [hex, seed],
   );
 
   return (
@@ -239,33 +299,16 @@ function PaintSwoosh({ hex }: { hex: string }) {
         <Text style={styles.sectionMeta}>{hex}</Text>
       </View>
       <Canvas style={styles.swooshCanvas}>
-        <TexturedCanvas width={SWOOSH_VIEWBOX_W} height={SWOOSH_VIEWBOX_H} />
-        {/* Paint body — mostly opaque so it reads as paint *on* canvas;
-            a touch of transparency lets the tooth peek through subtly. */}
-        <Path path={path} opacity={0.93}>
-          <RadialGradient
-            c={vec(SWOOSH_VIEWBOX_W * 0.35, SWOOSH_VIEWBOX_H * 0.3)}
-            r={SWOOSH_VIEWBOX_W * 0.7}
-            colors={[colors.light, colors.base, colors.dark]}
-            positions={[0, 0.45, 1]}
+        <TexturedCanvas width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H} />
+        {bristles.map((b, i) => (
+          <Path
+            key={i}
+            path={`M ${b.startX.toFixed(1)} ${b.startY.toFixed(1)} L ${b.endX.toFixed(1)} ${b.endY.toFixed(1)}`}
+            color={b.color}
+            style="stroke"
+            strokeWidth={b.width}
           />
-        </Path>
-        <Path
-          path={path}
-          color={colors.edge}
-          opacity={0.5}
-          style="stroke"
-          strokeWidth={4}
-          strokeJoin="round"
-        />
-        <Path path={path}>
-          <RadialGradient
-            c={vec(SWOOSH_VIEWBOX_W * 0.4, SWOOSH_VIEWBOX_H * 0.15)}
-            r={SWOOSH_VIEWBOX_W * 0.25}
-            colors={['rgba(255,255,255,0.28)', 'rgba(255,255,255,0)']}
-            positions={[0, 1]}
-          />
-        </Path>
+        ))}
       </Canvas>
     </Animated.View>
   );
@@ -524,7 +567,7 @@ function Screen() {
         <Text style={styles.header}>Apps for Artists</Text>
       </View>
 
-      <PaintSwoosh hex={target} />
+      <PaintStroke hex={target} />
 
       <View style={styles.paletteShadow}>
         <View style={styles.paletteSurface}>
@@ -607,7 +650,7 @@ const styles = StyleSheet.create({
   },
   swooshCanvas: {
     width: '100%',
-    height: SWOOSH_HEIGHT_PT,
+    height: STROKE_HEIGHT_PT,
   },
 
   // Mix square (now inside the palette panel)
