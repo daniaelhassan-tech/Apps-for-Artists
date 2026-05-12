@@ -1,0 +1,27 @@
+{
+  "name": "@afa/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Web build of the Apps for Artists color-match game. Reuses @afa/color-engine, @afa/paint-data, @afa/game-shell. Static Vite bundle, designed to be iframed.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@afa/color-engine": "workspace:*",
+    "@afa/game-shell": "workspace:*",
+    "@afa/paint-data": "workspace:*",
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.1.0",
+    "@types/react-dom": "~19.1.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "~5.9.2",
+    "vite": "^5.4.11"
+  }
+}
