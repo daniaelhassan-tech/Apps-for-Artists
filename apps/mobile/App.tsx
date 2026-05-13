@@ -28,6 +28,8 @@ import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+
+import { FluidDemo } from './app/fluid-demo';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -1457,10 +1459,29 @@ function Screen() {
 }
 
 export default function App() {
+  // Dev-only fluid-demo toggle. Lives behind __DEV__ so production builds
+  // never see it. See apps/mobile/app/fluid-demo/README.md for the WebGL
+  // paint exploration this enters.
+  const [showFluidDemo, setShowFluidDemo] = useState(false);
   return (
     <SafeAreaProvider>
       <GestureHandlerRootView style={styles.root}>
-        <Screen />
+        {showFluidDemo ? (
+          <FluidDemo onExit={() => setShowFluidDemo(false)} />
+        ) : (
+          <>
+            <Screen />
+            {__DEV__ && (
+              <Pressable
+                onPress={() => setShowFluidDemo(true)}
+                style={styles.fluidDemoButton}
+                accessibilityLabel="Open fluid sim demo (dev only)"
+              >
+                <Text style={styles.fluidDemoButtonText}>fluid</Text>
+              </Pressable>
+            )}
+          </>
+        )}
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );
@@ -1473,6 +1494,21 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: BG_CREAM,
+  },
+  fluidDemoButton: {
+    position: 'absolute',
+    bottom: 20,
+    right: 16,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  fluidDemoButtonText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.5,
   },
   safe: {
     flex: 1,
