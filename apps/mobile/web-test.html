@@ -25,8 +25,9 @@
       .mix-swatch { background: #C8CBD0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
       .mix-blade { width: 22px; height: 4px; background: #4A4F58; border-radius: 1px; transform: rotate(-45deg); }
       .pigment-name { position: absolute; bottom: 240px; left: 0; right: 0; text-align: center; font-size: 12px; font-style: italic; color: rgba(28,28,26,0.72); pointer-events: none; }
-      .dock { position: absolute; bottom: 88px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+      .dock { position: absolute; bottom: 88px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: auto auto; gap: 8px 12px; align-items: center; }
       .dock-row { display: flex; gap: 10px; }
+      .row-label { font-size: 9px; letter-spacing: 1.4px; font-weight: 700; color: rgba(28,28,26,0.5); text-transform: uppercase; text-align: right; }
       .swatch { width: 36px; height: 36px; border-radius: 18px; border: 2px solid rgba(0,0,0,0.22); cursor: pointer; transition: transform 0.1s ease-out; }
       .swatch.selected { border-color: #1c1c1a; transform: scale(1.18); }
       .action-row { position: absolute; bottom: 24px; left: 16px; right: 16px; display: flex; gap: 8px; }
@@ -1147,10 +1148,17 @@ void main () {
 
     // ---- UI rendering ----
     const dock = document.getElementById('dock');
+    const ROW_LABELS = ['warm', 'cool', 'neutral'];
     function renderDock() {
       dock.innerHTML = '';
       for (let r = 0; r < PALETTE_ROWS.length; r++) {
         const row = PALETTE_ROWS[r];
+        // Grid cell 1: row label.
+        const label = document.createElement('div');
+        label.className = 'row-label';
+        label.textContent = ROW_LABELS[r] ?? '';
+        dock.appendChild(label);
+        // Grid cell 2: the row of swatches.
         const rowEl = document.createElement('div');
         rowEl.className = 'dock-row';
         for (const id of row) {

@@ -47,6 +47,10 @@ import {
 type Phase = 'placing' | 'stirring' | 'revealed';
 type Tool = 'add' | 'mix';
 
+// Mini labels rendered to the left of each palette dock row. Order
+// MUST match PALETTE_ROWS in ./palette.ts (warm → cool → neutral).
+const ROW_LABELS = ['warm', 'cool', 'neutral'] as const;
+
 const K = PAINT_CONFIG.SPLAT_INTENSITY;
 
 // Off-white canvas background. The View's backgroundColor is set to this so
@@ -365,28 +369,31 @@ export function FluidShell() {
 
       <View pointerEvents="box-none" style={styles.dock}>
         {PALETTE_ROWS.map((row, idx) => (
-          <View key={idx} style={styles.dockRow}>
-            {row.map((s) => (
-              <Pressable
-                key={s.id}
-                onPress={() => onSelectPigment(s.id)}
-                style={[
-                  styles.swatch,
-                  { backgroundColor: s.hex },
-                  tool === 'add' && s.id === selectedId && styles.swatchSelected,
-                ]}
-                hitSlop={4}
-              />
-            ))}
-            {idx === PALETTE_ROWS.length - 1 && (
-              <Pressable
-                onPress={onSelectMix}
-                style={[styles.swatch, styles.mixSwatch, tool === 'mix' && styles.swatchSelected]}
-                hitSlop={4}
-              >
-                <View style={styles.mixBlade} />
-              </Pressable>
-            )}
+          <View key={idx} style={styles.dockRowOuter}>
+            <Text style={styles.rowLabel}>{ROW_LABELS[idx] ?? ''}</Text>
+            <View style={styles.dockRow}>
+              {row.map((s) => (
+                <Pressable
+                  key={s.id}
+                  onPress={() => onSelectPigment(s.id)}
+                  style={[
+                    styles.swatch,
+                    { backgroundColor: s.hex },
+                    tool === 'add' && s.id === selectedId && styles.swatchSelected,
+                  ]}
+                  hitSlop={4}
+                />
+              ))}
+              {idx === PALETTE_ROWS.length - 1 && (
+                <Pressable
+                  onPress={onSelectMix}
+                  style={[styles.swatch, styles.mixSwatch, tool === 'mix' && styles.swatchSelected]}
+                  hitSlop={4}
+                >
+                  <View style={styles.mixBlade} />
+                </Pressable>
+              )}
+            </View>
           </View>
         ))}
       </View>
@@ -528,7 +535,20 @@ const styles = StyleSheet.create({
   pigmentName: { fontSize: 12, color: 'rgba(28,28,26,0.72)', fontStyle: 'italic' },
 
   dock: { position: 'absolute', bottom: 88, left: 0, right: 0, alignItems: 'center', gap: 8 },
-  dockRow: { flexDirection: 'row', gap: 10 },
+  // Outer row has fixed width = label width + gap + widest swatch row,
+  // so the labels stay vertically aligned even when one row has the
+  // extra mix-swatch (5 chips instead of 4).
+  dockRowOuter: { flexDirection: 'row', alignItems: 'center', gap: 12, width: 280 },
+  rowLabel: {
+    width: 44,
+    textAlign: 'right',
+    fontSize: 9,
+    letterSpacing: 1.4,
+    fontWeight: '700',
+    color: 'rgba(28,28,26,0.5)',
+    textTransform: 'uppercase',
+  },
+  dockRow: { flex: 1, flexDirection: 'row', justifyContent: 'center', gap: 10 },
   swatch: {
     width: 36,
     height: 36,
