@@ -26,12 +26,13 @@ import {
 } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withDelay,
   withSpring,
@@ -57,6 +58,14 @@ const TOOL_CANVAS_W = 200;
 const TOOL_CANVAS_H = 34;
 
 const THUMB_HOLE_R = 16;
+
+// Riding-knife blade — pointed leaf shape pointing UP (tip at y=-32, base
+// at y=+14). Drawn procedurally so we can show just the blade, no handle.
+// Slight asymmetry so it reads as a tool not a geometric shape.
+const KNIFE_BLADE_PATH =
+  'M 0 -32 ' + 'C 9 -16 11 -3 7 7 ' + 'C 4 13 -3 13 -6 7 ' + 'C -10 -3 -8 -16 0 -32 ' + 'Z';
+const KNIFE_BLADE_FILL = '#B6BAC2';
+const KNIFE_BLADE_EDGE = '#5C6068';
 
 // Each row is yellow → green → blue → red. The COOL row uses each color
 // family's cooler (further from yellow) pigment; the WARM row uses each
@@ -328,6 +337,83 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
     transform: [{ translateY: (1 - enter.value) * 10 }],
   }));
 
+  // Swatch reveal: a palette knife smears across the swoosh band, left to
+  // right, and paint trails behind it. The reveal itself is a clip rect
+  // whose right edge advances; a metallic-tinted knife sprite rides the
+  // leading edge. ease-out-cubic over 780ms — the knife decelerates near
+  // the end like an artist easing up at the end of a stroke.
+  const swatchEnter = useSharedValue(0);
+  useEffect(() => {
+    if (swatchHex) {
+      swatchEnter.value = 0;
+      swatchEnter.value = withTiming(1, { duration: 1015, easing: Easing.out(Easing.cubic) });
+    } else {
+      swatchEnter.value = 0;
+    }
+  }, [swatchHex, swatchEnter]);
+  // Reveal clip — width grows from 0 to (swatch width + small overshoot)
+  // so the leading edge of the visible paint sweeps left → right.
+  const SWATCH_LEFT = -60;
+  const SWATCH_TOP = 82;
+  const SWATCH_PAINT_W = STROKE_VIEWBOX_W * 0.485 + 20;
+  const SWATCH_PAINT_H = STROKE_VIEWBOX_H * 0.485 + 12;
+  const swatchClip = useDerivedValue(() => ({
+    x: SWATCH_LEFT,
+    y: SWATCH_TOP,
+    width: SWATCH_PAINT_W * swatchEnter.value,
+    height: SWATCH_PAINT_H,
+  }));
+  // Riding knife — procedural Skia blade, pointing up, blade only (no
+  // handle, no hand). Travels at the clip's leading edge L→R. Fades in
+  // at the very start and out at the very end so it doesn't pop on/off.
+  const KNIFE_RIDE_START_X = -40;
+  const KNIFE_RIDE_END_X = -40 + STROKE_VIEWBOX_W * 0.485;
+  const KNIFE_RIDE_Y = SWATCH_TOP + SWATCH_PAINT_H / 2;
+  const knifeRideMatrix = useDerivedValue(() => {
+    const t = swatchEnter.value;
+    const x = KNIFE_RIDE_START_X + (KNIFE_RIDE_END_X - KNIFE_RIDE_START_X) * t;
+    const m = Skia.Matrix();
+    m.translate(x, KNIFE_RIDE_Y);
+    // Blade path is already drawn pointing up; no rotation/scale needed.
+    return m;
+  });
+  const knifeRideOpacity = useDerivedValue(() => {
+    const t = swatchEnter.value;
+    if (t < 0.06) return t / 0.06;
+    if (t > 0.9) return Math.max(0, (1 - t) / 0.1);
+    return 1;
+  });
+  const swatchScoreStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(1, Math.max(0, swatchEnter.value)),
+    transform: [{ scale: 0.5 + swatchEnter.value * 0.5 }],
+  }));
+
+  // Target-stroke breathing removed — opacity-cycling caused alpha-blend
+  // with the off-white canvas, which read as a color loop, not "alive".
+  // Will revisit with a scale-only or shader-based effect later.
+
+  // Score count-up: when swatchScore first appears, ramp the displayed
+  // number from 0 to its final value over 700ms with ease-out-cubic. Plain
+  // setInterval — light, predictable, and the only thing re-rendering is
+  // the leaf Text node.
+  const [displayScore, setDisplayScore] = useState(0);
+  useEffect(() => {
+    if (swatchScore === null) {
+      setDisplayScore(0);
+      return;
+    }
+    const targetRounded = Math.round(swatchScore);
+    const start = Date.now();
+    const duration = 700;
+    const id = setInterval(() => {
+      const t = Math.min(1, (Date.now() - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplayScore(Math.round(targetRounded * eased));
+      if (t >= 1) clearInterval(id);
+    }, 24);
+    return () => clearInterval(id);
+  }, [swatchScore]);
+
   // Target brush stroke asset — tight-cropped 567x163 RGBA, ~3.48:1.
   const brushImage = useImage(require('./assets/brushstroke-transparent2.png'));
   // Swatch shape applied when the player commits a mix via the palette knife.
@@ -346,7 +432,9 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
       <Canvas style={styles.swooshCanvas}>
         <TexturedCanvas width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H} />
 
-        {/* TARGET brush stroke (left side). */}
+        {/* TARGET brush stroke (left side). Static — breathing animation
+            was removed because alpha-blending against the off-white canvas
+            read as a looping color shift, not "alive". */}
         {brushImage && tintShader ? (
           <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
             <Shader
@@ -379,35 +467,53 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
           </Rect>
         ) : null}
 
-        {/* PLAYER SWATCH (right side, only when player has committed a mix). */}
+        {/* PLAYER SWATCH (right side, only when player has committed a mix).
+            Wrapped in a Group whose `clip` rect grows left → right, so the
+            paint reveals as if a palette knife is dragging it across the
+            band. */}
         {swatchRgba && knifeImage && tintShader ? (
-          <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
-            <Shader
-              source={tintShader}
-              uniforms={{ paintColor: swatchRgba as unknown as number[] }}
-            >
-              <ImageShader
-                image={knifeImage}
-                fit="contain"
-                rect={{
-                  // Swatch stacks directly below the target, left edge aligned
-                  // (same x=-50), slight vertical overlap (y=85 vs target's
-                  // 0-107 range) so the two strokes read as parallel, tightly
-                  // stacked, easy to eyeball as a color comparison.
-                  x: -50,
-                  y: 85,
-                  width: STROKE_VIEWBOX_W * 0.485,
-                  height: STROKE_VIEWBOX_H * 0.485,
-                }}
-                tx="decal"
-                ty="decal"
-              />
-            </Shader>
-          </Rect>
+          <Group clip={swatchClip}>
+            <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
+              <Shader
+                source={tintShader}
+                uniforms={{ paintColor: swatchRgba as unknown as number[] }}
+              >
+                <ImageShader
+                  image={knifeImage}
+                  fit="contain"
+                  rect={{
+                    x: -50,
+                    y: 85,
+                    width: STROKE_VIEWBOX_W * 0.485,
+                    height: STROKE_VIEWBOX_H * 0.485,
+                  }}
+                  tx="decal"
+                  ty="decal"
+                />
+              </Shader>
+            </Rect>
+          </Group>
+        ) : null}
+
+        {/* RIDING KNIFE — procedural blade pointing up, blade only, no
+            handle. Travels at the leading edge of the reveal. Only present
+            while the active reveal is in flight. */}
+        {swatchRgba ? (
+          <Group matrix={knifeRideMatrix} opacity={knifeRideOpacity}>
+            <Path path={KNIFE_BLADE_PATH} color={KNIFE_BLADE_FILL} />
+            <Path
+              path={KNIFE_BLADE_PATH}
+              color={KNIFE_BLADE_EDGE}
+              style="stroke"
+              strokeWidth={1.4}
+            />
+          </Group>
         ) : null}
       </Canvas>
       {swatchScore !== null && swatchHex ? (
-        <Text style={styles.swatchScoreText}>{Math.round(swatchScore)}%</Text>
+        <Animated.Text style={[styles.swatchScoreText, swatchScoreStyle]}>
+          {displayScore}%
+        </Animated.Text>
       ) : null}
     </Animated.View>
   );
@@ -640,6 +746,9 @@ function KnifeSmear({
   scale,
   knifeImage,
   tintShader,
+  stir,
+  stirTargetHex,
+  stirCenter,
 }: {
   hex: string;
   x: number;
@@ -648,22 +757,71 @@ function KnifeSmear({
   scale: number;
   knifeImage: ReturnType<typeof useImage>;
   tintShader: ReturnType<typeof Skia.RuntimeEffect.Make>;
+  // Optional stir behavior. When `stir` (0→1) is present along with a
+  // target hex + center, the stamp curves toward the center while its
+  // color blends toward the target. Used for the mix-area auto-stir.
+  stir?: ReturnType<typeof useSharedValue<number>>;
+  stirTargetHex?: string | null;
+  stirCenter?: { x: number; y: number } | null;
 }) {
+  // Per-stamp soft settle on mount.
+  const enter = useSharedValue(0);
+  useEffect(() => {
+    enter.value = withTiming(1, { duration: 440, easing: Easing.out(Easing.cubic) });
+  }, [enter]);
+
+  // Matrix folds: enter (settle) + optional stir (curved convergence).
+  const matrix = useDerivedValue(() => {
+    const e = enter.value;
+    const t = stir ? stir.value : 0;
+    // Convergence: lerp from (x,y) toward stirCenter with a perpendicular
+    // swirl term so the path is a curve, not a straight line.
+    let px = x;
+    let py = y;
+    if (stirCenter && t > 0) {
+      const dx = stirCenter.x - x;
+      const dy = stirCenter.y - y;
+      const swirl = Math.sin(t * Math.PI) * 0.45;
+      px = x + dx * t + -dy * swirl;
+      py = y + dy * t + dx * swirl;
+    }
+    const baseRot = (rot * Math.PI) / 180;
+    const stirRot = t * Math.PI * 0.55; // ~100° rotation across the stir
+    const enterScale = scale * (0.6 + e * 0.4);
+    const stirScale = 1 + Math.sin(t * Math.PI) * 0.12; // gentle bulge mid-stir
+    const s = enterScale * stirScale;
+    const m = Skia.Matrix();
+    m.translate(px, py);
+    m.rotate(baseRot + stirRot);
+    m.scale(s, s);
+    return m;
+  });
+
+  // Reactive paint color — blends from `hex` toward `stirTargetHex` as
+  // stir progresses. Hex parsing is inline so the worklet stays self-
+  // contained (no calls back into the JS thread).
+  const paintColorUniform = useDerivedValue(() => {
+    const t = stir ? stir.value : 0;
+    const startN = parseInt(hex.slice(1), 16);
+    const r0 = ((startN >> 16) & 0xff) / 255;
+    const g0 = ((startN >> 8) & 0xff) / 255;
+    const b0 = (startN & 0xff) / 255;
+    if (!stirTargetHex || t === 0) return [r0, g0, b0, 1];
+    const endN = parseInt(stirTargetHex.slice(1), 16);
+    const r1 = ((endN >> 16) & 0xff) / 255;
+    const g1 = ((endN >> 8) & 0xff) / 255;
+    const b1 = (endN & 0xff) / 255;
+    return [r0 + (r1 - r0) * t, g0 + (g1 - g0) * t, b0 + (b1 - b0) * t, 1];
+  });
+  const uniforms = useDerivedValue(() => ({ paintColor: paintColorUniform.value }));
+
   if (!knifeImage || !tintShader) return null;
-  const rgba = hexToShaderRgba(hex);
   const w = STAMP_W;
   const h = STAMP_H;
   return (
-    <Group
-      transform={[
-        { translateX: x },
-        { translateY: y },
-        { rotate: (rot * Math.PI) / 180 },
-        { scale },
-      ]}
-    >
+    <Group matrix={matrix} opacity={enter}>
       <Rect x={-w / 2} y={-h / 2} width={w} height={h}>
-        <Shader source={tintShader} uniforms={{ paintColor: rgba as unknown as number[] }}>
+        <Shader source={tintShader} uniforms={uniforms}>
           <ImageShader
             image={knifeImage}
             fit="contain"
@@ -716,7 +874,41 @@ function TestDaubLayer({
   );
 }
 
-function MixingArea({ dollops }: { dollops: ReadonlyArray<Dollop> }) {
+/**
+ * RecipeReveal — wraps the recipe overlay so it fades + slides up on mount.
+ * Only mounted while showRecipe is true, so the entry animation fires
+ * every time the player opens the recipe. Dismiss is intentionally snap
+ * (immediate unmount on close) so tapping × feels responsive.
+ */
+function RecipeReveal({ children }: { children: React.ReactNode }) {
+  const enter = useSharedValue(0);
+  useEffect(() => {
+    enter.value = withTiming(1, { duration: 380, easing: Easing.out(Easing.cubic) });
+  }, [enter]);
+  const style = useAnimatedStyle(() => ({
+    opacity: enter.value,
+    transform: [{ translateY: (1 - enter.value) * 12 }],
+  }));
+  return (
+    <Animated.View style={[styles.recipeOverlay, style]} pointerEvents="auto">
+      {children}
+    </Animated.View>
+  );
+}
+
+const STIR_DURATION_MS = 1300;
+const STIR_CENTER = { x: MIX_AREA_CX, y: MIX_AREA_CY };
+
+function MixingArea({
+  dollops,
+  phase,
+  mixingHex,
+}: {
+  dollops: ReadonlyArray<Dollop>;
+  phase: 'placing' | 'mixing' | 'revealed';
+  // When phase==='mixing', the final mixed hex that stamps blend toward.
+  mixingHex: string | null;
+}) {
   const enter = useSharedValue(0);
   useEffect(() => {
     enter.value = withDelay(
@@ -728,6 +920,23 @@ function MixingArea({ dollops }: { dollops: ReadonlyArray<Dollop> }) {
     opacity: enter.value,
     transform: [{ translateY: (1 - enter.value) * 8 }],
   }));
+
+  // Stir progress: 0=at-rest, 1=fully-mixed. When the player taps the
+  // knife (phase → 'mixing'), stamps curve toward center and blend
+  // colors toward the final hex over STIR_DURATION_MS.
+  const stir = useSharedValue(0);
+  useEffect(() => {
+    if (phase === 'mixing' && mixingHex) {
+      stir.value = 0;
+      stir.value = withTiming(1, {
+        duration: STIR_DURATION_MS,
+        easing: Easing.inOut(Easing.cubic),
+      });
+    } else if (phase === 'placing') {
+      stir.value = 0;
+    }
+    // phase==='revealed' leaves stir at its final value (≈1) until reset.
+  }, [phase, mixingHex, stir]);
 
   const knifeImage = useImage(require('./assets/PaletteKnife.png'));
   const tintShader = useMemo(() => Skia.RuntimeEffect.Make(KNIFE_TINT_SKSL), []);
@@ -751,6 +960,9 @@ function MixingArea({ dollops }: { dollops: ReadonlyArray<Dollop> }) {
                   scale={s.scale}
                   knifeImage={knifeImage}
                   tintShader={tintShader}
+                  stir={stir}
+                  stirTargetHex={mixingHex}
+                  stirCenter={STIR_CENTER}
                 />
               )),
             )}
@@ -900,8 +1112,25 @@ function Screen() {
   // the derived (pigmentId, grams = stamp count) view of these.
   const [dollops, setDollops] = useState<ReadonlyArray<Dollop>>([]);
   // Committed swatch — what the player laid down with the palette knife.
+  // Set only AFTER the stir animation completes, so the swatch-reveal
+  // smear in the swoosh band fires after the mix-area stir, not at the
+  // same time.
   const [swatchedHex, setSwatchedHex] = useState<string | null>(null);
   const [swatchedScore, setSwatchedScore] = useState<number | null>(null);
+  // Final mixed hex during the stir transition (phase==='mixing'). Each
+  // dollop stamp interpolates its color toward this hex while curving
+  // toward the center of the mix square.
+  const [mixingHex, setMixingHex] = useState<string | null>(null);
+  // Holds the deferred swatch-reveal timer so it can be cancelled when
+  // the player taps "new color" / "try again" mid-stir.
+  const stirTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelStirTimer = useCallback(() => {
+    if (stirTimerRef.current) {
+      clearTimeout(stirTimerRef.current);
+      stirTimerRef.current = null;
+    }
+  }, []);
+  useEffect(() => cancelStirTimer, [cancelStirTimer]);
   // Ambient color-theory tip cycles while playing; contextual hint replaces
   // it after a swatch commit. nameForHex returns null for most targets —
   // the italic name slot stays empty in that common case.
@@ -989,68 +1218,80 @@ function Screen() {
     if (mixInputs.length === 0) return;
     const lab = mixer.mix(mixInputs);
     const newSwatchHex = labToHex(lab);
-    // Slice 7 will insert a ~2.2s cinematic mix here. For now we transition
-    // through 'mixing' for one tick so any phase-gated UI gets a chance to
-    // react, then land in 'revealed'.
+    const score = mixer.score(targetLab, lab);
+    const nextHint = suggestHint(target.hex, newSwatchHex);
+    // Phase 1 (0 → STIR_DURATION_MS): mix-area stamps curve toward center
+    // and blend their colors toward the final hex. swatchedHex stays null
+    // so the swoosh-band reveal does NOT fire yet.
     setPhase('mixing');
-    setSwatchedHex(newSwatchHex);
-    setSwatchedScore(mixer.score(targetLab, lab));
-    setHint(suggestHint(target.hex, newSwatchHex));
-    // Clear test daubs on commit — they were trials before this commit;
-    // leaving them on the target band would visually obscure the
-    // newly-laid swatch on the right half of the target card.
+    setMixingHex(newSwatchHex);
     setTestStrokes([]);
-    setPhase('revealed');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-  }, [phase, mixInputs, mixer, targetLab, target.hex]);
+    // Phase 2 (after stir): set the swatched state. PaintBrush's reveal
+    // effect fires on swatchedHex going non-null, so the knife-smear in
+    // the swoosh now plays. Ref lets us cancel if the player resets.
+    cancelStirTimer();
+    stirTimerRef.current = setTimeout(() => {
+      setSwatchedHex(newSwatchHex);
+      setSwatchedScore(score);
+      setHint(nextHint);
+      setPhase('revealed');
+      stirTimerRef.current = null;
+    }, STIR_DURATION_MS);
+  }, [phase, mixInputs, mixer, targetLab, target.hex, cancelStirTimer]);
 
   const onBrushTap = useCallback(() => {
     if (phase !== 'placing') return;
     if (mixInputs.length === 0) return;
     const hex = labToHex(mixer.mix(mixInputs));
     setTestStrokes((prev) => {
-      // Scatter across the target band — random x within visible width,
-      // y in the lower half so they sit alongside or below the swoosh,
-      // ±28° rotation, 0.55–0.8 scale so a few can coexist without
-      // crowding. STROKE_HEIGHT_PT is the swoosh canvas height.
+      // Scatter across the target band — ±28° rotation, scale 2.75–4.0
+      // (≈5× the previous 0.55–0.80) so each test swatch reads as a real
+      // paint sample rather than a tiny streak. Position range tightened
+      // to keep the larger smears inside the swoosh, and we keep at most
+      // 3 stored so they don't overlap into mush.
       const ts = {
         id: `t-${Date.now()}-${Math.random().toFixed(3)}`,
         hex,
-        x: 50 + Math.random() * (DESIGN_W - 130),
-        y: 22 + Math.random() * (STROKE_HEIGHT_PT - 50),
+        x: 110 + Math.random() * (DESIGN_W - 220),
+        y: 36 + Math.random() * (STROKE_HEIGHT_PT - 90),
         rot: (Math.random() - 0.5) * 56,
-        scale: 0.55 + Math.random() * 0.25,
+        scale: 2.75 + Math.random() * 1.25,
       };
       const next = [...prev, ts];
-      return next.slice(-5); // keep the most recent 5
+      return next.slice(-3); // keep the most recent 3
     });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }, [phase, mixInputs, mixer]);
 
   const onNewTarget = useCallback(() => {
+    cancelStirTimer();
     setTarget((cur) => pickRandomAchievableTarget(mixer, { excludeHex: cur.hex }));
     setPhase('placing');
     setDollops([]);
     setSwatchedHex(null);
     setSwatchedScore(null);
+    setMixingHex(null);
     setHint(null);
     setShowRecipe(false);
     setTestStrokes([]);
     setTipIndex(Math.floor(Math.random() * COLOR_TIPS.length));
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-  }, [mixer]);
+  }, [mixer, cancelStirTimer]);
 
   const onTryAgain = useCallback(() => {
     // Same target. Reset dollops, swatch, score, hint, recipe overlay, test daubs.
+    cancelStirTimer();
     setPhase('placing');
     setDollops([]);
     setSwatchedHex(null);
     setSwatchedScore(null);
+    setMixingHex(null);
     setHint(null);
     setShowRecipe(false);
     setTestStrokes([]);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }, []);
+  }, [cancelStirTimer]);
 
   const onClearMix = useCallback(() => {
     if (phase !== 'placing') return;
@@ -1116,7 +1357,7 @@ function Screen() {
               )}
             </View>
             {showRecipe ? (
-              <View style={styles.recipeOverlay} pointerEvents="auto">
+              <RecipeReveal>
                 <View style={styles.recipeHead}>
                   <Text style={styles.recipeTitle}>RECIPE</Text>
                   <Pressable
@@ -1146,7 +1387,7 @@ function Screen() {
                     );
                   })}
                 </View>
-              </View>
+              </RecipeReveal>
             ) : null}
           </View>
 
@@ -1161,7 +1402,7 @@ function Screen() {
             <View style={styles.paletteSurface}>
               {/* Mix area at the top of the palette; all three pigment rows
                   sit below it so the player's eye flows target → mix → pigments. */}
-              <MixingArea dollops={dollops} />
+              <MixingArea dollops={dollops} phase={phase} mixingHex={mixingHex} />
               <PigmentRow
                 ids={COOL_IDS}
                 startIndex={0}
