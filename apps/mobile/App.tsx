@@ -340,7 +340,7 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
   useEffect(() => {
     if (swatchHex) {
       swatchEnter.value = 0;
-      swatchEnter.value = withTiming(1, { duration: 780, easing: Easing.out(Easing.cubic) });
+      swatchEnter.value = withTiming(1, { duration: 1015, easing: Easing.out(Easing.cubic) });
     } else {
       swatchEnter.value = 0;
     }
