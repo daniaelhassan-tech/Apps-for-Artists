@@ -30,6 +30,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { FluidDemo } from './app/fluid-demo';
+import { FluidShell } from './app/fluid-shell/FluidShell';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -1459,14 +1460,17 @@ function Screen() {
 }
 
 export default function App() {
-  // Phase 1: launch straight into the fluid demo. The legacy Skia game in
-  // Screen() is still in the bundle; flip ENTRY back to 'skia' to reach it.
-  // The fluid demo intentionally has no back button while we evaluate.
-  const ENTRY: 'fluid' | 'skia' = 'fluid';
+  // Three entry modes:
+  //   'fluid-shell' — experimental game-feel sandbox built on @afa/fluid-engine
+  //                   (target color, palette, brush/knife, submit placeholder)
+  //   'fluid'       — bare physics testbed (just paint, no game UI)
+  //   'skia'        — legacy Skia color-match game
+  // Flip this constant to switch what gets rendered.
+  const ENTRY: 'fluid-shell' | 'fluid' | 'skia' = 'fluid-shell';
   return (
     <SafeAreaProvider>
       <GestureHandlerRootView style={styles.root}>
-        {ENTRY === 'fluid' ? <FluidDemo /> : <Screen />}
+        {ENTRY === 'fluid-shell' ? <FluidShell /> : ENTRY === 'fluid' ? <FluidDemo /> : <Screen />}
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );
