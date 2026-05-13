@@ -6,6 +6,8 @@
  * coordinates. Consumers map their own pigment palette / game logic to these.
  */
 
+import type { FluidConfig } from './config';
+
 export type SplatInput = {
   /** Normalized 0..1 x position, origin top-left (RN gesture-handler convention). */
   x: number;
@@ -57,4 +59,10 @@ export interface FluidEngineHandle {
   clearVelocity(): void;
   /** Snapshot of WebGL caps + framebuffer sizes for diagnostics overlays. */
   diagnostics(): DiagnosticReport;
+  /**
+   * Mutate one or more knobs on the live config (e.g., temporarily set
+   * `BRUSH_SHAPE: 0` for a single target-painting pass, then restore).
+   * Anything not provided is left untouched.
+   */
+  setConfig(partial: Partial<FluidConfig>): void;
 }

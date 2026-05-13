@@ -29,6 +29,8 @@ import { PAINT_CONFIG, type FluidConfig } from './config';
 import { FluidSimulation } from './simulation';
 import type { DiagnosticReport, FluidEngineHandle, SplatInput } from './types';
 
+type PartialFluidConfig = Partial<FluidConfig>;
+
 export type FluidCanvasProps = {
   /** Partial override on PAINT_CONFIG. Anything not provided uses the default. */
   config?: Partial<FluidConfig>;
@@ -105,6 +107,10 @@ export const FluidCanvas = forwardRef(function FluidCanvas(
       },
       diagnostics() {
         return simRef.current?.diagnostics() ?? DEFAULT_DIAG;
+      },
+      setConfig(partial: PartialFluidConfig) {
+        simRef.current?.setConfig(partial);
+        Object.assign(configRef.current, partial);
       },
     }),
     [],

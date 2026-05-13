@@ -44,16 +44,20 @@ import {
   type Weights,
 } from './weights';
 
-type Phase = 'placing' | 'mixed' | 'revealed';
+type Phase = 'placing' | 'stirring' | 'revealed';
 type Tool = 'add' | 'mix';
 
 const K = PAINT_CONFIG.SPLAT_INTENSITY;
 
-// Warm off-white the canvas is primed with on every reset. Matches the root
-// View background color so any pixels the splat-grid doesn't cover read as
-// more primed canvas rather than a different cream.
-const PRIME_COLOR = { r: 0.95 * K, g: 0.93 * K, b: 0.86 * K };
+// Off-white canvas background. The View's backgroundColor is set to this so
+// any pixels where the dye texture has alpha=0 read as primed canvas — no
+// splat-grid priming needed, no seams.
 const PRIME_BG_HEX = '#F5F0E5';
+
+// Gameplay-tuned config override layered on top of PAINT_CONFIG when the
+// engine is mounted. MIX_STRENGTH is bumped from 0.15 ("barely tints") to
+// 0.5 ("50-50 wet mix") so deliberate over-painting actually integrates.
+const GAME_CONFIG = { MIX_STRENGTH: 0.5 };
 
 function hexToFluidColor(hex: string): { r: number; g: number; b: number } {
   const lin = srgbToLinear(hexToRgb(hex));
@@ -65,34 +69,101 @@ function labToFluidColor(lab: Lab): { r: number; g: number; b: number } {
   return { r: lin.r * K, g: lin.g * K, b: lin.b * K };
 }
 
-/** Cover the whole canvas with the prime color via a coarse splat grid. */
-function primeCanvas(engine: FluidEngineHandle): void {
-  for (let i = 0; i < 6; i++) {
-    const x = (i + 0.5) / 6;
-    for (let j = 0; j < 5; j++) {
-      const y = (j + 0.5) / 5;
-      engine.splat({ x, y, dx: 0, dy: 0, color: PRIME_COLOR });
-    }
-  }
-}
-
-/** Lay the target as a three-stroke brush smear across the top band. */
+/**
+ * Lay the target as a single curved Gaussian smear across the top band.
+ * Uses engine.setConfig to temporarily switch to a round Gaussian brush and
+ * a gentle splat force so the stroke reads as fluid paint, not a brick.
+ */
 function paintTarget(engine: FluidEngineHandle, hex: string): void {
   const color = hexToFluidColor(hex);
-  engine.splatSegment(0.22, 0.1, 0.78, 0.1, color, true);
-  engine.splatSegment(0.22, 0.14, 0.78, 0.14, color, true);
-  engine.splatSegment(0.22, 0.18, 0.78, 0.18, color, true);
+  engine.setConfig({ BRUSH_SHAPE: 0, SPLAT_FORCE: 800, MIX_STRENGTH: 1.0 });
+  const N = 18;
+  let px = 0.2,
+    py = 0.13;
+  for (let i = 1; i <= N; i++) {
+    const t = i / N;
+    const x = 0.2 + 0.6 * t;
+    const y = 0.13 + 0.03 * Math.sin(t * Math.PI * 1.8);
+    engine.splatSegment(px, py, x, y, color, true);
+    px = x;
+    py = y;
+  }
+  engine.setConfig({
+    BRUSH_SHAPE: PAINT_CONFIG.BRUSH_SHAPE,
+    SPLAT_FORCE: PAINT_CONFIG.SPLAT_FORCE,
+    MIX_STRENGTH: GAME_CONFIG.MIX_STRENGTH,
+  });
+  engine.clearVelocity();
 }
 
-/** Wash the mix zone (everything below the target band) with the given color. */
-function paintFullMix(engine: FluidEngineHandle, color: { r: number; g: number; b: number }): void {
-  for (let i = 0; i < 6; i++) {
-    const x = (i + 0.5) / 6;
-    for (let j = 0; j < 5; j++) {
-      const y = 0.36 + (j / 5) * 0.6;
-      engine.splat({ x, y, dx: 0, dy: 0, color });
-    }
+/**
+ * After the stir animation completes, deposit a single uniform dollop of
+ * the JS-computed mix color in the center of the mix zone. Big SPLAT_RADIUS
+ * + MIX_STRENGTH=1 makes overlapping splats lay down as a solid blob,
+ * not a tinted overlay.
+ */
+function paintCenterDollop(
+  engine: FluidEngineHandle,
+  color: { r: number; g: number; b: number },
+): void {
+  engine.setConfig({
+    BRUSH_SHAPE: 0,
+    SPLAT_RADIUS: 0.5,
+    SPLAT_FORCE: 0,
+    MIX_STRENGTH: 1.0,
+  });
+  const points: ReadonlyArray<readonly [number, number]> = [
+    [0.5, 0.62],
+    [0.44, 0.58],
+    [0.56, 0.58],
+    [0.44, 0.66],
+    [0.56, 0.66],
+    [0.5, 0.55],
+    [0.5, 0.69],
+  ];
+  for (const [x, y] of points) {
+    engine.splat({ x, y, dx: 0, dy: 0, color });
   }
+  engine.setConfig({
+    BRUSH_SHAPE: PAINT_CONFIG.BRUSH_SHAPE,
+    SPLAT_RADIUS: PAINT_CONFIG.SPLAT_RADIUS,
+    SPLAT_FORCE: PAINT_CONFIG.SPLAT_FORCE,
+    MIX_STRENGTH: GAME_CONFIG.MIX_STRENGTH,
+  });
+  engine.clearVelocity();
+}
+
+// Stir parameters: a 1.4s circular palette-knife motion in the center of
+// the mix zone, easing in and out and spiraling slightly inward.
+const STIR_CENTER = { x: 0.5, y: 0.62 };
+const STIR_RADIUS = 0.1;
+const STIR_DURATION_MS = 1400;
+const STIR_REVOLUTIONS = 3.5;
+const STIR_ZERO_COLOR = { r: 0, g: 0, b: 0 };
+
+function animateStir(engine: FluidEngineHandle, onComplete: () => void): void {
+  const start = Date.now();
+  let lastX = STIR_CENTER.x + STIR_RADIUS;
+  let lastY = STIR_CENTER.y;
+  function tick() {
+    const now = Date.now();
+    const t = (now - start) / STIR_DURATION_MS;
+    if (t >= 1) {
+      engine.clearVelocity();
+      onComplete();
+      return;
+    }
+    const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const angle = ease * STIR_REVOLUTIONS * 2 * Math.PI;
+    const r = STIR_RADIUS * (1 - 0.35 * t);
+    const x = STIR_CENTER.x + Math.cos(angle) * r;
+    const y = STIR_CENTER.y + Math.sin(angle) * r;
+    engine.splatSegment(lastX, lastY, x, y, STIR_ZERO_COLOR, false);
+    lastX = x;
+    lastY = y;
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
 }
 
 export function FluidShell() {
@@ -137,12 +208,13 @@ export function FluidShell() {
     const engine = engineRef.current;
     if (engine == null) return;
     engine.clear();
-    primeCanvas(engine);
     paintTarget(engine, hex);
-    engine.clearVelocity();
   }, []);
 
   const onEngineReady = useCallback(() => {
+    const engine = engineRef.current;
+    if (engine == null) return;
+    engine.setConfig(GAME_CONFIG);
     resetCanvas(target.hex);
   }, [resetCanvas, target.hex]);
 
@@ -164,6 +236,8 @@ export function FluidShell() {
           const engine = engineRef.current;
           const swatch = selectedRef.current;
           if (engine == null || swatch == null) return;
+          // Lock paint input while the stir animation is running.
+          if (phaseRef.current === 'stirring') return;
           const { width, height } = dimsRef.current;
           const x = e.x / width;
           const y = e.y / height;
@@ -193,6 +267,8 @@ export function FluidShell() {
     setSelectedId(id);
   }, []);
 
+  // Single-step full mix: animate the stir, deposit the center dollop,
+  // then score + reveal in one action. There is no separate "submit".
   const onFullMix = useCallback(() => {
     const engine = engineRef.current;
     if (engine == null) return;
@@ -200,19 +276,13 @@ export function FluidShell() {
     if (inputs.length === 0) return;
     const lab = mixer.mix(inputs);
     mixedLabRef.current = lab;
-    paintFullMix(engine, labToFluidColor(lab));
-    engine.clearVelocity();
-    setPhase('mixed');
-  }, [mixer]);
-
-  const onSubmit = useCallback(() => {
-    const lab = mixedLabRef.current;
-    if (lab == null) return;
-    const newScore = mixer.score(targetLab, lab);
-    const newHint = suggestHint(target.hex, labToHex(lab));
-    setScore(newScore);
-    setHint(newHint);
-    setPhase('revealed');
+    setPhase('stirring');
+    animateStir(engine, () => {
+      paintCenterDollop(engine, labToFluidColor(lab));
+      setScore(mixer.score(targetLab, lab));
+      setHint(suggestHint(target.hex, labToHex(lab)));
+      setPhase('revealed');
+    });
   }, [mixer, targetLab, target.hex]);
 
   const resetGame = useCallback(
@@ -223,6 +293,7 @@ export function FluidShell() {
       setHint(null);
       setShowRecipe(false);
       setPhase('placing');
+      setTool('add'); // reset to add — most-used tool after a reset
       resetCanvas(hex);
       bumpVersion();
     },
@@ -336,18 +407,10 @@ export function FluidShell() {
             </Pressable>
           </>
         )}
-        {phase === 'mixed' && (
-          <>
-            <Pressable onPress={onTryAgain} style={styles.actionBtn}>
-              <Text style={styles.actionText}>try again</Text>
-            </Pressable>
-            <Pressable onPress={onNewColor} style={styles.actionBtn}>
-              <Text style={styles.actionText}>new color</Text>
-            </Pressable>
-            <Pressable onPress={onSubmit} style={[styles.actionBtn, styles.primaryBtn]}>
-              <Text style={[styles.actionText, styles.primaryText]}>submit</Text>
-            </Pressable>
-          </>
+        {phase === 'stirring' && (
+          <Pressable disabled style={[styles.actionBtn, styles.primaryBtn, styles.disabledBtn]}>
+            <Text style={[styles.actionText, styles.primaryText]}>mixing…</Text>
+          </Pressable>
         )}
         {phase === 'revealed' && (
           <>

@@ -104,6 +104,15 @@ export class FluidSimulation {
     return this.initialFailureReason;
   }
 
+  /**
+   * Mutate the live config. Used by consumers that need to temporarily
+   * override paint-feel knobs (BRUSH_SHAPE, SPLAT_FORCE, MIX_STRENGTH, etc.)
+   * for a single splat sequence and then restore.
+   */
+  setConfig(partial: Partial<FluidConfig>): void {
+    Object.assign(this.config, partial);
+  }
+
   diagnostics(): DiagnosticReport {
     return {
       isWebGL2: this.caps.isWebGL2,
