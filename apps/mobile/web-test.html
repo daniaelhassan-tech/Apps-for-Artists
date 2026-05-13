@@ -112,7 +112,8 @@
     const COOL_IDS    = ['PY175', 'PG7',  'PB15:3', 'PR122'];
     const WARM_IDS    = ['PY154', 'PG36', 'PB15:0', 'PR112'];
     const NEUTRAL_IDS = ['PBr7',  'PW6:1','PBk7',   'PW6'  ];
-    const PALETTE_ROWS = [COOL_IDS, WARM_IDS, NEUTRAL_IDS];
+    // Row order: warm → cool → neutral (top to bottom).
+    const PALETTE_ROWS = [WARM_IDS, COOL_IDS, NEUTRAL_IDS];
 
     // ============================================================
     // SECTION 2 — Color math (mirrors @afa/color-engine)

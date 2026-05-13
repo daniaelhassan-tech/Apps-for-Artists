@@ -73,11 +73,13 @@ export const ACTIVE_PALETTE: readonly Swatch[] = buildPalette(ACTIVE_PALETTE_IDS
 
 /**
  * Active palette grouped into three bias rows for the dock layout.
- * Rows that end up empty (because the active list omits all of a bias)
- * stay in the array as empty arrays — the dock renders nothing for them.
+ * Order is warm → cool → neutral so the dock reads top-to-bottom from
+ * "leans yellow" to "leans blue" to "non-color." Rows that end up empty
+ * (because the active list omits all of a bias) stay in the array as
+ * empty arrays — the dock renders nothing for them.
  */
 export const PALETTE_ROWS: readonly (readonly Swatch[])[] = [
-  ACTIVE_PALETTE.filter((s) => COOL_PIGMENT_IDS.includes(s.id)),
   ACTIVE_PALETTE.filter((s) => WARM_PIGMENT_IDS.includes(s.id)),
+  ACTIVE_PALETTE.filter((s) => COOL_PIGMENT_IDS.includes(s.id)),
   ACTIVE_PALETTE.filter((s) => NEUTRAL_PIGMENT_IDS.includes(s.id)),
 ];
