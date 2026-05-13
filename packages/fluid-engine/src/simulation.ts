@@ -15,6 +15,7 @@
  * Ported from PavelDoGreat/WebGL-Fluid-Simulation (MIT, 2017).
  */
 
+import { PAINT_CONFIG, type FluidConfig } from './config';
 import {
   advectionShader,
   baseVertexShader,
@@ -28,6 +29,7 @@ import {
   splatShader,
   vorticityShader,
 } from './shaders';
+import type { DiagnosticReport, SplatInput } from './types';
 import {
   compileShader,
   createBlitter,
@@ -43,74 +45,11 @@ import {
   type WebGLCaps,
 } from './webgl';
 
-export type FluidConfig = {
-  SIM_RESOLUTION: number;
-  DYE_RESOLUTION: number;
-  // Paint-feel defaults. Tuned in the web demo, baked back here.
-  // See README.md for the rationale.
-  DENSITY_DISSIPATION: number;
-  VELOCITY_DISSIPATION: number;
-  PRESSURE: number;
-  PRESSURE_ITERATIONS: number;
-  CURL: number;
-  SPLAT_RADIUS: number;
-  SPLAT_FORCE: number;
-  // Paint-mixing knobs (added after the web-demo tuning session)
-  SPLAT_INTENSITY: number; // global multiplier on paint linear-RGB values
-  MIX_STRENGTH: number; // 1.0 = strict layer, 0.5 = wet 50-50 mix, near 0 = barely tints
-  BRUSH_SHAPE: number; // 0 = round Gaussian stamp, 1 = elongated brush/knife stamp
-  // Visual knobs
-  SHADING_STRENGTH: number; // 0 = flat paint, 1 = full wet-look diffuse highlight
-  EDGE_CLARITY: number; // 0 = soft Gaussian/advected edges, 1 = crisp anti-aliased
-  WET_SHEEN: number; // 0 = matte, ~1 = glossy specular highlight
-  // Non-Newtonian rheology (default 0 = pure Newtonian)
-  SHEAR_THIN: number; // bonus dissipation at rest (heavy-body acrylic feel)
-  YIELD_STRESS: number; // Bingham plastic: min force to inject velocity
-  // Lifecycle
-  IDLE_FREEZE_MS: number; // ms of no input before sim auto-pauses ("paint settles")
-};
-
-export const PAINT_CONFIG: FluidConfig = {
-  SIM_RESOLUTION: 512,
-  DYE_RESOLUTION: 1024,
-  DENSITY_DISSIPATION: 0, // paint never fades on its own
-  VELOCITY_DISSIPATION: 5.2, // sticky, paint stops fast
-  PRESSURE: 0.8,
-  PRESSURE_ITERATIONS: 20,
-  CURL: 0, // no spontaneous swirling
-  SPLAT_RADIUS: 0.18,
-  SPLAT_FORCE: 4600, // hefty push for knife/brush feel
-  SPLAT_INTENSITY: 1.0,
-  MIX_STRENGTH: 0.15, // strong wet-on-wet mixing
-  BRUSH_SHAPE: 0.6, // elongated brush/knife stamp shape
-  SHADING_STRENGTH: 1.0, // full diffuse-gradient shading on contours
-  EDGE_CLARITY: 1.0, // crisp anti-aliased edges (no soft halo)
-  WET_SHEEN: 0.2, // subtle wet-paint specular highlight
-  SHEAR_THIN: 0, // Newtonian for now — feature available but off
-  YIELD_STRESS: 0, // ditto
-  IDLE_FREEZE_MS: 200,
-};
-
-export type DiagnosticReport = {
-  isWebGL2: boolean;
-  formatRGBA: string;
-  supportLinearFiltering: boolean;
-  simWidth: number;
-  simHeight: number;
-  dyeWidth: number;
-  dyeHeight: number;
-};
-
-export type Splat = {
-  // All normalized 0..1 in screen coordinates (origin = top-left, like RN gesture).
-  x: number;
-  y: number;
-  // Delta in normalized space (per-segment for a line splat).
-  dx: number;
-  dy: number;
-  // Linear-RGB color, intensity-scaled (typically 0.3-1.5 for HDR splat).
-  color: { r: number; g: number; b: number };
-};
+// Re-export so existing call sites that imported types from this module still work
+// during the transition. The public API surface is in ./index.ts.
+export type { FluidConfig } from './config';
+export { PAINT_CONFIG } from './config';
+export type { DiagnosticReport, SplatInput as Splat } from './types';
 
 export class FluidSimulation {
   private readonly gl: GL;
@@ -282,7 +221,7 @@ export class FluidSimulation {
    * (matches RN gesture-handler). We flip Y inside this method so the splat
    * lands at the right place in the dye texture (which has y=0 at bottom).
    */
-  splat(s: Splat): void {
+  splat(s: SplatInput, addDye: boolean = true): void {
     if (this.initialFailureReason != null) return;
     const gl = this.gl;
     const fx = s.x;
@@ -291,6 +230,7 @@ export class FluidSimulation {
     const dy = -s.dy * this.config.SPLAT_FORCE; // flip dy with y
 
     // Velocity: additive splat — forces stack naturally, gated by yield stress.
+    // Both brush and knife inject velocity; only the dye step is gated by addDye.
     this.splatProgram.bind();
     gl.uniform1i(this.splatProgram.uniforms.uTarget, this.velocity.read.attach(0));
     gl.uniform1f(this.splatProgram.uniforms.aspectRatio, this.aspectRatio);
@@ -303,6 +243,8 @@ export class FluidSimulation {
     gl.uniform1f(this.splatProgram.uniforms.uYieldStress, this.config.YIELD_STRESS);
     this.blit(this.velocity.write);
     this.velocity.swap();
+
+    if (!addDye) return;
 
     // Stroke direction (unit vector in vUv space). Y is flipped to match the
     // shader's coordinate system where the splat point was also Y-flipped.
@@ -339,10 +281,26 @@ export class FluidSimulation {
     this.velocity.swap();
   }
 
+  /** Wipe both dye and velocity to zero. Equivalent to a fresh canvas. */
+  clear(): void {
+    if (this.initialFailureReason != null) return;
+    const gl = this.gl;
+    this.clearProgram.bind();
+    gl.uniform1f(this.clearProgram.uniforms.value, 0);
+    gl.uniform1i(this.clearProgram.uniforms.uTexture, this.dye.read.attach(0));
+    this.blit(this.dye.write);
+    this.dye.swap();
+    gl.uniform1i(this.clearProgram.uniforms.uTexture, this.velocity.read.attach(0));
+    this.blit(this.velocity.write);
+    this.velocity.swap();
+  }
+
   /**
    * Line-segment splat (the "knife smear"). Given previous and current
    * pointer positions, splat N samples evenly along the segment. This is what
    * makes fast strokes look like continuous smears instead of pearled dots.
+   *
+   * @param addDye  When false, only injects velocity (palette-knife mode).
    */
   splatSegment(
     prevX: number,
@@ -350,6 +308,7 @@ export class FluidSimulation {
     x: number,
     y: number,
     color: { r: number; g: number; b: number },
+    addDye: boolean = true,
   ): void {
     const dx = x - prevX;
     const dy = y - prevY;
@@ -361,7 +320,7 @@ export class FluidSimulation {
       const t = (i + 1) / count;
       const sx = prevX + dx * t;
       const sy = prevY + dy * t;
-      this.splat({ x: sx, y: sy, dx, dy, color });
+      this.splat({ x: sx, y: sy, dx, dy, color }, addDye);
     }
   }
 

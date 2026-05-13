@@ -9,9 +9,8 @@
  */
 
 import { hexToRgb, srgbToLinear } from '@afa/color-engine';
+import { PAINT_CONFIG } from '@afa/fluid-engine';
 import { PIGMENTS, type Pigment } from '@afa/paint-data';
-
-import { PAINT_CONFIG } from './simulation';
 
 export type PaintSwatch = {
   id: string;

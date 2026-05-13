@@ -1,21 +1,23 @@
 /*
- * Fluid-demo screen. Full-bleed GLView with the stable-fluids paint sim,
- * a small color-swatch overlay, and a diagnostics readout (format + sim res).
+ * FluidDemo — a thin consumer of @afa/fluid-engine.
  *
- * Architecture note: this is a Phase 1 throwaway. Everything inside
- * apps/mobile/app/fluid-demo/ is vendored Dobryakov code and direct
- * expo-gl/gesture-handler wiring. If Phase 1 looks good, the simulator and
- * webgl helpers move into @afa/fluid-engine and this screen becomes a thin
- * consumer. See ./README.md for the design rationale.
+ * Owns: the testbed UI (swatch palette, diagnostics overlay, optional back
+ * button), the pan-gesture handler, and the per-swatch state.
+ *
+ * Delegates: all GL context lifecycle, shader compilation, render loop,
+ * idle-freeze, and the simulation passes to <FluidCanvas /> from the engine
+ * package via its imperative ref API.
+ *
+ * If you're touching paint physics, do it in packages/fluid-engine. If you're
+ * touching testbed UI, this is the right file.
  */
 
-import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FluidCanvas, type DiagnosticReport, type FluidEngineHandle } from '@afa/fluid-engine';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { LayoutChangeEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { PAINT_PALETTE, type PaintSwatch } from './paint';
-import { FluidSimulation, PAINT_CONFIG, type DiagnosticReport } from './simulation';
 
 type PointerState = {
   x: number;
@@ -33,81 +35,21 @@ export function FluidDemo({ onExit }: Props) {
   const [failure, setFailure] = useState<string | null>(null);
   const [fps, setFps] = useState(0);
 
-  const simRef = useRef<FluidSimulation | null>(null);
+  const engineRef = useRef<FluidEngineHandle>(null);
   const swatchRef = useRef<PaintSwatch | undefined>(PAINT_PALETTE[0]);
   const pointerRef = useRef<PointerState>({ x: 0, y: 0, hasPrev: false });
   const dimsRef = useRef({ width: 1, height: 1 });
-  const frameLoopRef = useRef<number | null>(null);
-  // Tracks the last time a splat was emitted. Used by the render loop to
-  // auto-freeze the sim when idle (paint settles instead of drifting).
-  const lastInputTimeRef = useRef<number>(0);
 
-  useEffect(() => {
-    swatchRef.current = PAINT_PALETTE[selectedIdx];
-  }, [selectedIdx]);
-
-  const onContextCreate = useCallback((gl: ExpoWebGLRenderingContext) => {
-    try {
-      const sim = new FluidSimulation(gl);
-      const reason = sim.failureReason();
-      if (reason != null) {
-        setFailure(reason);
-        return;
-      }
-      simRef.current = sim;
-      setDiagnostics(sim.diagnostics());
-
-      let lastTime = Date.now();
-      let fpsFrames = 0;
-      let fpsTimer = 0;
-
-      const render = () => {
-        const now = Date.now();
-        let dt = (now - lastTime) / 1000;
-        // Clamp to a frame budget — large stalls (debug pauses, GC) shouldn't
-        // teleport the dye field. Standard Dobryakov clamp.
-        dt = Math.min(dt, 1 / 60);
-        lastTime = now;
-
-        // Auto-freeze: skip the sim step entirely when there's no recent
-        // input. Paint stays exactly where it was placed, no drift. We still
-        // render every frame so swatch changes / UI updates show.
-        const idle =
-          !pointerRef.current.hasPrev &&
-          now - lastInputTimeRef.current > PAINT_CONFIG.IDLE_FREEZE_MS;
-        if (!idle) sim.step(dt);
-        sim.render();
-        gl.endFrameEXP();
-
-        fpsFrames++;
-        fpsTimer += dt;
-        if (fpsTimer >= 0.5) {
-          setFps(Math.round(fpsFrames / fpsTimer));
-          fpsFrames = 0;
-          fpsTimer = 0;
-        }
-
-        frameLoopRef.current = requestAnimationFrame(render);
-      };
-      frameLoopRef.current = requestAnimationFrame(render);
-    } catch (err) {
-      setFailure(err instanceof Error ? err.message : String(err));
-    }
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (frameLoopRef.current != null) cancelAnimationFrame(frameLoopRef.current);
-    };
-  }, []);
+  // Keep swatchRef current without re-creating gestures.
+  swatchRef.current = PAINT_PALETTE[selectedIdx];
 
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     dimsRef.current = { width: Math.max(1, width), height: Math.max(1, height) };
   }, []);
 
-  // Pan gesture with runOnJS so the simulator (JS-thread) is callable directly.
-  // Performance cost is fine — we have one gesture, splatSegment is cheap.
+  // Pan gesture with runOnJS so the engine ref (JS-thread) is callable directly.
+  // Performance cost is fine — one gesture, splatSegment is cheap.
   const panGesture = useMemo(
     () =>
       Gesture.Pan()
@@ -122,26 +64,23 @@ export function FluidDemo({ onExit }: Props) {
           };
         })
         .onUpdate((e) => {
-          const sim = simRef.current;
+          const engine = engineRef.current;
           const swatch = swatchRef.current;
-          if (sim == null || swatch == null) return;
+          if (engine == null || swatch == null) return;
           const { width, height } = dimsRef.current;
           const x = e.x / width;
           const y = e.y / height;
           const prev = pointerRef.current;
           if (prev.hasPrev) {
-            sim.splatSegment(prev.x, prev.y, x, y, swatch.color);
+            engine.splatSegment(prev.x, prev.y, x, y, swatch.color);
           } else {
-            // First update — drop a single dab at the touch point.
-            sim.splat({ x, y, dx: 0, dy: 0, color: swatch.color });
+            engine.splat({ x, y, dx: 0, dy: 0, color: swatch.color });
           }
           pointerRef.current = { x, y, hasPrev: true };
-          lastInputTimeRef.current = Date.now();
         })
         .onFinalize(() => {
           // Wipe residual velocity so paint stops dead the instant you lift.
-          // Without this, the back-edge keeps smearing during the freeze window.
-          simRef.current?.clearVelocity();
+          engineRef.current?.clearVelocity();
           pointerRef.current = { x: 0, y: 0, hasPrev: false };
         }),
     [],
@@ -164,7 +103,12 @@ export function FluidDemo({ onExit }: Props) {
   return (
     <View style={styles.root} onLayout={onLayout}>
       <GestureDetector gesture={panGesture}>
-        <GLView style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} />
+        <FluidCanvas
+          ref={engineRef}
+          onReady={setDiagnostics}
+          onFailure={setFailure}
+          onFps={setFps}
+        />
       </GestureDetector>
 
       <View pointerEvents="box-none" style={styles.swatchRow}>

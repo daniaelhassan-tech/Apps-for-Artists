@@ -35,6 +35,9 @@ importers:
       '@afa/color-engine':
         specifier: workspace:*
         version: link:../../packages/color-engine
+      '@afa/fluid-engine':
+        specifier: workspace:*
+        version: link:../../packages/fluid-engine
       '@afa/game-shell':
         specifier: workspace:*
         version: link:../../packages/game-shell
@@ -94,6 +97,24 @@ importers:
       vitest:
         specifier: ^2.1.4
         version: 2.1.9(@types/node@20.19.41)(lightningcss@1.32.0)(terser@5.47.1)
+
+  packages/fluid-engine:
+    devDependencies:
+      '@types/react':
+        specifier: 19.1.17
+        version: 19.1.17
+      expo-gl:
+        specifier: ~16.0.10
+        version: 16.0.10(expo@54.0.34(@babel/core@7.29.0)(react-native@0.81.5(@babel/core@7.29.0)(@react-native/metro-config@0.85.3(@babel/core@7.29.0))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)(typescript@5.9.3))(react-native-reanimated@4.1.7(react-native-worklets@0.5.1(@babel/core@7.29.0)(react-native@0.81.5(@babel/core@7.29.0)(@react-native/metro-config@0.85.3(@babel/core@7.29.0))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native@0.81.5(@babel/core@7.29.0)(@react-native/metro-config@0.85.3(@babel/core@7.29.0))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native@0.81.5(@babel/core@7.29.0)(@react-native/metro-config@0.85.3(@babel/core@7.29.0))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+      react:
+        specifier: 19.1.0
+        version: 19.1.0
+      react-native:
+        specifier: 0.81.5
+        version: 0.81.5(@babel/core@7.29.0)(@react-native/metro-config@0.85.3(@babel/core@7.29.0))(@types/react@19.1.17)(react@19.1.0)
+      typescript:
+        specifier: ^5.6.3
+        version: 5.9.3
 
   packages/game-shell:
     dependencies:

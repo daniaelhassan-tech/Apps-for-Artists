@@ -1,0 +1,27 @@
+{
+  "name": "@afa/fluid-engine",
+  "version": "0.0.0",
+  "private": true,
+  "description": "WebGL fluid simulation engine for paint-mixing. Pure physics + rendering, no game logic. Exposes a React component (<FluidCanvas>) + imperative handle for consumers.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "expo-gl": "*",
+    "react": "*",
+    "react-native": "*"
+  },
+  "devDependencies": {
+    "@types/react": "~19.1.0",
+    "expo-gl": "~16.0.10",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "typescript": "^5.6.3"
+  }
+}

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@afa/color-engine": "workspace:*",
+    "@afa/fluid-engine": "workspace:*",
     "@afa/game-shell": "workspace:*",
     "@afa/paint-data": "workspace:*",
     "@shopify/react-native-skia": "2.2.12",
