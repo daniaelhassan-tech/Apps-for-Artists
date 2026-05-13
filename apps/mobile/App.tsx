@@ -783,6 +783,28 @@ function TestDaubLayer({
   );
 }
 
+/**
+ * RecipeReveal — wraps the recipe overlay so it fades + slides up on mount.
+ * Only mounted while showRecipe is true, so the entry animation fires
+ * every time the player opens the recipe. Dismiss is intentionally snap
+ * (immediate unmount on close) so tapping × feels responsive.
+ */
+function RecipeReveal({ children }: { children: React.ReactNode }) {
+  const enter = useSharedValue(0);
+  useEffect(() => {
+    enter.value = withTiming(1, { duration: 380, easing: Easing.out(Easing.cubic) });
+  }, [enter]);
+  const style = useAnimatedStyle(() => ({
+    opacity: enter.value,
+    transform: [{ translateY: (1 - enter.value) * 12 }],
+  }));
+  return (
+    <Animated.View style={[styles.recipeOverlay, style]} pointerEvents="auto">
+      {children}
+    </Animated.View>
+  );
+}
+
 function MixingArea({ dollops }: { dollops: ReadonlyArray<Dollop> }) {
   const enter = useSharedValue(0);
   useEffect(() => {
@@ -1183,7 +1205,7 @@ function Screen() {
               )}
             </View>
             {showRecipe ? (
-              <View style={styles.recipeOverlay} pointerEvents="auto">
+              <RecipeReveal>
                 <View style={styles.recipeHead}>
                   <Text style={styles.recipeTitle}>RECIPE</Text>
                   <Pressable
@@ -1213,7 +1235,7 @@ function Screen() {
                     );
                   })}
                 </View>
-              </View>
+              </RecipeReveal>
             ) : null}
           </View>
 
