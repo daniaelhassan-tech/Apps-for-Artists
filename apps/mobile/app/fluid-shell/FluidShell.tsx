@@ -112,8 +112,17 @@ export function FluidShell() {
 
   return (
     <View style={styles.root} onLayout={onLayout}>
+      <FluidCanvas ref={engineRef} onReady={setDiagnostics} onFailure={setFailure} />
+      {/*
+       * GestureDetector needs a native view as its target. <FluidCanvas /> is a
+       * forwardRef component whose ref slot is occupied by useImperativeHandle
+       * (the engine handle), so the underlying GLView's native ref is unreachable
+       * and gestures don't attach. Workaround: wrap a transparent absoluteFill
+       * sibling View as the gesture target. UI elements layered above use
+       * pointerEvents="box-none" so they still receive their own taps.
+       */}
       <GestureDetector gesture={panGesture}>
-        <FluidCanvas ref={engineRef} onReady={setDiagnostics} onFailure={setFailure} />
+        <View style={StyleSheet.absoluteFill} />
       </GestureDetector>
 
       {/* Target card — top-center */}
