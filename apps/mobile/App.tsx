@@ -46,10 +46,10 @@ const DOLLOP_CANVAS = (DOLLOP_RADIUS + 6) * 2;
 
 const STROKE_VIEWBOX_W = 1200;
 const STROKE_VIEWBOX_H = 220;
-// Display height of the target-card swoosh canvas. Was 116; bumped 50% to
-// 174 so both the target swoosh AND the stacked player swatch fit
-// comfortably within the band.
-const STROKE_HEIGHT_PT = 174;
+// Display height of the target-card swoosh canvas. Was 116; bumped to 174
+// for the stacked swatch, then +50 to 224 to make room for the embedded
+// action-pill row at the bottom AND leave the target + swatch unclipped.
+const STROKE_HEIGHT_PT = 224;
 
 const MIX_SQUARE = 196;
 
