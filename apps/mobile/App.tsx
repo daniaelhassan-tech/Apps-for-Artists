@@ -61,6 +61,14 @@ const TOOL_CANVAS_H = 34;
 
 const THUMB_HOLE_R = 16;
 
+// Riding-knife blade — pointed leaf shape pointing UP (tip at y=-32, base
+// at y=+14). Drawn procedurally so we can show just the blade, no handle.
+// Slight asymmetry so it reads as a tool not a geometric shape.
+const KNIFE_BLADE_PATH =
+  'M 0 -32 ' + 'C 9 -16 11 -3 7 7 ' + 'C 4 13 -3 13 -6 7 ' + 'C -10 -3 -8 -16 0 -32 ' + 'Z';
+const KNIFE_BLADE_FILL = '#B6BAC2';
+const KNIFE_BLADE_EDGE = '#5C6068';
+
 // Each row is yellow → green → blue → red. The COOL row uses each color
 // family's cooler (further from yellow) pigment; the WARM row uses each
 // family's warmer (closer to yellow) pigment. Per justpaint.org color theory.
@@ -357,8 +365,9 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
     width: SWATCH_PAINT_W * swatchEnter.value,
     height: SWATCH_PAINT_H,
   }));
-  // Riding knife sprite — travels at the clip's leading edge. Fades in at
-  // the very start and out at the very end so it doesn't pop on/off.
+  // Riding knife — procedural Skia blade, pointing up, blade only (no
+  // handle, no hand). Travels at the clip's leading edge L→R. Fades in
+  // at the very start and out at the very end so it doesn't pop on/off.
   const KNIFE_RIDE_START_X = -40;
   const KNIFE_RIDE_END_X = -40 + STROKE_VIEWBOX_W * 0.485;
   const KNIFE_RIDE_Y = SWATCH_TOP + SWATCH_PAINT_H / 2;
@@ -367,8 +376,7 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
     const x = KNIFE_RIDE_START_X + (KNIFE_RIDE_END_X - KNIFE_RIDE_START_X) * t;
     const m = Skia.Matrix();
     m.translate(x, KNIFE_RIDE_Y);
-    m.rotate(-0.18); // slight upward tilt — held like a tool
-    m.scale(0.34, 0.34);
+    // Blade path is already drawn pointing up; no rotation/scale needed.
     return m;
   });
   const knifeRideOpacity = useDerivedValue(() => {
@@ -377,7 +385,6 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
     if (t > 0.9) return Math.max(0, (1 - t) / 0.1);
     return 1;
   });
-  const KNIFE_TINT: readonly [number, number, number, number] = [0.62, 0.64, 0.7, 1];
   const swatchScoreStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, Math.max(0, swatchEnter.value)),
     transform: [{ scale: 0.5 + swatchEnter.value * 0.5 }],
@@ -514,31 +521,18 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
           </Group>
         ) : null}
 
-        {/* RIDING KNIFE — metallic-tinted PaletteKnife sprite traveling at
-            the leading edge of the reveal. Same asset as the swatch shape
-            but smaller, tilted, and tinted steel-grey so it reads as the
-            tool, not paint. Only present during the active reveal. */}
-        {swatchRgba && knifeImage && tintShader ? (
+        {/* RIDING KNIFE — procedural blade pointing up, blade only, no
+            handle. Travels at the leading edge of the reveal. Only present
+            while the active reveal is in flight. */}
+        {swatchRgba ? (
           <Group matrix={knifeRideMatrix} opacity={knifeRideOpacity}>
-            <Rect x={-STAMP_W / 2} y={-STAMP_H / 2} width={STAMP_W * 3} height={STAMP_H * 3}>
-              <Shader
-                source={tintShader}
-                uniforms={{ paintColor: KNIFE_TINT as unknown as number[] }}
-              >
-                <ImageShader
-                  image={knifeImage}
-                  fit="contain"
-                  rect={{
-                    x: -STAMP_W / 2,
-                    y: -STAMP_H / 2,
-                    width: STAMP_W * 3,
-                    height: STAMP_H * 3,
-                  }}
-                  tx="decal"
-                  ty="decal"
-                />
-              </Shader>
-            </Rect>
+            <Path path={KNIFE_BLADE_PATH} color={KNIFE_BLADE_FILL} />
+            <Path
+              path={KNIFE_BLADE_PATH}
+              color={KNIFE_BLADE_EDGE}
+              style="stroke"
+              strokeWidth={1.4}
+            />
           </Group>
         ) : null}
       </Canvas>
