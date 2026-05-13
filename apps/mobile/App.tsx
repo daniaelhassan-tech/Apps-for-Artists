@@ -51,7 +51,7 @@ const STROKE_VIEWBOX_H = 220;
 // action-pill row at the bottom AND leave the target + swatch unclipped.
 const STROKE_HEIGHT_PT = 224;
 
-const MIX_SQUARE = 196;
+const MIX_SQUARE = 180;
 
 const TOOL_CANVAS_W = 200;
 const TOOL_CANVAS_H = 34;
@@ -1159,13 +1159,15 @@ function Screen() {
 
           <View style={styles.paletteShadow}>
             <View style={styles.paletteSurface}>
+              {/* Mix area at the top of the palette; all three pigment rows
+                  sit below it so the player's eye flows target → mix → pigments. */}
+              <MixingArea dollops={dollops} />
               <PigmentRow
                 ids={COOL_IDS}
                 startIndex={0}
                 onTap={onPigmentTap}
                 disabled={phase !== 'placing'}
               />
-              <MixingArea dollops={dollops} />
               <PigmentRow
                 ids={WARM_IDS}
                 startIndex={4}
