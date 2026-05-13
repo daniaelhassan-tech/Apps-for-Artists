@@ -406,8 +406,8 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
           </Rect>
         ) : null}
       </Canvas>
-      {swatchScore !== null ? (
-        <Text style={styles.swatchScoreText}>{Math.round(swatchScore)} / 100</Text>
+      {swatchScore !== null && swatchHex ? (
+        <Text style={styles.swatchScoreText}>{Math.round(swatchScore)}%</Text>
       ) : null}
     </Animated.View>
   );
@@ -1529,11 +1529,12 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
 
-  // Swatch score (absolute over swoosh canvas, bottom-right)
+  // Swatch score — top-left corner, expressed as a percent. Only renders
+  // when the mixed swatch is laid down (gated in JSX by swatchHex check).
   swatchScoreText: {
     position: 'absolute',
-    right: 16,
-    bottom: 6,
+    left: 14,
+    top: 6,
     fontSize: 18,
     fontWeight: '700',
     color: '#3D2B11',
