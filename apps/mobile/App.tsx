@@ -1,8 +1,18 @@
-import { hexToLab, labToHex, SubtractiveMixer, type MixInput } from '@afa/color-engine';
-import { requirePigment, type Pigment } from '@afa/paint-data';
+import {
+  hexToLab,
+  labToHex,
+  nameForHex,
+  pickRandomAchievableTarget,
+  SubtractiveMixer,
+  suggestHint,
+  type MixInput,
+  type RandomTarget,
+} from '@afa/color-engine';
+import { COLOR_TIPS, requirePigment, type Pigment } from '@afa/paint-data';
 import {
   Canvas,
   Circle,
+  Group,
   ImageShader,
   Path,
   RadialGradient,
@@ -17,7 +27,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -36,9 +46,12 @@ const DOLLOP_CANVAS = (DOLLOP_RADIUS + 6) * 2;
 
 const STROKE_VIEWBOX_W = 1200;
 const STROKE_VIEWBOX_H = 220;
-const STROKE_HEIGHT_PT = 116;
+// Display height of the target-card swoosh canvas. Was 116; bumped to 174
+// for the stacked swatch, then +50 to 224 to make room for the embedded
+// action-pill row at the bottom AND leave the target + swatch unclipped.
+const STROKE_HEIGHT_PT = 224;
 
-const MIX_SQUARE = 220;
+const MIX_SQUARE = 180;
 
 const TOOL_CANVAS_W = 200;
 const TOOL_CANVAS_H = 34;
@@ -76,34 +89,6 @@ function darkenHex(hex: string, amount: number): string {
     .map((v) => v.toString(16).padStart(2, '0'))
     .join('')
     .toUpperCase()}`;
-}
-
-function hslToHex(h: number, s: number, l: number): string {
-  const c = (1 - Math.abs(2 * l - 1)) * s;
-  const hp = h / 60;
-  const x = c * (1 - Math.abs((hp % 2) - 1));
-  let r1 = 0;
-  let g1 = 0;
-  let b1 = 0;
-  if (hp < 1) [r1, g1, b1] = [c, x, 0];
-  else if (hp < 2) [r1, g1, b1] = [x, c, 0];
-  else if (hp < 3) [r1, g1, b1] = [0, c, x];
-  else if (hp < 4) [r1, g1, b1] = [0, x, c];
-  else if (hp < 5) [r1, g1, b1] = [x, 0, c];
-  else [r1, g1, b1] = [c, 0, x];
-  const m = l - c / 2;
-  const to255 = (v: number) =>
-    Math.max(0, Math.min(255, Math.round((v + m) * 255)))
-      .toString(16)
-      .padStart(2, '0');
-  return `#${to255(r1)}${to255(g1)}${to255(b1)}`.toUpperCase();
-}
-
-function makeTargetHex(): string {
-  const h = Math.random() * 360;
-  const s = 0.5 + Math.random() * 0.3;
-  const l = 0.4 + Math.random() * 0.25;
-  return hslToHex(h, s, l);
 }
 
 // ---- textured canvas (replaces grid-based weave) ----
@@ -405,8 +390,12 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
                 image={knifeImage}
                 fit="contain"
                 rect={{
-                  x: STROKE_VIEWBOX_W * 0.55,
-                  y: 0,
+                  // Swatch stacks directly below the target, left edge aligned
+                  // (same x=-50), slight vertical overlap (y=85 vs target's
+                  // 0-107 range) so the two strokes read as parallel, tightly
+                  // stacked, easy to eyeball as a color comparison.
+                  x: -50,
+                  y: 85,
                   width: STROKE_VIEWBOX_W * 0.485,
                   height: STROKE_VIEWBOX_H * 0.485,
                 }}
@@ -417,8 +406,8 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
           </Rect>
         ) : null}
       </Canvas>
-      {swatchScore !== null ? (
-        <Text style={styles.swatchScoreText}>{Math.round(swatchScore)} / 100</Text>
+      {swatchScore !== null && swatchHex ? (
+        <Text style={styles.swatchScoreText}>{Math.round(swatchScore)}%</Text>
       ) : null}
     </Animated.View>
   );
@@ -462,9 +451,10 @@ interface DollopProps {
   index: number;
   label: string;
   onTap?: (pigmentId: string) => void;
+  disabled?: boolean;
 }
 
-function Dollop({ pigment, index, label, onTap }: DollopProps) {
+function Dollop({ pigment, index, label, onTap, disabled }: DollopProps) {
   const enter = useSharedValue(0);
   const press = useSharedValue(1);
 
@@ -476,11 +466,12 @@ function Dollop({ pigment, index, label, onTap }: DollopProps) {
   }, [enter, index]);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    opacity: enter.value,
+    opacity: enter.value * (disabled ? 0.5 : 1),
     transform: [{ scale: 0.7 + 0.3 * enter.value }, { scale: press.value }],
   }));
 
   const onPressIn = () => {
+    if (disabled) return;
     press.value = withSpring(0.9, { damping: 16, stiffness: 320 });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
@@ -488,6 +479,7 @@ function Dollop({ pigment, index, label, onTap }: DollopProps) {
     press.value = withSpring(1, { damping: 14, stiffness: 200 });
   };
   const onPress = () => {
+    if (disabled) return;
     onTap?.(pigment.id);
   };
 
@@ -498,6 +490,7 @@ function Dollop({ pigment, index, label, onTap }: DollopProps) {
         onPressOut={onPressOut}
         onPress={onPress}
         style={styles.dollopPressable}
+        disabled={disabled}
       >
         <PaintBlob hex={pigment.masstoneHex} />
         <Text style={styles.dollopName} numberOfLines={3}>
@@ -514,10 +507,12 @@ function PigmentRow({
   ids,
   startIndex,
   onTap,
+  disabled,
 }: {
   ids: ReadonlyArray<string>;
   startIndex: number;
   onTap?: (pigmentId: string) => void;
+  disabled?: boolean;
 }) {
   return (
     <View style={styles.rowSection}>
@@ -531,6 +526,7 @@ function PigmentRow({
               index={startIndex + i}
               label={pigment.name}
               onTap={onTap}
+              disabled={disabled}
             />
           );
         })}
@@ -541,42 +537,186 @@ function PigmentRow({
 
 // ---- mixing area (now in the center of the palette) ----
 
-const MIX_BLOB_RADIUS = 72;
-const MIX_BLOB_CANVAS_R = MIX_BLOB_RADIUS + 10;
+// ---- knife-smear dollops ----
 
 /**
- * Larger paint blob for the mix area. Same anatomy as PaintBlob but scaled up.
+ * A single knife-smear stamp within a dollop cluster. Multiple stamps stack
+ * to build a "more paint" feel as the player taps the same pigment.
  */
-function MixBlob({ hex }: { hex: string }) {
-  const { light, base, dark } = useMemo(
-    () => ({
-      light: lightenHex(hex, 0.42),
-      base: hex,
-      dark: darkenHex(hex, 0.32),
-    }),
-    [hex],
-  );
-  const cx = MIX_BLOB_CANVAS_R;
-  const cy = MIX_BLOB_CANVAS_R;
-  const r = MIX_BLOB_RADIUS;
+interface Stamp {
+  readonly id: string;
+  readonly ox: number; // offset within cluster
+  readonly oy: number;
+  readonly rot: number; // degrees
+  readonly scale: number;
+}
+
+/**
+ * A pigment dollop on the mix area — a cluster of one or more knife-smear
+ * stamps. Each tap on a pigment appends a stamp to its dollop (or creates
+ * a new dollop if this pigment hasn't been placed yet). The number of
+ * stamps IS the gram count consumed by the mixer.
+ */
+interface Dollop {
+  readonly pigmentId: string;
+  readonly hex: string;
+  readonly x: number; // cluster center, in mix-area coords
+  readonly y: number;
+  readonly stamps: ReadonlyArray<Stamp>;
+}
+
+const MIX_AREA_CX = MIX_SQUARE / 2;
+const MIX_AREA_CY = MIX_SQUARE / 2;
+const STAMP_W = 76;
+const STAMP_H = 24;
+
+function makeStampOffsets(prevTaps: number): {
+  ox: number;
+  oy: number;
+  rot: number;
+  scale: number;
+} {
+  const spread = Math.min(40, 14 + prevTaps * 4);
+  return {
+    ox: (Math.random() - 0.5) * spread,
+    oy: (Math.random() - 0.5) * spread * 0.7,
+    rot: (Math.random() - 0.5) * 80, // -40..40 deg
+    scale: 0.62 + Math.random() * 0.36, // 0.62..0.98
+  };
+}
+
+function pickClusterCenter(existing: ReadonlyArray<Dollop>): { x: number; y: number } {
+  let best = { x: MIX_AREA_CX, y: MIX_AREA_CY };
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 22 + Math.random() * 44;
+    const x = MIX_AREA_CX + Math.cos(ang) * dist;
+    const y = MIX_AREA_CY + Math.sin(ang) * dist * 0.85;
+    const tooClose = existing.some((d) => Math.hypot(d.x - x, d.y - y) < 44);
+    best = { x, y };
+    if (!tooClose) return best;
+  }
+  return best;
+}
+
+/**
+ * SkSL tint shader specifically for the palette-knife smear PNG. The PNG has
+ * a near-white background; we read luminance, invert it to alpha, and fill
+ * with the pigment hex. Produces pre-multiplied output. Mirrors the brush
+ * stroke tint pattern (PAINT_TINT_SKSL) but tuned for the smaller smear:
+ * tighter luminance cutoff so the smear body stays solidly opaque.
+ */
+const KNIFE_TINT_SKSL = `
+uniform shader knife;
+uniform float4 paintColor;
+
+half4 main(float2 coord) {
+  half4 src = knife.eval(coord);
+  float lum = src.r * 0.299 + src.g * 0.587 + src.b * 0.114;
+
+  // Anything brighter than ~0.92 fades out (background); anything darker is paint body.
+  float keyed = 1.0 - smoothstep(0.86, 0.99, lum);
+  float a = keyed * src.a;
+
+  // Slight darkening at the deepest part of the smear for body, but uniform
+  // across the bulk so the pigment hex reads true.
+  float brightness = clamp(0.62 + (lum / 0.92) * 0.38, 0.62, 1.0);
+  half3 col = half3(paintColor.rgb) * half(brightness);
+
+  return half4(col * half(a), half(a));
+}
+`;
+
+/**
+ * KnifeSmear — a single Skia-rendered knife-tinted stamp. Lives INSIDE a
+ * parent Canvas; uses ImageShader + tint shader to mask and color the
+ * shared PaletteKnife.png. Position + rotation + scale supplied per-stamp.
+ */
+function KnifeSmear({
+  hex,
+  x,
+  y,
+  rot,
+  scale,
+  knifeImage,
+  tintShader,
+}: {
+  hex: string;
+  x: number;
+  y: number;
+  rot: number; // degrees
+  scale: number;
+  knifeImage: ReturnType<typeof useImage>;
+  tintShader: ReturnType<typeof Skia.RuntimeEffect.Make>;
+}) {
+  if (!knifeImage || !tintShader) return null;
+  const rgba = hexToShaderRgba(hex);
+  const w = STAMP_W;
+  const h = STAMP_H;
   return (
-    <Canvas style={styles.mixBlobCanvas}>
-      <Circle cx={cx + 1} cy={cy + 8} r={r * 0.94} color="rgba(70,46,20,0.30)" />
-      <Circle cx={cx} cy={cy} r={r}>
-        <RadialGradient
-          c={vec(cx - r * 0.3, cy - r * 0.35)}
-          r={r * 1.8}
-          colors={[light, base, dark]}
-          positions={[0, 0.5, 1]}
+    <Group
+      transform={[
+        { translateX: x },
+        { translateY: y },
+        { rotate: (rot * Math.PI) / 180 },
+        { scale },
+      ]}
+    >
+      <Rect x={-w / 2} y={-h / 2} width={w} height={h}>
+        <Shader source={tintShader} uniforms={{ paintColor: rgba as unknown as number[] }}>
+          <ImageShader
+            image={knifeImage}
+            fit="contain"
+            rect={{ x: -w / 2, y: -h / 2, width: w, height: h }}
+            tx="decal"
+            ty="decal"
+          />
+        </Shader>
+      </Rect>
+    </Group>
+  );
+}
+
+/**
+ * TestDaubLayer — Skia canvas overlay that renders the brush's "test paint"
+ * dabs as mini knife-smears (same Skia tint+mask pattern as the mix area).
+ * Absolute-positioned over the swoosh canvas; matches its dimensions via
+ * StyleSheet.absoluteFill so it shares the target band's coordinate system.
+ */
+function TestDaubLayer({
+  strokes,
+}: {
+  strokes: ReadonlyArray<{
+    id: string;
+    hex: string;
+    x: number;
+    y: number;
+    rot: number;
+    scale: number;
+  }>;
+}) {
+  const knifeImage = useImage(require('./assets/PaletteKnife.png'));
+  const tintShader = useMemo(() => Skia.RuntimeEffect.Make(KNIFE_TINT_SKSL), []);
+  if (strokes.length === 0) return null;
+  return (
+    <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+      {strokes.map((ts) => (
+        <KnifeSmear
+          key={ts.id}
+          hex={ts.hex}
+          x={ts.x}
+          y={ts.y}
+          rot={ts.rot}
+          scale={ts.scale}
+          knifeImage={knifeImage}
+          tintShader={tintShader}
         />
-      </Circle>
-      <Circle cx={cx - r * 0.32} cy={cy - r * 0.38} r={r * 0.24} color="rgba(255,255,255,0.50)" />
-      <Circle cx={cx - r * 0.4} cy={cy - r * 0.44} r={r * 0.07} color="rgba(255,255,255,0.95)" />
+      ))}
     </Canvas>
   );
 }
 
-function MixingArea({ mixedHex }: { mixedHex: string | null }) {
+function MixingArea({ dollops }: { dollops: ReadonlyArray<Dollop> }) {
   const enter = useSharedValue(0);
   useEffect(() => {
     enter.value = withDelay(
@@ -589,18 +729,33 @@ function MixingArea({ mixedHex }: { mixedHex: string | null }) {
     transform: [{ translateY: (1 - enter.value) * 8 }],
   }));
 
+  const knifeImage = useImage(require('./assets/PaletteKnife.png'));
+  const tintShader = useMemo(() => Skia.RuntimeEffect.Make(KNIFE_TINT_SKSL), []);
+
+  const empty = dollops.length === 0;
+
   return (
     <Animated.View style={[styles.mixWrap, style]}>
       <View style={styles.mixSquareWrap}>
         <View style={styles.mixSquare}>
           <Canvas style={StyleSheet.absoluteFill}>
             <TexturedCanvas width={MIX_SQUARE} height={MIX_SQUARE} seed={71} />
+            {dollops.map((d) =>
+              d.stamps.map((s) => (
+                <KnifeSmear
+                  key={s.id}
+                  hex={d.hex}
+                  x={d.x + s.ox}
+                  y={d.y + s.oy}
+                  rot={s.rot}
+                  scale={s.scale}
+                  knifeImage={knifeImage}
+                  tintShader={tintShader}
+                />
+              )),
+            )}
           </Canvas>
-          {mixedHex ? (
-            <MixBlob hex={mixedHex} />
-          ) : (
-            <Text style={styles.mixHintText}>tap a color to start mixing</Text>
-          )}
+          {empty ? <Text style={styles.mixHintText}>tap a pigment</Text> : null}
         </View>
       </View>
     </Animated.View>
@@ -713,15 +868,82 @@ function ThumbHole() {
 
 // ---- screen ----
 
+// Design viewport — Pixel 8 reference dimensions. The whole UI lives in a
+// 412×892 canvas; the wrapper below scales it uniformly to fit any phone.
+// Smaller phones → wrapper shrinks; larger phones → wrapper centers with
+// margins. Replaces the per-element responsive layout we'd have to design
+// otherwise. See safe + scaleStage styles + the scale calc in Screen.
+const DESIGN_W = 412;
+const DESIGN_H = 892;
+
 function Screen() {
-  const [target, setTarget] = useState<string>(makeTargetHex);
-  const [mixInputs, setMixInputs] = useState<ReadonlyArray<MixInput>>([]);
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  // Scale to fit the smaller of the two ratios, never upscale beyond design.
+  // Pixel 8 (~412×892) → scale ≈ 1. Pixel 6a (~412×780) → scale ≈ 0.87.
+  // Tablet (~820×1180) → scale stays at 1 with surrounding cream margins.
+  const scale = useMemo(
+    () => Math.min(screenW / DESIGN_W, screenH / DESIGN_H, 1),
+    [screenW, screenH],
+  );
+
+  const mixer = useMemo(() => new SubtractiveMixer(), []);
+  // Target is a real-world color produced by mixing a random recipe through
+  // the engine — achievable by construction, recipe known by construction.
+  const [target, setTarget] = useState<RandomTarget>(() => pickRandomAchievableTarget(mixer));
+  // Three-phase gameplay state. `placing` — player adds dollops. `mixing` —
+  // brief transient during the knife-commit animation (a no-op currently;
+  // slice 7 makes this a cinematic ~2.2s figure-8 sweep). `revealed` —
+  // swatch laid down, score + hint shown, pigments and knife disabled.
+  const [phase, setPhase] = useState<'placing' | 'mixing' | 'revealed'>('placing');
+  // Dollops are the source of truth for the placement phase. Each dollop is
+  // a pigment cluster of one or more knife-smear stamps. The mixer consumes
+  // the derived (pigmentId, grams = stamp count) view of these.
+  const [dollops, setDollops] = useState<ReadonlyArray<Dollop>>([]);
   // Committed swatch — what the player laid down with the palette knife.
   const [swatchedHex, setSwatchedHex] = useState<string | null>(null);
   const [swatchedScore, setSwatchedScore] = useState<number | null>(null);
+  // Ambient color-theory tip cycles while playing; contextual hint replaces
+  // it after a swatch commit. nameForHex returns null for most targets —
+  // the italic name slot stays empty in that common case.
+  const [tipIndex, setTipIndex] = useState(() => Math.floor(Math.random() * COLOR_TIPS.length));
+  const [hint, setHint] = useState<string | null>(null);
+  // Recipe overlay visibility. Recipe is always available (we know the
+  // mix that produced the target by construction). Toggle via the
+  // "+ recipe" / "- hide" button in the target-actions row.
+  const [showRecipe, setShowRecipe] = useState(false);
+  // Test daubs — small mini knife-smear strokes the player lays via the
+  // brush. They DON'T burn the commit; they're a "try before you commit"
+  // affordance. Each carries its own random position + rotation + scale so
+  // multiple daubs scatter across the target's textured band rather than
+  // stacking in a neat row. Last 5 kept (FIFO).
+  const [testStrokes, setTestStrokes] = useState<
+    ReadonlyArray<{
+      id: string;
+      hex: string;
+      x: number;
+      y: number;
+      rot: number;
+      scale: number;
+    }>
+  >([]);
 
-  const mixer = useMemo(() => new SubtractiveMixer(), []);
-  const targetLab = useMemo(() => hexToLab(target), [target]);
+  const targetLab = useMemo(() => hexToLab(target.hex), [target.hex]);
+  const targetName = useMemo(() => nameForHex(target.hex), [target.hex]);
+
+  // Rotate ambient tips every 28s while no contextual hint is showing.
+  useEffect(() => {
+    if (hint) return;
+    const id = setInterval(() => {
+      setTipIndex((i) => (i + 1) % COLOR_TIPS.length);
+    }, 28000);
+    return () => clearInterval(id);
+  }, [hint]);
+
+  // Derive (pigmentId, grams) inputs from the dollop stamps — engine truth.
+  const mixInputs = useMemo<ReadonlyArray<MixInput>>(
+    () => dollops.map((d) => ({ pigmentId: d.pigmentId, grams: d.stamps.length })),
+    [dollops],
+  );
 
   // Live mixed color shown in the mix square. Score is NOT shown here —
   // it appears only after the player commits a swatch via the knife.
@@ -730,71 +952,263 @@ function Screen() {
     return labToHex(mixer.mix(mixInputs));
   }, [mixInputs, mixer]);
 
-  const onPigmentTap = useCallback((pigmentId: string) => {
-    setMixInputs((prev) => {
-      const existing = prev.find((p) => p.pigmentId === pigmentId);
-      if (existing) {
-        return prev.map((p) => (p.pigmentId === pigmentId ? { ...p, grams: p.grams + 1 } : p));
-      }
-      return [...prev, { pigmentId, grams: 1 }];
-    });
-  }, []);
+  const onPigmentTap = useCallback(
+    (pigmentId: string) => {
+      if (phase !== 'placing') return;
+      setDollops((prev) => {
+        const existing = prev.find((d) => d.pigmentId === pigmentId);
+        const offsets = makeStampOffsets(existing ? existing.stamps.length : 0);
+        const stamp: Stamp = {
+          id: `s-${Date.now()}-${Math.random().toFixed(4)}`,
+          ...offsets,
+        };
+        if (existing) {
+          return prev.map((d) =>
+            d.pigmentId === pigmentId ? { ...d, stamps: [...d.stamps, stamp] } : d,
+          );
+        }
+        const pigment = requirePigment(pigmentId);
+        const center = pickClusterCenter(prev);
+        return [
+          ...prev,
+          {
+            pigmentId,
+            hex: pigment.masstoneHex,
+            x: center.x,
+            y: center.y,
+            stamps: [stamp],
+          },
+        ];
+      });
+    },
+    [phase],
+  );
 
   const onKnifeTap = useCallback(() => {
+    if (phase !== 'placing') return;
     if (mixInputs.length === 0) return;
     const lab = mixer.mix(mixInputs);
-    setSwatchedHex(labToHex(lab));
+    const newSwatchHex = labToHex(lab);
+    // Slice 7 will insert a ~2.2s cinematic mix here. For now we transition
+    // through 'mixing' for one tick so any phase-gated UI gets a chance to
+    // react, then land in 'revealed'.
+    setPhase('mixing');
+    setSwatchedHex(newSwatchHex);
     setSwatchedScore(mixer.score(targetLab, lab));
+    setHint(suggestHint(target.hex, newSwatchHex));
+    // Clear test daubs on commit — they were trials before this commit;
+    // leaving them on the target band would visually obscure the
+    // newly-laid swatch on the right half of the target card.
+    setTestStrokes([]);
+    setPhase('revealed');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-  }, [mixInputs, mixer, targetLab]);
+  }, [phase, mixInputs, mixer, targetLab, target.hex]);
+
+  const onBrushTap = useCallback(() => {
+    if (phase !== 'placing') return;
+    if (mixInputs.length === 0) return;
+    const hex = labToHex(mixer.mix(mixInputs));
+    setTestStrokes((prev) => {
+      // Scatter across the target band — random x within visible width,
+      // y in the lower half so they sit alongside or below the swoosh,
+      // ±28° rotation, 0.55–0.8 scale so a few can coexist without
+      // crowding. STROKE_HEIGHT_PT is the swoosh canvas height.
+      const ts = {
+        id: `t-${Date.now()}-${Math.random().toFixed(3)}`,
+        hex,
+        x: 50 + Math.random() * (DESIGN_W - 130),
+        y: 22 + Math.random() * (STROKE_HEIGHT_PT - 50),
+        rot: (Math.random() - 0.5) * 56,
+        scale: 0.55 + Math.random() * 0.25,
+      };
+      const next = [...prev, ts];
+      return next.slice(-5); // keep the most recent 5
+    });
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, [phase, mixInputs, mixer]);
 
   const onNewTarget = useCallback(() => {
-    setTarget(makeTargetHex());
-    setMixInputs([]);
+    setTarget((cur) => pickRandomAchievableTarget(mixer, { excludeHex: cur.hex }));
+    setPhase('placing');
+    setDollops([]);
     setSwatchedHex(null);
     setSwatchedScore(null);
+    setHint(null);
+    setShowRecipe(false);
+    setTestStrokes([]);
+    setTipIndex(Math.floor(Math.random() * COLOR_TIPS.length));
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  }, [mixer]);
+
+  const onTryAgain = useCallback(() => {
+    // Same target. Reset dollops, swatch, score, hint, recipe overlay, test daubs.
+    setPhase('placing');
+    setDollops([]);
+    setSwatchedHex(null);
+    setSwatchedScore(null);
+    setHint(null);
+    setShowRecipe(false);
+    setTestStrokes([]);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }, []);
 
   const onClearMix = useCallback(() => {
-    setMixInputs([]);
+    if (phase !== 'placing') return;
+    setDollops([]);
+    setTestStrokes([]);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }, []);
+  }, [phase]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar style="dark" />
-      <View style={styles.headerWrap}>
-        <Text style={styles.header}>Apps for Artists</Text>
-      </View>
-
-      <PaintBrush hex={target} swatchHex={swatchedHex} swatchScore={swatchedScore} />
-
-      <View style={styles.paletteShadow}>
-        <View style={styles.paletteSurface}>
-          <PigmentRow ids={COOL_IDS} startIndex={0} onTap={onPigmentTap} />
-          <MixingArea mixedHex={mixedHex} />
-          <View style={styles.actionsRow}>
-            {mixInputs.length > 0 ? (
-              <Pressable onPress={onClearMix} style={styles.actionButton}>
-                <Text style={styles.actionButtonText}>clear</Text>
-              </Pressable>
-            ) : (
-              <View style={{ width: 0 }} />
-            )}
-            <Pressable onPress={onNewTarget} style={styles.actionButton}>
-              <Text style={styles.actionButtonText}>↻ new color</Text>
-            </Pressable>
+      <View style={styles.scaleStage}>
+        <View style={[styles.scaleCanvas, { transform: [{ scale }] }]}>
+          <View style={styles.headerWrap}>
+            <Text style={styles.header}>Apps for Artists</Text>
           </View>
-          <PigmentRow ids={WARM_IDS} startIndex={4} onTap={onPigmentTap} />
-          <PigmentRow ids={NEUTRAL_IDS} startIndex={8} onTap={onPigmentTap} />
-          <View style={styles.toolsStack}>
-            <Brush />
-            <Pressable onPress={onKnifeTap} style={styles.knifePressable}>
-              <PaletteKnife />
-            </Pressable>
+
+          {/* Target name — italic, only rendered when target hex maps to a known reference. */}
+          {targetName ? (
+            <View style={styles.targetNameRow}>
+              <Text style={styles.targetName}>{targetName}</Text>
+            </View>
+          ) : null}
+
+          {/* Swoosh + test daubs + recipe overlay — all share this card area. */}
+          <View style={styles.swooshContainer}>
+            <PaintBrush hex={target.hex} swatchHex={swatchedHex} swatchScore={swatchedScore} />
+            {/* Test daubs — mini knife-smears scattered across the target band. */}
+            <TestDaubLayer strokes={testStrokes} />
+            {/* Target-actions row — pill buttons embedded in the swoosh band. */}
+            <View style={styles.targetActionsOverlay}>
+              {phase === 'revealed' ? (
+                <>
+                  <Pressable onPress={onTryAgain} style={styles.tBtn} hitSlop={6}>
+                    <Text style={styles.tBtnText}>↺ try again</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setShowRecipe((s) => !s)}
+                    style={[styles.tBtn, showRecipe ? styles.tBtnOn : null]}
+                    hitSlop={6}
+                  >
+                    <Text style={[styles.tBtnText, showRecipe ? styles.tBtnTextOn : null]}>
+                      {showRecipe ? '– hide' : '+ recipe'}
+                    </Text>
+                  </Pressable>
+                  <Pressable onPress={onNewTarget} style={styles.tBtn} hitSlop={6}>
+                    <Text style={styles.tBtnText}>↻ new color</Text>
+                  </Pressable>
+                </>
+              ) : dollops.length > 0 ? (
+                <>
+                  <Pressable onPress={onClearMix} style={styles.tBtn} hitSlop={6}>
+                    <Text style={styles.tBtnText}>× clear</Text>
+                  </Pressable>
+                  <Pressable onPress={onNewTarget} style={styles.tBtn} hitSlop={6}>
+                    <Text style={styles.tBtnText}>↻ new color</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <Pressable onPress={onNewTarget} style={styles.tBtn} hitSlop={6}>
+                  <Text style={styles.tBtnText}>↻ new color</Text>
+                </Pressable>
+              )}
+            </View>
+            {showRecipe ? (
+              <View style={styles.recipeOverlay} pointerEvents="auto">
+                <View style={styles.recipeHead}>
+                  <Text style={styles.recipeTitle}>RECIPE</Text>
+                  <Pressable
+                    onPress={() => setShowRecipe(false)}
+                    style={styles.recipeClose}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.recipeCloseText}>×</Text>
+                  </Pressable>
+                </View>
+                <Text style={styles.recipeName} numberOfLines={1}>
+                  {targetName ?? 'your color'}
+                </Text>
+                <View style={styles.recipeChips}>
+                  {target.recipe.map((part) => {
+                    const pigment = requirePigment(part.pigmentId);
+                    return (
+                      <View key={part.pigmentId} style={styles.recipeChip}>
+                        <View
+                          style={[styles.recipeDot, { backgroundColor: pigment.masstoneHex }]}
+                        />
+                        <Text style={styles.recipeChipText} numberOfLines={1}>
+                          {pigment.name}
+                        </Text>
+                        <Text style={styles.recipeChipX}>×{part.grams}</Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
           </View>
-          <ThumbHole />
+
+          {/* Tip bar — contextual hint after commit, otherwise ambient color-theory tip. */}
+          <View style={styles.tipBar}>
+            <Text style={hint ? styles.hintText : styles.tipText} numberOfLines={2}>
+              {hint ?? COLOR_TIPS[tipIndex]}
+            </Text>
+          </View>
+
+          <View style={styles.paletteShadow}>
+            <View style={styles.paletteSurface}>
+              {/* Mix area at the top of the palette; all three pigment rows
+                  sit below it so the player's eye flows target → mix → pigments. */}
+              <MixingArea dollops={dollops} />
+              <PigmentRow
+                ids={COOL_IDS}
+                startIndex={0}
+                onTap={onPigmentTap}
+                disabled={phase !== 'placing'}
+              />
+              <PigmentRow
+                ids={WARM_IDS}
+                startIndex={4}
+                onTap={onPigmentTap}
+                disabled={phase !== 'placing'}
+              />
+              <PigmentRow
+                ids={NEUTRAL_IDS}
+                startIndex={8}
+                onTap={onPigmentTap}
+                disabled={phase !== 'placing'}
+              />
+              <View style={styles.toolsRow}>
+                <Pressable
+                  onPress={onBrushTap}
+                  style={[
+                    styles.toolBtn,
+                    phase !== 'placing' || dollops.length === 0 ? styles.toolBtnDisabled : null,
+                  ]}
+                  disabled={phase !== 'placing' || dollops.length === 0}
+                  hitSlop={6}
+                >
+                  <Brush />
+                  <Text style={styles.toolLabel}>test</Text>
+                </Pressable>
+                <Pressable
+                  onPress={onKnifeTap}
+                  style={[
+                    styles.toolBtn,
+                    phase !== 'placing' || dollops.length === 0 ? styles.toolBtnDisabled : null,
+                  ]}
+                  disabled={phase !== 'placing' || dollops.length === 0}
+                  hitSlop={6}
+                >
+                  <PaletteKnife />
+                  <Text style={styles.toolLabel}>mix</Text>
+                </Pressable>
+              </View>
+              <ThumbHole />
+            </View>
+          </View>
         </View>
       </View>
     </SafeAreaView>
@@ -821,8 +1235,23 @@ const styles = StyleSheet.create({
   },
   safe: {
     flex: 1,
-    paddingHorizontal: 16,
     backgroundColor: BG_CREAM,
+  },
+
+  // Responsive stage. The inner scaleCanvas is fixed at DESIGN_W × DESIGN_H
+  // (412 × 892, Pixel 8 reference). The stage centers and clips it; the
+  // canvas itself applies a uniform `transform: [{scale}]` so the whole UI
+  // shrinks-to-fit on smaller phones and stays bounded on larger ones.
+  scaleStage: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  scaleCanvas: {
+    width: DESIGN_W,
+    height: DESIGN_H,
+    paddingHorizontal: 16,
   },
 
   headerWrap: {
@@ -858,10 +1287,192 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
 
-  // Swoosh
+  // Target name (italic, shown only when target maps to a named reference)
+  targetNameRow: {
+    paddingHorizontal: 20,
+    paddingTop: 2,
+    paddingBottom: 0,
+    alignItems: 'flex-start',
+  },
+  targetName: {
+    fontSize: 17,
+    fontStyle: 'italic',
+    fontWeight: '500',
+    color: '#1C1C1A',
+    letterSpacing: 0.1,
+    lineHeight: 22,
+  },
+
+  // Tip bar (rotating ambient color-theory tip OR contextual post-commit hint)
+  // Tight by design — eats minimum vertical so the palette panel stays in frame.
+  tipBar: {
+    marginHorizontal: 16,
+    marginTop: 0,
+    marginBottom: 2,
+    minHeight: 18,
+    maxHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  tipText: {
+    fontSize: 12,
+    fontStyle: 'italic',
+    color: '#5C4022',
+    textAlign: 'center',
+    opacity: 0.78,
+    lineHeight: 15,
+  },
+  hintText: {
+    fontSize: 12,
+    fontStyle: 'italic',
+    fontWeight: '500',
+    color: '#3D2B11',
+    textAlign: 'center',
+    opacity: 1,
+    lineHeight: 15,
+  },
+
+  // Swoosh — container is the positioning ancestor for the recipe overlay
+  swooshContainer: {
+    position: 'relative',
+  },
   swooshWrap: {
-    marginTop: 6,
-    marginBottom: 10,
+    marginTop: 4,
+    marginBottom: 4,
+  },
+
+  // Recipe overlay (covers the swoosh area when "+ recipe" is toggled on).
+  // Bottom inset leaves a strip for the embedded action pills so they
+  // stay visible/tappable when the recipe is open.
+  recipeOverlay: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    top: 4,
+    bottom: 38,
+    backgroundColor: 'rgba(244, 239, 227, 0.97)',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  recipeHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  recipeTitle: {
+    fontSize: 10,
+    letterSpacing: 2.2,
+    color: '#8A8579',
+    fontWeight: '600',
+  },
+  recipeClose: {
+    width: 22,
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recipeCloseText: {
+    fontSize: 20,
+    color: '#5C4022',
+    lineHeight: 22,
+    fontWeight: '300',
+  },
+  recipeName: {
+    fontFamily: undefined,
+    fontStyle: 'italic',
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#1C1C1A',
+    marginBottom: 6,
+  },
+  recipeChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  recipeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.6)',
+    borderRadius: 100,
+    paddingLeft: 4,
+    paddingRight: 8,
+    paddingVertical: 4,
+    gap: 5,
+  },
+  recipeDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+  },
+  recipeChipText: {
+    fontSize: 10.5,
+    color: '#3D2B11',
+    fontWeight: '500',
+    maxWidth: 130,
+  },
+  recipeChipX: {
+    fontSize: 10,
+    color: '#8A8579',
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    marginLeft: 2,
+  },
+
+  // Target-actions row (pill buttons, between tip bar and palette) — legacy,
+  // kept so the style array stays intact if anything references it.
+  targetActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+  },
+  // Action pills overlaid INSIDE the target swoosh band, anchored at the
+  // bottom. Floats over the painted strokes / textured cream. zIndex above
+  // test daubs but below the recipe overlay's close button.
+  targetActionsOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    zIndex: 10,
+  },
+  tBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    // Frosted-cream pill — readable on top of the painted target band.
+    backgroundColor: 'rgba(252, 247, 235, 0.78)',
+    borderRadius: 100,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowOffset: { width: 0, height: 1 },
+    shadowRadius: 2,
+  },
+  tBtnSolo: {
+    backgroundColor: 'transparent',
+    opacity: 0.7,
+  },
+  tBtnOn: {
+    backgroundColor: '#3D2B11',
+  },
+  tBtnText: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#5C4022',
+    letterSpacing: 0.2,
+  },
+  tBtnTextOn: {
+    color: '#F4EFE3',
   },
   swooshCanvas: {
     width: '100%',
@@ -897,10 +1508,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingHorizontal: 20,
   },
-  mixBlobCanvas: {
-    width: MIX_BLOB_CANVAS_R * 2,
-    height: MIX_BLOB_CANVAS_R * 2,
-  },
 
   // Action row (clear, new color) between mix square and warm row
   actionsRow: {
@@ -924,11 +1531,12 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
 
-  // Swatch score (absolute over swoosh canvas, bottom-right)
+  // Swatch score — top-left corner, expressed as a percent. Only renders
+  // when the mixed swatch is laid down (gated in JSX by swatchHex check).
   swatchScoreText: {
     position: 'absolute',
-    right: 16,
-    bottom: 6,
+    left: 14,
+    top: 6,
     fontSize: 18,
     fontWeight: '700',
     color: '#3D2B11',
@@ -940,9 +1548,40 @@ const styles = StyleSheet.create({
   knifePressable: {
     alignItems: 'flex-start',
   },
+  knifeDisabled: {
+    opacity: 0.45,
+  },
+
+  // Tool row — horizontal, side-by-side test (brush) + mix (knife).
+  toolsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 6,
+    gap: 18,
+  },
+  toolBtn: {
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  toolBtnDisabled: {
+    opacity: 0.45,
+  },
+  toolLabel: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#3D2B11',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    opacity: 0.7,
+    marginTop: 2,
+  },
 
   // Palette panel
   paletteShadow: {
+    flex: 1,
+    minHeight: 0,
     shadowColor: '#7A5B33',
     shadowOpacity: 0.18,
     shadowOffset: { width: 0, height: 6 },
@@ -950,18 +1589,21 @@ const styles = StyleSheet.create({
     elevation: 6,
     borderRadius: 24,
     marginTop: 4,
+    marginHorizontal: 14,
+    marginBottom: 10,
   },
   paletteSurface: {
+    flex: 1,
     backgroundColor: PALETTE_WOOD,
     borderRadius: 24,
-    paddingVertical: 10,
+    paddingVertical: 8,
     paddingHorizontal: 12,
     overflow: 'hidden',
   },
 
   // Color rows
   rowSection: {
-    marginVertical: 4,
+    marginVertical: 2,
   },
   rowLabel: {
     fontSize: 10,

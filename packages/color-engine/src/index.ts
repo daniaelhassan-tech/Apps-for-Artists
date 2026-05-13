@@ -15,3 +15,14 @@ export {
 export { deltaE2000, score, scoreFromDeltaE } from './scoring';
 export { NaiveRGBMixer } from './NaiveRGBMixer';
 export { SubtractiveMixer } from './SubtractiveMixer';
+export type {
+  FindRecipeOptions,
+  PickTargetOptions,
+  RandomTarget,
+  RecipeMatch,
+} from './targetGeneration';
+export { findRecipeFor, makeRng, pickRandomAchievableTarget } from './targetGeneration';
+export type { NameForHexOptions } from './hints';
+export { describeHex, nameForHex, suggestHint } from './hints';
+export type { NamedColor } from './generatedColors';
+export { getActiveNameCatalog } from './generatedColors';
