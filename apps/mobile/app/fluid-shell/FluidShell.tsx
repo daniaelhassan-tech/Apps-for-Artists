@@ -263,8 +263,16 @@ export function FluidShell() {
     [bumpVersion],
   );
 
+  // Tapping a pigment swatch auto-puts the player in add-mode and loads
+  // that pigment. Tapping the special "mix" swatch (rendered at the end of
+  // the dock) switches to mix-mode without changing the loaded pigment.
+  // There is no separate add/mix toggle.
   const onSelectPigment = useCallback((id: string) => {
     setSelectedId(id);
+    setTool('add');
+  }, []);
+  const onSelectMix = useCallback(() => {
+    setTool('mix');
   }, []);
 
   // Single-step full mix: animate the stir, deposit the center dollop,
@@ -341,21 +349,6 @@ export function FluidShell() {
       </View>
       <View pointerEvents="none" style={styles.bandDivider} />
 
-      <View pointerEvents="box-none" style={styles.toolRow}>
-        <Pressable
-          onPress={() => setTool('add')}
-          style={[styles.tool, tool === 'add' && styles.toolSelected]}
-        >
-          <Text style={[styles.toolText, tool === 'add' && styles.toolTextSelected]}>add</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => setTool('mix')}
-          style={[styles.tool, tool === 'mix' && styles.toolSelected]}
-        >
-          <Text style={[styles.toolText, tool === 'mix' && styles.toolTextSelected]}>mix</Text>
-        </Pressable>
-      </View>
-
       {phase === 'revealed' && score != null && (
         <View pointerEvents="none" style={styles.scoreCard}>
           <Text style={styles.scoreNumber}>{Math.round(score)}</Text>
@@ -364,11 +357,11 @@ export function FluidShell() {
         </View>
       )}
 
-      {selectedSwatch != null && (
-        <View pointerEvents="none" style={styles.pigmentNameRow}>
-          <Text style={styles.pigmentName}>{selectedSwatch.name}</Text>
-        </View>
-      )}
+      <View pointerEvents="none" style={styles.pigmentNameRow}>
+        <Text style={styles.pigmentName}>
+          {tool === 'mix' ? 'palette knife' : (selectedSwatch?.name ?? '')}
+        </Text>
+      </View>
 
       <View pointerEvents="box-none" style={styles.dock}>
         {PALETTE_ROWS.map((row, idx) => (
@@ -380,11 +373,20 @@ export function FluidShell() {
                 style={[
                   styles.swatch,
                   { backgroundColor: s.hex },
-                  s.id === selectedId && styles.swatchSelected,
+                  tool === 'add' && s.id === selectedId && styles.swatchSelected,
                 ]}
                 hitSlop={4}
               />
             ))}
+            {idx === PALETTE_ROWS.length - 1 && (
+              <Pressable
+                onPress={onSelectMix}
+                style={[styles.swatch, styles.mixSwatch, tool === 'mix' && styles.swatchSelected]}
+                hitSlop={4}
+              >
+                <View style={styles.mixBlade} />
+              </Pressable>
+            )}
           </View>
         ))}
       </View>
@@ -489,21 +491,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(28,28,26,0.08)',
   },
 
-  toolRow: { position: 'absolute', top: 52, right: 16, flexDirection: 'row', gap: 6 },
-  tool: {
-    backgroundColor: 'rgba(255,255,255,0.78)',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(28,28,26,0.15)',
-    minWidth: 56,
-    alignItems: 'center',
-  },
-  toolSelected: { backgroundColor: '#1c1c1a', borderColor: '#1c1c1a' },
-  toolText: { fontSize: 13, color: '#1c1c1a', fontWeight: '600' },
-  toolTextSelected: { color: '#fff' },
-
   scoreCard: {
     position: 'absolute',
     top: 110,
@@ -550,6 +537,19 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(0,0,0,0.22)',
   },
   swatchSelected: { borderColor: '#1c1c1a', transform: [{ scale: 1.18 }] },
+  mixSwatch: {
+    backgroundColor: '#C8CBD0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  mixBlade: {
+    width: 22,
+    height: 4,
+    backgroundColor: '#4A4F58',
+    borderRadius: 1,
+    transform: [{ rotate: '-45deg' }],
+  },
 
   actionRow: {
     position: 'absolute',

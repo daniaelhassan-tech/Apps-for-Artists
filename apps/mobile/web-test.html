@@ -22,9 +22,8 @@
       .gesture-overlay { position: absolute; inset: 0; }
       .target-label { position: absolute; top: 18px; left: 18px; font-size: 10px; letter-spacing: 1.5px; color: rgba(28,28,26,0.55); font-weight: 700; pointer-events: none; }
       .band-divider { position: absolute; left: 16px; right: 16px; top: 28%; height: 1px; background: rgba(28,28,26,0.10); pointer-events: none; }
-      .tool-row { position: absolute; top: 14px; right: 16px; display: flex; gap: 6px; }
-      .tool { background: rgba(255,255,255,0.78); padding: 7px 14px; border-radius: 18px; border: 1px solid rgba(28,28,26,0.15); font-size: 13px; font-weight: 600; color: #1c1c1a; cursor: pointer; min-width: 56px; text-align: center; user-select: none; }
-      .tool.selected { background: #1c1c1a; border-color: #1c1c1a; color: #fff; }
+      .mix-swatch { background: #C8CBD0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+      .mix-blade { width: 22px; height: 4px; background: #4A4F58; border-radius: 1px; transform: rotate(-45deg); }
       .pigment-name { position: absolute; bottom: 240px; left: 0; right: 0; text-align: center; font-size: 12px; font-style: italic; color: rgba(28,28,26,0.72); pointer-events: none; }
       .dock { position: absolute; bottom: 88px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
       .dock-row { display: flex; gap: 10px; }
@@ -60,11 +59,6 @@
 
       <div class="target-label">TARGET</div>
       <div class="band-divider"></div>
-
-      <div class="tool-row">
-        <div id="tool-add" class="tool selected">add</div>
-        <div id="tool-mix" class="tool">mix</div>
-      </div>
 
       <div id="score-card" class="score-card hidden">
         <div id="score-number" class="score-number">0</div>
@@ -270,7 +264,9 @@
     // ============================================================
     // SECTION 4 — Recipe / weights
     // ============================================================
-    const RECIPE_THRESHOLD = 0.05, DEFAULT_MAX_PARTS = 10;
+    // Threshold=0 surfaces every painted pigment in "YOUR MIX" — earlier
+    // 5% threshold was dropping short strokes from the displayed recipe.
+    const RECIPE_THRESHOLD = 0, DEFAULT_MAX_PARTS = 10;
     function accumulate(weights, id, length) {
       if (!(length > 0)) return;
       weights.set(id, (weights.get(id) ?? 0) + length);
@@ -1152,32 +1148,52 @@ void main () {
     const dock = document.getElementById('dock');
     function renderDock() {
       dock.innerHTML = '';
-      for (const row of PALETTE_ROWS) {
+      for (let r = 0; r < PALETTE_ROWS.length; r++) {
+        const row = PALETTE_ROWS[r];
         const rowEl = document.createElement('div');
         rowEl.className = 'dock-row';
         for (const id of row) {
           const p = PIGMENT_BY_ID.get(id);
           const el = document.createElement('div');
-          el.className = 'swatch' + (id === state.selectedId ? ' selected' : '');
+          const isSelected = state.tool === 'add' && id === state.selectedId;
+          el.className = 'swatch' + (isSelected ? ' selected' : '');
           el.style.background = p.hex;
           el.addEventListener('click', e => {
             e.stopPropagation();
             state.selectedId = id;
+            state.tool = 'add';
             renderDock(); renderPigmentName();
           });
           rowEl.appendChild(el);
+        }
+        // Append the "mix" swatch to the last (neutral) row.
+        if (r === PALETTE_ROWS.length - 1) {
+          const mix = document.createElement('div');
+          mix.className = 'swatch mix-swatch' + (state.tool === 'mix' ? ' selected' : '');
+          mix.title = 'palette knife (mix)';
+          const blade = document.createElement('div');
+          blade.className = 'mix-blade';
+          mix.appendChild(blade);
+          mix.addEventListener('click', e => {
+            e.stopPropagation();
+            state.tool = 'mix';
+            renderDock(); renderPigmentName();
+          });
+          rowEl.appendChild(mix);
         }
         dock.appendChild(rowEl);
       }
     }
     function renderPigmentName() {
-      const p = PIGMENT_BY_ID.get(state.selectedId);
-      document.getElementById('pigment-name').textContent = p ? p.name : '';
+      const el = document.getElementById('pigment-name');
+      if (state.tool === 'mix') {
+        el.textContent = 'palette knife';
+      } else {
+        const p = PIGMENT_BY_ID.get(state.selectedId);
+        el.textContent = p ? p.name : '';
+      }
     }
-    function renderTools() {
-      document.getElementById('tool-add').classList.toggle('selected', state.tool === 'add');
-      document.getElementById('tool-mix').classList.toggle('selected', state.tool === 'mix');
-    }
+    function renderTools() { /* deprecated — tool selection lives in the dock now */ }
     function renderScore() {
       const card = document.getElementById('score-card');
       if (state.phase === 'revealed' && state.score != null) {
@@ -1274,8 +1290,8 @@ void main () {
     }
 
     // Tool buttons
-    document.getElementById('tool-add').addEventListener('click', e => { e.stopPropagation(); state.tool = 'add'; renderTools(); });
-    document.getElementById('tool-mix').addEventListener('click', e => { e.stopPropagation(); state.tool = 'mix'; renderTools(); });
+    // Tool toggle is gone — tool is now driven by which swatch is selected
+    // in the dock (a pigment swatch → 'add'; the mix swatch → 'mix').
 
     // ============================================================
     // SECTION 11 — Pointer / gesture

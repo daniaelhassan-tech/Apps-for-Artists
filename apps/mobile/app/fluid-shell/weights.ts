@@ -20,8 +20,12 @@ import type { MixInput } from '@afa/color-engine';
  * Pigments contributing below this fraction of total weight are excluded
  * from the displayed recipe. They DO remain in the mixer input so the
  * player's score reflects everything they painted.
+ *
+ * Set to 0 — surface every pigment the player touched, even a tiny dab,
+ * so "YOUR MIX" matches their actual moves. Earlier 5% threshold was
+ * dropping short strokes from the display.
  */
-const RECIPE_THRESHOLD = 0.05;
+const RECIPE_THRESHOLD = 0;
 
 const DEFAULT_MAX_PARTS = 10;
 
