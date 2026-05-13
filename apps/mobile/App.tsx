@@ -35,6 +35,8 @@ import Animated, {
   useDerivedValue,
   useSharedValue,
   withDelay,
+  withRepeat,
+  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -358,6 +360,32 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
     transform: [{ scale: 0.5 + swatchEnter.value * 0.5 }],
   }));
 
+  // Ambient target-stroke breathing: 4.4s sine cycle, scale 0.985 ↔ 1.0,
+  // opacity 0.94 ↔ 1.0 — so subtle it reads as "alive" not "moving". The
+  // perceived motion is what makes the screen feel ASMR rather than static.
+  const breathe = useSharedValue(0);
+  useEffect(() => {
+    breathe.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 2200, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 2200, easing: Easing.inOut(Easing.sin) }),
+      ),
+      -1,
+      false,
+    );
+  }, [breathe]);
+  const targetOriginX = -50 + (STROKE_VIEWBOX_W * 0.485) / 2;
+  const targetOriginY = (STROKE_VIEWBOX_H * 0.485) / 2;
+  const breatheOpacity = useDerivedValue(() => 0.94 + breathe.value * 0.06);
+  const breatheMatrix = useDerivedValue(() => {
+    const s = 0.985 + breathe.value * 0.015;
+    const m = Skia.Matrix();
+    m.translate(targetOriginX, targetOriginY);
+    m.scale(s, s);
+    m.translate(-targetOriginX, -targetOriginY);
+    return m;
+  });
+
   // Score count-up: when swatchScore first appears, ramp the displayed
   // number from 0 to its final value over 700ms with ease-out-cubic. Plain
   // setInterval — light, predictable, and the only thing re-rendering is
@@ -398,38 +426,42 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
       <Canvas style={styles.swooshCanvas}>
         <TexturedCanvas width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H} />
 
-        {/* TARGET brush stroke (left side). */}
-        {brushImage && tintShader ? (
-          <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
-            <Shader
-              source={tintShader}
-              uniforms={{ paintColor: targetRgba as unknown as number[] }}
-            >
-              <ImageShader
-                image={brushImage}
-                fit="contain"
-                rect={{
-                  x: -50,
-                  y: 0,
-                  width: STROKE_VIEWBOX_W * 0.485,
-                  height: STROKE_VIEWBOX_H * 0.485,
+        {/* TARGET brush stroke (left side). Wrapped in a Group so it can
+            breathe — subtle 4.4s sine cycle in scale + opacity for ambient
+            ASMR life without distracting from the work. */}
+        <Group matrix={breatheMatrix} opacity={breatheOpacity}>
+          {brushImage && tintShader ? (
+            <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
+              <Shader
+                source={tintShader}
+                uniforms={{ paintColor: targetRgba as unknown as number[] }}
+              >
+                <ImageShader
+                  image={brushImage}
+                  fit="contain"
+                  rect={{
+                    x: -50,
+                    y: 0,
+                    width: STROKE_VIEWBOX_W * 0.485,
+                    height: STROKE_VIEWBOX_H * 0.485,
+                  }}
+                  tx="decal"
+                  ty="decal"
+                />
+              </Shader>
+            </Rect>
+          ) : paintShader ? (
+            <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
+              <Shader
+                source={paintShader}
+                uniforms={{
+                  size: [STROKE_VIEWBOX_W, STROKE_VIEWBOX_H],
+                  paintColor: targetRgba as unknown as number[],
                 }}
-                tx="decal"
-                ty="decal"
               />
-            </Shader>
-          </Rect>
-        ) : paintShader ? (
-          <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
-            <Shader
-              source={paintShader}
-              uniforms={{
-                size: [STROKE_VIEWBOX_W, STROKE_VIEWBOX_H],
-                paintColor: targetRgba as unknown as number[],
-              }}
-            />
-          </Rect>
-        ) : null}
+            </Rect>
+          ) : null}
+        </Group>
 
         {/* PLAYER SWATCH (right side, only when player has committed a mix).
             Wrapped in a Group so the spring pop-in animates the painted
