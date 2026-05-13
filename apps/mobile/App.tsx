@@ -331,9 +331,9 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
 
   // Swatch reveal: ease-out-back pop-in when swatchHex first appears, snap
   // back to 0 when it clears so the next commit gets a fresh pop.
-  // NOTE: Skia 2.x reactivity for `transform` requires a SharedValue *of the
-  // whole array* (TS rejects SharedValue scalars inside array elements), so
-  // we derive the whole transform array.
+  // We drive a Skia *matrix* DerivedValue here — the `matrix` prop is the
+  // canonical, well-supported path for reactive transforms in Skia, whereas
+  // the `transform` array prop has had reactivity quirks across versions.
   const swatchEnter = useSharedValue(0);
   useEffect(() => {
     if (swatchHex) {
@@ -343,8 +343,16 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
       swatchEnter.value = 0;
     }
   }, [swatchHex, swatchEnter]);
-  const swatchOpacity = useDerivedValue(() => Math.min(1, Math.max(0, swatchEnter.value)));
-  const swatchTransform = useDerivedValue(() => [{ scale: 0.5 + swatchEnter.value * 0.5 }]);
+  const swatchOriginX = -50 + (STROKE_VIEWBOX_W * 0.485) / 2;
+  const swatchOriginY = 85 + (STROKE_VIEWBOX_H * 0.485) / 2;
+  const swatchMatrix = useDerivedValue(() => {
+    const s = 0.5 + swatchEnter.value * 0.5;
+    const m = Skia.Matrix();
+    m.translate(swatchOriginX, swatchOriginY);
+    m.scale(s, s);
+    m.translate(-swatchOriginX, -swatchOriginY);
+    return m;
+  });
   const swatchScoreStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, Math.max(0, swatchEnter.value)),
     transform: [{ scale: 0.5 + swatchEnter.value * 0.5 }],
@@ -405,11 +413,7 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
             Wrapped in a Group so the spring pop-in animates the painted
             swatch as a whole — scale origin sits at the swatch centroid. */}
         {swatchRgba && knifeImage && tintShader ? (
-          <Group
-            opacity={swatchOpacity}
-            transform={swatchTransform}
-            origin={vec(-50 + (STROKE_VIEWBOX_W * 0.485) / 2, 85 + (STROKE_VIEWBOX_H * 0.485) / 2)}
-          >
+          <Group opacity={swatchEnter} matrix={swatchMatrix}>
             <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
               <Shader
                 source={tintShader}
