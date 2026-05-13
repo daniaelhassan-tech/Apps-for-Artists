@@ -11,33 +11,28 @@
 import { hexToRgb, srgbToLinear } from '@afa/color-engine';
 import { PIGMENTS, type Pigment } from '@afa/paint-data';
 
+import { PAINT_CONFIG } from './simulation';
+
 export type PaintSwatch = {
   id: string;
   name: string;
   hex: string;
-  // Linear-light RGB, scaled by splatIntensity. This is what the splat shader
-  // adds to the dye field — values >1 are fine and produce HDR splats that
-  // saturate the diffuse-shading in the display shader.
+  // True linear-light RGB of the masstone, scaled by PAINT_CONFIG.SPLAT_INTENSITY.
+  // NOT normalized per-paint — dark pigments stay dark (their actual hue),
+  // and the display shader's smoothstep alpha keeps them from looking
+  // transparent. Earlier normalization was hue-shifting raw umber to orange
+  // and phthalo green to neon green; that's been removed.
   color: { r: number; g: number; b: number };
 };
 
-// Splat intensity multiplier. Dobryakov uses ~0.15 for HSV→RGB→splat in his
-// rainbow path; we lift it to give heavier-body opacity in the dye field.
-// Tuned empirically — bump higher (1.0+) for more saturation, lower for
-// more washed-out paint.
-const SPLAT_INTENSITY = 0.6;
-
 function pigmentToSwatch(p: Pigment): PaintSwatch {
   const lin = srgbToLinear(hexToRgb(p.masstoneHex));
+  const k = PAINT_CONFIG.SPLAT_INTENSITY;
   return {
     id: p.id,
     name: p.name,
     hex: p.masstoneHex,
-    color: {
-      r: lin.r * SPLAT_INTENSITY,
-      g: lin.g * SPLAT_INTENSITY,
-      b: lin.b * SPLAT_INTENSITY,
-    },
+    color: { r: lin.r * k, g: lin.g * k, b: lin.b * k },
   };
 }
 

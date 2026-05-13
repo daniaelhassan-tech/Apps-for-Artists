@@ -15,7 +15,7 @@ import { LayoutChangeEvent, Platform, Pressable, StyleSheet, Text, View } from '
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { PAINT_PALETTE, type PaintSwatch } from './paint';
-import { FluidSimulation, type DiagnosticReport } from './simulation';
+import { FluidSimulation, PAINT_CONFIG, type DiagnosticReport } from './simulation';
 
 type PointerState = {
   x: number;
@@ -38,6 +38,9 @@ export function FluidDemo({ onExit }: Props) {
   const pointerRef = useRef<PointerState>({ x: 0, y: 0, hasPrev: false });
   const dimsRef = useRef({ width: 1, height: 1 });
   const frameLoopRef = useRef<number | null>(null);
+  // Tracks the last time a splat was emitted. Used by the render loop to
+  // auto-freeze the sim when idle (paint settles instead of drifting).
+  const lastInputTimeRef = useRef<number>(0);
 
   useEffect(() => {
     swatchRef.current = PAINT_PALETTE[selectedIdx];
@@ -66,7 +69,13 @@ export function FluidDemo({ onExit }: Props) {
         dt = Math.min(dt, 1 / 60);
         lastTime = now;
 
-        sim.step(dt);
+        // Auto-freeze: skip the sim step entirely when there's no recent
+        // input. Paint stays exactly where it was placed, no drift. We still
+        // render every frame so swatch changes / UI updates show.
+        const idle =
+          !pointerRef.current.hasPrev &&
+          now - lastInputTimeRef.current > PAINT_CONFIG.IDLE_FREEZE_MS;
+        if (!idle) sim.step(dt);
         sim.render();
         gl.endFrameEXP();
 
@@ -127,8 +136,12 @@ export function FluidDemo({ onExit }: Props) {
             sim.splat({ x, y, dx: 0, dy: 0, color: swatch.color });
           }
           pointerRef.current = { x, y, hasPrev: true };
+          lastInputTimeRef.current = Date.now();
         })
         .onFinalize(() => {
+          // Wipe residual velocity so paint stops dead the instant you lift.
+          // Without this, the back-edge keeps smearing during the freeze window.
+          simRef.current?.clearVelocity();
           pointerRef.current = { x: 0, y: 0, hasPrev: false };
         }),
     [],
@@ -196,7 +209,7 @@ export function FluidDemo({ onExit }: Props) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#1a1612', // dark backdrop so dye reads as paint, not glow
+    backgroundColor: '#f3e5d3', // warm canvas cream
   },
   swatchRow: {
     position: 'absolute',
@@ -212,10 +225,10 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 22,
     borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.35)',
+    borderColor: 'rgba(0,0,0,0.25)',
   },
   swatchSelected: {
-    borderColor: '#ffffff',
+    borderColor: '#1c1c1a',
     transform: [{ scale: 1.15 }],
   },
   diagOverlay: {

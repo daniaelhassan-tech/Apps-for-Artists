@@ -23,6 +23,7 @@ import {
   displayShader,
   divergenceShader,
   gradientSubtractShader,
+  paintSplatShader,
   pressureShader,
   splatShader,
   vorticityShader,
@@ -45,7 +46,7 @@ import {
 export type FluidConfig = {
   SIM_RESOLUTION: number;
   DYE_RESOLUTION: number;
-  // Paint-feel defaults. Tuned to feel like wet acrylic, not smoke.
+  // Paint-feel defaults. Tuned in the web demo, baked back here.
   // See README.md for the rationale.
   DENSITY_DISSIPATION: number;
   VELOCITY_DISSIPATION: number;
@@ -54,19 +55,40 @@ export type FluidConfig = {
   CURL: number;
   SPLAT_RADIUS: number;
   SPLAT_FORCE: number;
+  // Paint-mixing knobs (added after the web-demo tuning session)
+  SPLAT_INTENSITY: number; // global multiplier on paint linear-RGB values
+  MIX_STRENGTH: number; // 1.0 = strict layer, 0.5 = wet 50-50 mix, near 0 = barely tints
+  BRUSH_SHAPE: number; // 0 = round Gaussian stamp, 1 = elongated brush/knife stamp
+  // Visual knobs
+  SHADING_STRENGTH: number; // 0 = flat paint, 1 = full wet-look diffuse highlight
+  EDGE_CLARITY: number; // 0 = soft Gaussian/advected edges, 1 = crisp anti-aliased
+  WET_SHEEN: number; // 0 = matte, ~1 = glossy specular highlight
+  // Non-Newtonian rheology (default 0 = pure Newtonian)
+  SHEAR_THIN: number; // bonus dissipation at rest (heavy-body acrylic feel)
+  YIELD_STRESS: number; // Bingham plastic: min force to inject velocity
+  // Lifecycle
+  IDLE_FREEZE_MS: number; // ms of no input before sim auto-pauses ("paint settles")
 };
 
 export const PAINT_CONFIG: FluidConfig = {
   SIM_RESOLUTION: 512,
   DYE_RESOLUTION: 1024,
-  // Paint sticks where you put it: dye decays slowly, velocity decays fast.
-  DENSITY_DISSIPATION: 0.5, // very low — paint persists
-  VELOCITY_DISSIPATION: 3.5, // high — momentum dies quickly (sticky)
+  DENSITY_DISSIPATION: 0, // paint never fades on its own
+  VELOCITY_DISSIPATION: 5.2, // sticky, paint stops fast
   PRESSURE: 0.8,
   PRESSURE_ITERATIONS: 20,
-  CURL: 2, // near-zero — paint doesn't swirl on its own
+  CURL: 0, // no spontaneous swirling
   SPLAT_RADIUS: 0.18,
-  SPLAT_FORCE: 5000,
+  SPLAT_FORCE: 4600, // hefty push for knife/brush feel
+  SPLAT_INTENSITY: 1.0,
+  MIX_STRENGTH: 0.15, // strong wet-on-wet mixing
+  BRUSH_SHAPE: 0.6, // elongated brush/knife stamp shape
+  SHADING_STRENGTH: 1.0, // full diffuse-gradient shading on contours
+  EDGE_CLARITY: 1.0, // crisp anti-aliased edges (no soft halo)
+  WET_SHEEN: 0.2, // subtle wet-paint specular highlight
+  SHEAR_THIN: 0, // Newtonian for now — feature available but off
+  YIELD_STRESS: 0, // ditto
+  IDLE_FREEZE_MS: 200,
 };
 
 export type DiagnosticReport = {
@@ -104,7 +126,8 @@ export class FluidSimulation {
   private blit: (target: FBO | null, clear?: boolean) => void;
 
   private clearProgram!: ProgramHandle;
-  private splatProgram!: ProgramHandle;
+  private splatProgram!: ProgramHandle; // velocity splat (additive)
+  private paintProgram!: ProgramHandle; // dye splat (wet-on-wet mix)
   private advectionProgram!: ProgramHandle;
   private divergenceProgram!: ProgramHandle;
   private curlProgram!: ProgramHandle;
@@ -168,6 +191,7 @@ export class FluidSimulation {
 
     const fsClear = compileShader(gl, gl.FRAGMENT_SHADER, clearShader);
     const fsSplat = compileShader(gl, gl.FRAGMENT_SHADER, splatShader);
+    const fsPaint = compileShader(gl, gl.FRAGMENT_SHADER, paintSplatShader);
     const fsAdvect = compileShader(gl, gl.FRAGMENT_SHADER, advectionShader, manualFilter);
     const fsDiv = compileShader(gl, gl.FRAGMENT_SHADER, divergenceShader);
     const fsCurl = compileShader(gl, gl.FRAGMENT_SHADER, curlShader);
@@ -178,6 +202,7 @@ export class FluidSimulation {
 
     this.clearProgram = createProgram(gl, vs, fsClear);
     this.splatProgram = createProgram(gl, vs, fsSplat);
+    this.paintProgram = createProgram(gl, vs, fsPaint);
     this.advectionProgram = createProgram(gl, vs, fsAdvect);
     this.divergenceProgram = createProgram(gl, vs, fsDiv);
     this.curlProgram = createProgram(gl, vs, fsCurl);
@@ -265,7 +290,7 @@ export class FluidSimulation {
     const dx = s.dx * this.config.SPLAT_FORCE;
     const dy = -s.dy * this.config.SPLAT_FORCE; // flip dy with y
 
-    // Splat velocity field.
+    // Velocity: additive splat — forces stack naturally, gated by yield stress.
     this.splatProgram.bind();
     gl.uniform1i(this.splatProgram.uniforms.uTarget, this.velocity.read.attach(0));
     gl.uniform1f(this.splatProgram.uniforms.aspectRatio, this.aspectRatio);
@@ -275,14 +300,43 @@ export class FluidSimulation {
       this.splatProgram.uniforms.radius,
       correctRadius(this.config.SPLAT_RADIUS / 100.0, this.aspectRatio),
     );
+    gl.uniform1f(this.splatProgram.uniforms.uYieldStress, this.config.YIELD_STRESS);
     this.blit(this.velocity.write);
     this.velocity.swap();
 
-    // Splat dye color.
-    gl.uniform1i(this.splatProgram.uniforms.uTarget, this.dye.read.attach(0));
-    gl.uniform3f(this.splatProgram.uniforms.color, s.color.r, s.color.g, s.color.b);
+    // Stroke direction (unit vector in vUv space). Y is flipped to match the
+    // shader's coordinate system where the splat point was also Y-flipped.
+    // Zero direction (taps) → shader falls back to circular stamp.
+    const segLen = Math.hypot(s.dx, s.dy);
+    const dirX = segLen > 1e-6 ? s.dx / segLen : 0;
+    const dirY = segLen > 1e-6 ? -s.dy / segLen : 0;
+
+    // Dye: wet-on-wet paint splat — covers and mixes, never accumulates to white.
+    this.paintProgram.bind();
+    gl.uniform1i(this.paintProgram.uniforms.uTarget, this.dye.read.attach(0));
+    gl.uniform1f(this.paintProgram.uniforms.aspectRatio, this.aspectRatio);
+    gl.uniform2f(this.paintProgram.uniforms.point, fx, fy);
+    gl.uniform3f(this.paintProgram.uniforms.color, s.color.r, s.color.g, s.color.b);
+    gl.uniform1f(
+      this.paintProgram.uniforms.radius,
+      correctRadius(this.config.SPLAT_RADIUS / 100.0, this.aspectRatio),
+    );
+    gl.uniform1f(this.paintProgram.uniforms.uMixStrength, this.config.MIX_STRENGTH);
+    gl.uniform2f(this.paintProgram.uniforms.uStrokeDir, dirX, dirY);
+    gl.uniform1f(this.paintProgram.uniforms.uBrushShape, this.config.BRUSH_SHAPE);
     this.blit(this.dye.write);
     this.dye.swap();
+  }
+
+  /** Wipe the velocity field to zero. Called on pointer-up so paint stops dead. */
+  clearVelocity(): void {
+    if (this.initialFailureReason != null) return;
+    const gl = this.gl;
+    this.clearProgram.bind();
+    gl.uniform1f(this.clearProgram.uniforms.value, 0);
+    gl.uniform1i(this.clearProgram.uniforms.uTexture, this.velocity.read.attach(0));
+    this.blit(this.velocity.write);
+    this.velocity.swap();
   }
 
   /**
@@ -401,6 +455,9 @@ export class FluidSimulation {
     gl.uniform1i(this.advectionProgram.uniforms.uSource, velocityId);
     gl.uniform1f(this.advectionProgram.uniforms.dt, dt);
     gl.uniform1f(this.advectionProgram.uniforms.dissipation, config.VELOCITY_DISSIPATION);
+    // Shear-thin ONLY on velocity advection. Applying it to dye would
+    // dissolve color when motion slows. See README for the rationale.
+    gl.uniform1f(this.advectionProgram.uniforms.uShearThin, config.SHEAR_THIN);
     this.blit(velocity.write);
     velocity.swap();
 
@@ -411,6 +468,7 @@ export class FluidSimulation {
     gl.uniform1i(this.advectionProgram.uniforms.uVelocity, velocity.read.attach(0));
     gl.uniform1i(this.advectionProgram.uniforms.uSource, dye.read.attach(1));
     gl.uniform1f(this.advectionProgram.uniforms.dissipation, config.DENSITY_DISSIPATION);
+    gl.uniform1f(this.advectionProgram.uniforms.uShearThin, 0.0);
     this.blit(dye.write);
     dye.swap();
   }
@@ -429,6 +487,9 @@ export class FluidSimulation {
       1.0 / gl.drawingBufferWidth,
       1.0 / gl.drawingBufferHeight,
     );
+    gl.uniform1f(this.displayProgram.uniforms.uShading, this.config.SHADING_STRENGTH);
+    gl.uniform1f(this.displayProgram.uniforms.uClarity, this.config.EDGE_CLARITY);
+    gl.uniform1f(this.displayProgram.uniforms.uSheen, this.config.WET_SHEEN);
     gl.uniform1i(this.displayProgram.uniforms.uTexture, this.dye.read.attach(0));
     this.blit(null);
   }
