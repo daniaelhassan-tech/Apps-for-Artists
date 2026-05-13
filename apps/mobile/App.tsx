@@ -26,7 +26,7 @@ import {
 } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
@@ -746,6 +746,9 @@ function KnifeSmear({
   scale,
   knifeImage,
   tintShader,
+  stir,
+  stirTargetHex,
+  stirCenter,
 }: {
   hex: string;
   x: number;
@@ -754,31 +757,71 @@ function KnifeSmear({
   scale: number;
   knifeImage: ReturnType<typeof useImage>;
   tintShader: ReturnType<typeof Skia.RuntimeEffect.Make>;
+  // Optional stir behavior. When `stir` (0→1) is present along with a
+  // target hex + center, the stamp curves toward the center while its
+  // color blends toward the target. Used for the mix-area auto-stir.
+  stir?: ReturnType<typeof useSharedValue<number>>;
+  stirTargetHex?: string | null;
+  stirCenter?: { x: number; y: number } | null;
 }) {
-  // Per-stamp soft settle on mount: every new test daub and every new
-  // mix-square stamp eases in from 0.6× scale + zero opacity. With the
-  // Skia matrix prop we can fold the enter scale into the existing
-  // translate/rotate/scale transform so the position/rotation are exact.
+  // Per-stamp soft settle on mount.
   const enter = useSharedValue(0);
   useEffect(() => {
     enter.value = withTiming(1, { duration: 440, easing: Easing.out(Easing.cubic) });
   }, [enter]);
+
+  // Matrix folds: enter (settle) + optional stir (curved convergence).
   const matrix = useDerivedValue(() => {
-    const s = scale * (0.6 + enter.value * 0.4);
+    const e = enter.value;
+    const t = stir ? stir.value : 0;
+    // Convergence: lerp from (x,y) toward stirCenter with a perpendicular
+    // swirl term so the path is a curve, not a straight line.
+    let px = x;
+    let py = y;
+    if (stirCenter && t > 0) {
+      const dx = stirCenter.x - x;
+      const dy = stirCenter.y - y;
+      const swirl = Math.sin(t * Math.PI) * 0.45;
+      px = x + dx * t + -dy * swirl;
+      py = y + dy * t + dx * swirl;
+    }
+    const baseRot = (rot * Math.PI) / 180;
+    const stirRot = t * Math.PI * 0.55; // ~100° rotation across the stir
+    const enterScale = scale * (0.6 + e * 0.4);
+    const stirScale = 1 + Math.sin(t * Math.PI) * 0.12; // gentle bulge mid-stir
+    const s = enterScale * stirScale;
     const m = Skia.Matrix();
-    m.translate(x, y);
-    m.rotate((rot * Math.PI) / 180);
+    m.translate(px, py);
+    m.rotate(baseRot + stirRot);
     m.scale(s, s);
     return m;
   });
+
+  // Reactive paint color — blends from `hex` toward `stirTargetHex` as
+  // stir progresses. Hex parsing is inline so the worklet stays self-
+  // contained (no calls back into the JS thread).
+  const paintColorUniform = useDerivedValue(() => {
+    const t = stir ? stir.value : 0;
+    const startN = parseInt(hex.slice(1), 16);
+    const r0 = ((startN >> 16) & 0xff) / 255;
+    const g0 = ((startN >> 8) & 0xff) / 255;
+    const b0 = (startN & 0xff) / 255;
+    if (!stirTargetHex || t === 0) return [r0, g0, b0, 1];
+    const endN = parseInt(stirTargetHex.slice(1), 16);
+    const r1 = ((endN >> 16) & 0xff) / 255;
+    const g1 = ((endN >> 8) & 0xff) / 255;
+    const b1 = (endN & 0xff) / 255;
+    return [r0 + (r1 - r0) * t, g0 + (g1 - g0) * t, b0 + (b1 - b0) * t, 1];
+  });
+  const uniforms = useDerivedValue(() => ({ paintColor: paintColorUniform.value }));
+
   if (!knifeImage || !tintShader) return null;
-  const rgba = hexToShaderRgba(hex);
   const w = STAMP_W;
   const h = STAMP_H;
   return (
     <Group matrix={matrix} opacity={enter}>
       <Rect x={-w / 2} y={-h / 2} width={w} height={h}>
-        <Shader source={tintShader} uniforms={{ paintColor: rgba as unknown as number[] }}>
+        <Shader source={tintShader} uniforms={uniforms}>
           <ImageShader
             image={knifeImage}
             fit="contain"
@@ -853,7 +896,19 @@ function RecipeReveal({ children }: { children: React.ReactNode }) {
   );
 }
 
-function MixingArea({ dollops }: { dollops: ReadonlyArray<Dollop> }) {
+const STIR_DURATION_MS = 1300;
+const STIR_CENTER = { x: MIX_AREA_CX, y: MIX_AREA_CY };
+
+function MixingArea({
+  dollops,
+  phase,
+  mixingHex,
+}: {
+  dollops: ReadonlyArray<Dollop>;
+  phase: 'placing' | 'mixing' | 'revealed';
+  // When phase==='mixing', the final mixed hex that stamps blend toward.
+  mixingHex: string | null;
+}) {
   const enter = useSharedValue(0);
   useEffect(() => {
     enter.value = withDelay(
@@ -865,6 +920,23 @@ function MixingArea({ dollops }: { dollops: ReadonlyArray<Dollop> }) {
     opacity: enter.value,
     transform: [{ translateY: (1 - enter.value) * 8 }],
   }));
+
+  // Stir progress: 0=at-rest, 1=fully-mixed. When the player taps the
+  // knife (phase → 'mixing'), stamps curve toward center and blend
+  // colors toward the final hex over STIR_DURATION_MS.
+  const stir = useSharedValue(0);
+  useEffect(() => {
+    if (phase === 'mixing' && mixingHex) {
+      stir.value = 0;
+      stir.value = withTiming(1, {
+        duration: STIR_DURATION_MS,
+        easing: Easing.inOut(Easing.cubic),
+      });
+    } else if (phase === 'placing') {
+      stir.value = 0;
+    }
+    // phase==='revealed' leaves stir at its final value (≈1) until reset.
+  }, [phase, mixingHex, stir]);
 
   const knifeImage = useImage(require('./assets/PaletteKnife.png'));
   const tintShader = useMemo(() => Skia.RuntimeEffect.Make(KNIFE_TINT_SKSL), []);
@@ -888,6 +960,9 @@ function MixingArea({ dollops }: { dollops: ReadonlyArray<Dollop> }) {
                   scale={s.scale}
                   knifeImage={knifeImage}
                   tintShader={tintShader}
+                  stir={stir}
+                  stirTargetHex={mixingHex}
+                  stirCenter={STIR_CENTER}
                 />
               )),
             )}
@@ -1037,8 +1112,25 @@ function Screen() {
   // the derived (pigmentId, grams = stamp count) view of these.
   const [dollops, setDollops] = useState<ReadonlyArray<Dollop>>([]);
   // Committed swatch — what the player laid down with the palette knife.
+  // Set only AFTER the stir animation completes, so the swatch-reveal
+  // smear in the swoosh band fires after the mix-area stir, not at the
+  // same time.
   const [swatchedHex, setSwatchedHex] = useState<string | null>(null);
   const [swatchedScore, setSwatchedScore] = useState<number | null>(null);
+  // Final mixed hex during the stir transition (phase==='mixing'). Each
+  // dollop stamp interpolates its color toward this hex while curving
+  // toward the center of the mix square.
+  const [mixingHex, setMixingHex] = useState<string | null>(null);
+  // Holds the deferred swatch-reveal timer so it can be cancelled when
+  // the player taps "new color" / "try again" mid-stir.
+  const stirTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelStirTimer = useCallback(() => {
+    if (stirTimerRef.current) {
+      clearTimeout(stirTimerRef.current);
+      stirTimerRef.current = null;
+    }
+  }, []);
+  useEffect(() => cancelStirTimer, [cancelStirTimer]);
   // Ambient color-theory tip cycles while playing; contextual hint replaces
   // it after a swatch commit. nameForHex returns null for most targets —
   // the italic name slot stays empty in that common case.
@@ -1126,20 +1218,27 @@ function Screen() {
     if (mixInputs.length === 0) return;
     const lab = mixer.mix(mixInputs);
     const newSwatchHex = labToHex(lab);
-    // Slice 7 will insert a ~2.2s cinematic mix here. For now we transition
-    // through 'mixing' for one tick so any phase-gated UI gets a chance to
-    // react, then land in 'revealed'.
+    const score = mixer.score(targetLab, lab);
+    const nextHint = suggestHint(target.hex, newSwatchHex);
+    // Phase 1 (0 → STIR_DURATION_MS): mix-area stamps curve toward center
+    // and blend their colors toward the final hex. swatchedHex stays null
+    // so the swoosh-band reveal does NOT fire yet.
     setPhase('mixing');
-    setSwatchedHex(newSwatchHex);
-    setSwatchedScore(mixer.score(targetLab, lab));
-    setHint(suggestHint(target.hex, newSwatchHex));
-    // Clear test daubs on commit — they were trials before this commit;
-    // leaving them on the target band would visually obscure the
-    // newly-laid swatch on the right half of the target card.
+    setMixingHex(newSwatchHex);
     setTestStrokes([]);
-    setPhase('revealed');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-  }, [phase, mixInputs, mixer, targetLab, target.hex]);
+    // Phase 2 (after stir): set the swatched state. PaintBrush's reveal
+    // effect fires on swatchedHex going non-null, so the knife-smear in
+    // the swoosh now plays. Ref lets us cancel if the player resets.
+    cancelStirTimer();
+    stirTimerRef.current = setTimeout(() => {
+      setSwatchedHex(newSwatchHex);
+      setSwatchedScore(score);
+      setHint(nextHint);
+      setPhase('revealed');
+      stirTimerRef.current = null;
+    }, STIR_DURATION_MS);
+  }, [phase, mixInputs, mixer, targetLab, target.hex, cancelStirTimer]);
 
   const onBrushTap = useCallback(() => {
     if (phase !== 'placing') return;
@@ -1166,29 +1265,33 @@ function Screen() {
   }, [phase, mixInputs, mixer]);
 
   const onNewTarget = useCallback(() => {
+    cancelStirTimer();
     setTarget((cur) => pickRandomAchievableTarget(mixer, { excludeHex: cur.hex }));
     setPhase('placing');
     setDollops([]);
     setSwatchedHex(null);
     setSwatchedScore(null);
+    setMixingHex(null);
     setHint(null);
     setShowRecipe(false);
     setTestStrokes([]);
     setTipIndex(Math.floor(Math.random() * COLOR_TIPS.length));
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-  }, [mixer]);
+  }, [mixer, cancelStirTimer]);
 
   const onTryAgain = useCallback(() => {
     // Same target. Reset dollops, swatch, score, hint, recipe overlay, test daubs.
+    cancelStirTimer();
     setPhase('placing');
     setDollops([]);
     setSwatchedHex(null);
     setSwatchedScore(null);
+    setMixingHex(null);
     setHint(null);
     setShowRecipe(false);
     setTestStrokes([]);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }, []);
+  }, [cancelStirTimer]);
 
   const onClearMix = useCallback(() => {
     if (phase !== 'placing') return;
@@ -1299,7 +1402,7 @@ function Screen() {
             <View style={styles.paletteSurface}>
               {/* Mix area at the top of the palette; all three pigment rows
                   sit below it so the player's eye flows target → mix → pigments. */}
-              <MixingArea dollops={dollops} />
+              <MixingArea dollops={dollops} phase={phase} mixingHex={mixingHex} />
               <PigmentRow
                 ids={COOL_IDS}
                 startIndex={0}
