@@ -685,19 +685,28 @@ function KnifeSmear({
   knifeImage: ReturnType<typeof useImage>;
   tintShader: ReturnType<typeof Skia.RuntimeEffect.Make>;
 }) {
+  // Per-stamp soft settle on mount: every new test daub and every new
+  // mix-square stamp eases in from 0.6× scale + zero opacity. With the
+  // Skia matrix prop we can fold the enter scale into the existing
+  // translate/rotate/scale transform so the position/rotation are exact.
+  const enter = useSharedValue(0);
+  useEffect(() => {
+    enter.value = withTiming(1, { duration: 440, easing: Easing.out(Easing.cubic) });
+  }, [enter]);
+  const matrix = useDerivedValue(() => {
+    const s = scale * (0.6 + enter.value * 0.4);
+    const m = Skia.Matrix();
+    m.translate(x, y);
+    m.rotate((rot * Math.PI) / 180);
+    m.scale(s, s);
+    return m;
+  });
   if (!knifeImage || !tintShader) return null;
   const rgba = hexToShaderRgba(hex);
   const w = STAMP_W;
   const h = STAMP_H;
   return (
-    <Group
-      transform={[
-        { translateX: x },
-        { translateY: y },
-        { rotate: (rot * Math.PI) / 180 },
-        { scale },
-      ]}
-    >
+    <Group matrix={matrix} opacity={enter}>
       <Rect x={-w / 2} y={-h / 2} width={w} height={h}>
         <Shader source={tintShader} uniforms={{ paintColor: rgba as unknown as number[] }}>
           <ImageShader
