@@ -358,6 +358,28 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
     transform: [{ scale: 0.5 + swatchEnter.value * 0.5 }],
   }));
 
+  // Score count-up: when swatchScore first appears, ramp the displayed
+  // number from 0 to its final value over 700ms with ease-out-cubic. Plain
+  // setInterval — light, predictable, and the only thing re-rendering is
+  // the leaf Text node.
+  const [displayScore, setDisplayScore] = useState(0);
+  useEffect(() => {
+    if (swatchScore === null) {
+      setDisplayScore(0);
+      return;
+    }
+    const targetRounded = Math.round(swatchScore);
+    const start = Date.now();
+    const duration = 700;
+    const id = setInterval(() => {
+      const t = Math.min(1, (Date.now() - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplayScore(Math.round(targetRounded * eased));
+      if (t >= 1) clearInterval(id);
+    }, 24);
+    return () => clearInterval(id);
+  }, [swatchScore]);
+
   // Target brush stroke asset — tight-cropped 567x163 RGBA, ~3.48:1.
   const brushImage = useImage(require('./assets/brushstroke-transparent2.png'));
   // Swatch shape applied when the player commits a mix via the palette knife.
@@ -442,7 +464,7 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
       </Canvas>
       {swatchScore !== null && swatchHex ? (
         <Animated.Text style={[styles.swatchScoreText, swatchScoreStyle]}>
-          {Math.round(swatchScore)}%
+          {displayScore}%
         </Animated.Text>
       ) : null}
     </Animated.View>
