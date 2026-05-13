@@ -12,8 +12,8 @@
  *      deduplicate by ΔE so the catalog spans the gamut.
  *
  * Both layers are achievable from our 12 pigments BY CONSTRUCTION — each
- * entry was reached via a real mix. No tube-only colors. The Golden 129
- * tube catalog lives in paint-data/src/referenceColors.archive.ts as
+ * entry was reached via a real mix. No tube-only colors. The reference
+ * 129-tube catalog lives in paint-data/src/referenceColors.archive.ts as
  * dormant data for a future paid pigment-pack feature.
  *
  * Lazy-init: the catalog is built on first call to getActiveNameCatalog()

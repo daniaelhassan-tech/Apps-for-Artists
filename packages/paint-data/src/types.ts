@@ -7,7 +7,7 @@ export type Opacity = 'opaque' | 'semiOpaque' | 'translucent' | 'transparent';
 /**
  * Color bias — the hidden secondary lean of a pigment. Critical for mixing:
  * SAME-bias pairs produce vivid secondaries (cool yellow + cool blue → bright
- * green); OPPOSITE-bias pairs mute toward neutral. The 12 Golden pigments are
+ * green); OPPOSITE-bias pairs mute toward neutral. The 12 starter pigments are
  * deliberately split into warm/cool pairs across yellow, red, blue, and green
  * so the player can experience this directly. Neutrals (white, black, umber,
  * titan buff) don't carry a meaningful bias for our purposes.
@@ -27,7 +27,7 @@ export type Bias = 'warm' | 'cool' | 'neutral';
 export interface Pigment {
   /** Color Index code, the primary key. */
   readonly id: string;
-  /** Generic pigment name. NEVER a brand name (no "Golden", "Liquitex", etc.). */
+  /** Generic pigment name. NEVER a manufacturer brand — only Color Index nomenclature, e.g. "Phthalo Blue (PB15:3)". See docs/forbidden-brand-strings.txt for the enforced list. */
   readonly name: string;
   /** Color Index code (e.g., "PB15", "PR108"). Same as id for lookup convenience. */
   readonly ciCode: string;

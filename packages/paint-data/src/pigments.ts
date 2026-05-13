@@ -1,10 +1,10 @@
 import type { Pigment } from './types';
 
 /**
- * v0.1 palette of 12 pigments, modeled on the Golden Heavy Body Mixing Set —
- * a deliberate warm/cool pairing across yellow, red, blue, and green plus four
- * neutrals. All names and Color Index codes are generic industry-wide
- * identifiers (public domain) — no brand names appear anywhere.
+ * v0.1 palette of 12 pigments, modeled on a standard heavy-body acrylic
+ * mixing set — a deliberate warm/cool pairing across yellow, red, blue, and
+ * green plus four neutrals. All names and Color Index codes are generic
+ * industry-wide identifiers (public domain) — no brand names appear anywhere.
  *
  * The warm/cool split is core to the product: same-bias mixes produce vivid
  * secondaries (cool yellow + cool blue → bright green), opposite-bias mixes

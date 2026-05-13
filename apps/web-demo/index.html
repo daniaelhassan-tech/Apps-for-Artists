@@ -1,0 +1,1181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Paint Fluid — Web Test</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: rgb(243, 229, 211); overscroll-behavior: none; }
+  body { font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: #1c1c1a; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  .palette {
+    position: fixed; left: 0; right: 0; bottom: 28px;
+    display: flex; gap: 12px; justify-content: center;
+    pointer-events: none;
+  }
+  .swatch {
+    width: 44px; height: 44px; border-radius: 22px;
+    border: 2px solid rgba(0,0,0,0.25);
+    cursor: pointer; pointer-events: auto;
+    transition: transform 120ms ease, border-color 120ms ease;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+  }
+  .swatch.selected { border-color: #1c1c1a; transform: scale(1.15); }
+  .diag {
+    position: fixed; top: 16px; right: 16px;
+    background: rgba(0,0,0,0.45); padding: 6px 10px; border-radius: 6px;
+    font-size: 11px; line-height: 1.4; font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .help {
+    position: fixed; top: 16px; left: 16px;
+    background: rgba(0,0,0,0.45); padding: 6px 10px; border-radius: 6px;
+    font-size: 11px; line-height: 1.4; max-width: 240px;
+    pointer-events: none;
+  }
+  .clear-btn {
+    position: fixed; bottom: 92px; right: 16px;
+    background: rgba(0,0,0,0.45); color: #fff;
+    padding: 6px 12px; border-radius: 6px; font-size: 12px;
+    border: none; cursor: pointer;
+  }
+  .tools {
+    position: fixed; left: 16px; bottom: 92px;
+    display: flex; gap: 6px;
+  }
+  .tool {
+    background: rgba(0,0,0,0.45); color: #fff;
+    border: 1px solid rgba(255,255,255,0.2);
+    padding: 6px 12px; border-radius: 6px; font-size: 12px;
+    cursor: pointer; font-family: inherit;
+  }
+  .tool.selected {
+    background: rgba(255,255,255,0.18);
+    border-color: #fff;
+  }
+  .controls {
+    position: fixed; top: 80px; left: 16px;
+    background: rgba(0,0,0,0.55);
+    padding: 12px 14px; border-radius: 8px;
+    font-size: 11px; line-height: 1.4;
+    min-width: 240px; max-width: 280px;
+    max-height: calc(100vh - 120px); overflow-y: auto;
+  }
+  .controls.collapsed .controls-body { display: none; }
+  .controls-header {
+    display: flex; justify-content: space-between; align-items: center;
+    cursor: pointer; user-select: none;
+    margin-bottom: 8px; font-weight: 600; letter-spacing: 0.5px;
+  }
+  .control-row { margin: 6px 0; }
+  .control-row label {
+    display: flex; justify-content: space-between;
+    font-variant-numeric: tabular-nums; color: rgba(255,255,255,0.85);
+    margin-bottom: 2px;
+  }
+  .control-row .val { color: #fff; }
+  .control-row input[type=range] {
+    width: 100%; margin: 0; accent-color: #fff;
+  }
+  .control-actions {
+    display: flex; gap: 6px; margin-top: 10px;
+  }
+  .control-actions button {
+    flex: 1; background: rgba(255,255,255,0.12); color: #fff;
+    border: 1px solid rgba(255,255,255,0.2);
+    padding: 4px 6px; border-radius: 4px; cursor: pointer;
+    font-size: 11px;
+  }
+  .recipe {
+    position: fixed; bottom: 92px; left: 0; right: 0;
+    display: flex; gap: 12px; justify-content: center; align-items: center;
+    pointer-events: none; font-size: 11px;
+  }
+  .recipe > * { pointer-events: auto; }
+  .recipe-panel {
+    background: rgba(0,0,0,0.55); color: #fff;
+    padding: 8px 12px; border-radius: 8px;
+    display: flex; gap: 10px; align-items: center;
+    min-width: 320px;
+  }
+  .recipe-swatch {
+    width: 36px; height: 36px; border-radius: 18px;
+    border: 2px solid rgba(255,255,255,0.4);
+    background: transparent;
+    flex-shrink: 0;
+  }
+  .recipe-info {
+    display: flex; flex-direction: column; gap: 2px;
+    flex: 1; min-width: 0;
+  }
+  .recipe-hex {
+    font-variant: tabular-nums; font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .recipe-list {
+    color: rgba(255,255,255,0.7);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .recipe-reset {
+    background: rgba(255,255,255,0.12); color: #fff;
+    border: 1px solid rgba(255,255,255,0.25);
+    padding: 4px 10px; border-radius: 4px;
+    cursor: pointer; font-size: 11px;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="diag" id="diag">probing webgl…</div>
+
+<div class="controls" id="controls">
+  <div class="controls-header" id="controls-toggle">
+    <span>tuning</span>
+    <span id="controls-chevron">▾</span>
+  </div>
+  <div class="controls-body">
+    <div class="control-row">
+      <label>splat intensity (opacity) <span class="val" id="v-intensity">1.00</span></label>
+      <input type="range" id="r-intensity" min="0.1" max="2.5" step="0.05" value="1.0" />
+    </div>
+    <div class="control-row">
+      <label>mix strength (1 = layer · 0.5 = wet mix) <span class="val" id="v-mix">0.15</span></label>
+      <input type="range" id="r-mix" min="0.05" max="1.0" step="0.05" value="0.15" />
+    </div>
+    <div class="control-row">
+      <label>splat radius (stroke width) <span class="val" id="v-radius">0.18</span></label>
+      <input type="range" id="r-radius" min="0.03" max="0.4" step="0.01" value="0.18" />
+    </div>
+    <div class="control-row">
+      <label>brush shape (0 = round · 1 = knife) <span class="val" id="v-brush">0.60</span></label>
+      <input type="range" id="r-brush" min="0" max="1" step="0.05" value="0.6" />
+    </div>
+    <div class="control-row">
+      <label>splat force (drag) <span class="val" id="v-force">4600</span></label>
+      <input type="range" id="r-force" min="0" max="10000" step="100" value="4600" />
+    </div>
+    <div class="control-row">
+      <label>velocity dissipation (stickiness) <span class="val" id="v-veldiss">5.2</span></label>
+      <input type="range" id="r-veldiss" min="0" max="12" step="0.1" value="5.2" />
+    </div>
+    <div class="control-row">
+      <label>shading (sunlight) <span class="val" id="v-shading">1.00</span></label>
+      <input type="range" id="r-shading" min="0" max="1" step="0.05" value="1.0" />
+    </div>
+    <div class="control-row">
+      <label>edge clarity (sharpen) <span class="val" id="v-clarity">1.00</span></label>
+      <input type="range" id="r-clarity" min="0" max="1" step="0.05" value="1.0" />
+    </div>
+    <div class="control-row">
+      <label>wet sheen (reflectance) <span class="val" id="v-sheen">0.20</span></label>
+      <input type="range" id="r-sheen" min="0" max="2" step="0.05" value="0.2" />
+    </div>
+    <div class="control-row">
+      <label>settle delay (ms) <span class="val" id="v-freeze">200</span></label>
+      <input type="range" id="r-freeze" min="0" max="1000" step="25" value="200" />
+    </div>
+    <div class="control-actions">
+      <button id="btn-reset">reset</button>
+      <button id="btn-copy">copy values</button>
+    </div>
+  </div>
+</div>
+
+<button class="clear-btn" id="clear">clear</button>
+
+<div class="tools">
+  <button id="tool-brush" class="tool selected">brush</button>
+  <button id="tool-knife" class="tool">knife</button>
+</div>
+
+<div class="recipe">
+  <div class="recipe-panel">
+    <div id="recipeSwatch" class="recipe-swatch"></div>
+    <div class="recipe-info">
+      <div id="recipeHex" class="recipe-hex">no paint yet</div>
+      <div id="recipeList" class="recipe-list">paint some swatches to start mixing</div>
+    </div>
+    <button id="recipeReset" class="recipe-reset">reset</button>
+  </div>
+</div>
+
+<div class="palette" id="palette"></div>
+
+<script>
+/*
+ * Paint Fluid — browser test harness for the apps-for-artists fluid sim.
+ *
+ * Mirrors the tuning from apps/mobile/app/fluid-demo/simulation.ts so we can
+ * iterate on paint feel without rebuilding native. Same GLSL, same constants.
+ *
+ * Stable-fluids algorithm: Jos Stam, "Stable Fluids" (SIGGRAPH 1999).
+ * WebGL port adapted from PavelDoGreat/WebGL-Fluid-Simulation
+ *   https://github.com/PavelDoGreat/WebGL-Fluid-Simulation
+ *   MIT License — Copyright (c) 2017 Pavel Dobryakov
+ * Bloom/sunrays/dithering paths from the original are intentionally omitted
+ * because the goal is paint, not glow. Display shader uses density-gradient
+ * shading only.
+ */
+
+'use strict';
+
+// ─── Paint tuning. MIRRORS PAINT_CONFIG in apps/mobile/app/fluid-demo/simulation.ts ───
+const CONFIG = {
+  SIM_RESOLUTION: 512,
+  DYE_RESOLUTION: 1024,
+  DENSITY_DISSIPATION: 0,
+  VELOCITY_DISSIPATION: 5.2,
+  PRESSURE: 0.8,
+  PRESSURE_ITERATIONS: 20,
+  CURL: 0,
+  SPLAT_RADIUS: 0.18,
+  SPLAT_FORCE: 4600,
+};
+let SPLAT_INTENSITY = 1.0;
+const SPLAT_SPACING = 0.005;
+let SHADING_STRENGTH = 1.0;
+let MIX_STRENGTH = 0.15;
+
+let SHEAR_THIN = 0;
+let YIELD_STRESS = 0;
+
+let TOOL = 'brush';
+let EDGE_CLARITY = 1.0;
+let WET_SHEEN = 0.2;
+let BRUSH_SHAPE = 0.6;          // 0 = round Gaussian stamp, 1 = elongated brush/knife stamp
+
+let IDLE_FREEZE_MS = 200;
+
+// ─── Paint palette. Mirrors paint.ts (six pigments from @afa/paint-data). ───
+const PAINTS = [
+  { id: 'PW6',    name: 'Titanium White',                hex: '#F8F8F4' },
+  { id: 'PY175',  name: 'Benzimidazolone Yellow Light',  hex: '#FAEC1F' },
+  { id: 'PR112',  name: 'Naphthol Red Light',            hex: '#D63B2C' },
+  { id: 'PB15:0', name: 'Phthalo Blue (Red Shade)',      hex: '#0F1B45' },
+  { id: 'PG7',    name: 'Phthalo Green (Blue Shade)',    hex: '#004C3B' },
+  { id: 'PBr7',   name: 'Raw Umber',                     hex: '#6B4423' },
+];
+
+function hexToLinearRaw(hex) {
+  // sRGB hex → linear RGB. No intensity scaling. Used for color math (mixing,
+  // display previews) where we need the pigment's true linear-light values.
+  const n = parseInt(hex.slice(1), 16);
+  const srgb = [((n>>16)&255)/255, ((n>>8)&255)/255, (n&255)/255];
+  const lin = srgb.map(c => c <= 0.04045 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4));
+  return { r: lin[0], g: lin[1], b: lin[2] };
+}
+function hexToLinear(hex) {
+  // True linear values, scaled by SPLAT_INTENSITY. No per-paint normalization —
+  // dark pigments stay dark (their true masstone), and the display shader's
+  // alpha ramp is responsible for not making them transparent.
+  const raw = hexToLinearRaw(hex);
+  return { r: raw.r * SPLAT_INTENSITY, g: raw.g * SPLAT_INTENSITY, b: raw.b * SPLAT_INTENSITY };
+}
+function linearToHex(lin) {
+  const f = c => {
+    const clamped = Math.max(0, Math.min(1, c));
+    const enc = clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * Math.pow(clamped, 1/2.4) - 0.055;
+    return Math.round(enc * 255).toString(16).padStart(2, '0');
+  };
+  return '#' + f(lin.r) + f(lin.g) + f(lin.b);
+}
+let PAINT_COLORS = PAINTS.map(p => ({ ...p, color: hexToLinear(p.hex) }));
+function recomputePaintColors() {
+  PAINT_COLORS = PAINTS.map(p => ({ ...p, color: hexToLinear(p.hex) }));
+}
+let selectedPaintIdx = 0;
+
+// ─── GLSL shaders (same strings as apps/mobile/app/fluid-demo/shaders.ts). ───
+const SHADERS = {
+  baseVertex: `
+    precision highp float;
+    attribute vec2 aPosition;
+    varying vec2 vUv;
+    varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;
+    uniform vec2 texelSize;
+    void main () {
+      vUv = aPosition * 0.5 + 0.5;
+      vL = vUv - vec2(texelSize.x, 0.0);
+      vR = vUv + vec2(texelSize.x, 0.0);
+      vT = vUv + vec2(0.0, texelSize.y);
+      vB = vUv - vec2(0.0, texelSize.y);
+      gl_Position = vec4(aPosition, 0.0, 1.0);
+    }`,
+  clear: `
+    precision mediump float;
+    precision mediump sampler2D;
+    varying highp vec2 vUv;
+    uniform sampler2D uTexture;
+    uniform float value;
+    void main () { gl_FragColor = value * texture2D(uTexture, vUv); }`,
+  splat: `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    uniform sampler2D uTarget;
+    uniform float aspectRatio;
+    uniform vec3 color;
+    uniform vec2 point;
+    uniform float radius;
+    uniform float uYieldStress; // Bingham plastic: minimum force magnitude
+                                // required to move paint. Below this, the
+                                // velocity field doesn't update at all.
+    void main () {
+      vec2 p = vUv - point.xy;
+      p.x *= aspectRatio;
+      // Hard yield threshold — real Bingham plastics snap rigid → flowing,
+      // not a smooth ramp. step() reproduces that.
+      float forceMag = length(color.xy);
+      float yield = step(uYieldStress, forceMag);
+      vec3 splat = exp(-dot(p, p) / radius) * color * yield;
+      vec3 base = texture2D(uTarget, vUv).xyz;
+      gl_FragColor = vec4(base + splat, 1.0);
+    }`,
+  // Paint splat: wet-on-wet mixing.
+  //
+  //   uMixStrength = 1.0  →  strict layer (new color fully replaces at center)
+  //   uMixStrength = 0.5  →  50-50 subtractive mix (yellow over blue → green)
+  //   uMixStrength → 0    →  paint barely deposits, just tints
+  //
+  // The "fully painted" target is the weighted geometric mean of base and new
+  // color in linear-RGB — same family as the SubtractiveMixer in
+  // packages/color-engine. Density (Gaussian falloff) still controls how
+  // softly each splat is deposited; mix strength decides whether deposition
+  // means "cover" or "mix into".
+  paintSplat: `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    uniform sampler2D uTarget;
+    uniform float aspectRatio;
+    uniform vec3 color;
+    uniform vec2 point;
+    uniform float radius;
+    uniform float uMixStrength;
+    uniform vec2 uStrokeDir;   // unit vector of finger motion; zero for tap
+    uniform float uBrushShape; // 0 = round, 1 = elongated brush/knife
+
+    // The dye texture is RGBA. We store paint presence in the alpha channel
+    // (independent of color brightness — solves the "dark pigments look
+    // transparent / advected edges look muddy" family of bugs).
+    //
+    // Conceptual model: the canvas is a transparent gel medium. Every pixel
+    // has a "wetness" value (alpha). When wetness = 0 (bare canvas), new
+    // paint deposits pure color — no mixing against a phantom dark base.
+    // When wetness > 0, new paint subtractively mixes with whatever color
+    // is actually there. Advection moves the alpha channel along with RGB,
+    // so the "is paint here" signal stays correct even as the dye flows.
+    void main () {
+      vec2 p = vUv - point.xy;
+      p.x *= aspectRatio;
+
+      // Anisotropic stamp shape via super-ellipse (Lamé curve):
+      //   pow(|u|, P) + pow(|v|, P) = const
+      // P=2 is an ellipse (round). P=8 is a rounded rectangle with sharp
+      // sides. Higher P → squarer corners. Plus per-axis squashing so the
+      // stamp is narrower along motion and wider perpendicular when aniso > 0.
+      // At uBrushShape=0 or tap (zero direction), aniso=0 and P=2 collapses
+      // back to the original circular Gaussian.
+      float dirLen = length(uStrokeDir);
+      float aniso = step(0.001, dirLen) * uBrushShape;
+      vec2 dir = dirLen > 0.001 ? uStrokeDir / dirLen : vec2(1.0, 0.0);
+      vec2 perp = vec2(-dir.y, dir.x);
+      float along  = dot(p, dir);
+      float across = dot(p, perp);
+      // Half-extents along/across stroke. Inverse of the scaling factor.
+      float halfAlong  = sqrt(radius / mix(1.0, 3.0, aniso));
+      float halfAcross = sqrt(radius / mix(1.0, 0.6, aniso));
+      float u = abs(along) / halfAlong;
+      float v = abs(across) / halfAcross;
+      // Super-ellipse exponent: 2 = round, 8 = rounded rectangle.
+      float P = mix(2.0, 8.0, aniso);
+      float d = pow(u, P) + pow(v, P);
+      float density = exp(-d);
+
+      vec4 baseRgba = texture2D(uTarget, vUv);
+      vec3 base = baseRgba.rgb;
+      float wetness = baseRgba.a;
+
+      // Gel-medium trick: where there's no paint, treat the "base" for
+      // mixing purposes AS the new color (so pow(base, w) * pow(color, 1-w)
+      // collapses to color). Where there's paint, use the actual base.
+      vec3 effectiveBase = mix(color, base, wetness);
+      vec3 wetMix = pow(max(effectiveBase, vec3(0.001)), vec3(1.0 - uMixStrength))
+                  * pow(max(color,         vec3(0.001)), vec3(uMixStrength));
+
+      // Hue-preserving HDR cap. Splat color * SPLAT_INTENSITY can exceed 1.0
+      // per channel; we scale by max channel so the splat saturates to pure
+      // pigment, not white.
+      float mw = max(max(wetMix.r, wetMix.g), wetMix.b);
+      wetMix = wetMix / max(mw, 1.0);
+
+      // Separate "WHERE does this splat affect" from "WHAT does it deposit".
+      // updateStrength is a sharp anti-aliased mask derived from density —
+      // outside the splat (density ≈ 0), updateStrength is 0 and the pixel
+      // is preserved unchanged. Inside the splat, updateStrength is 1 and
+      // we replace with wetMix (full pigment, not density-faded). The thin
+      // smoothstep band gives an anti-aliased edge.
+      //
+      // Previous formulation was leaking wetMix into the WHOLE texture
+      // because mix(wetMix, base, 0) = wetMix when wetness=0 — that wrote
+      // the active color across every pixel, making the background appear
+      // to change color when switching swatches.
+      float updateStrength = smoothstep(0.02, 0.15, density);
+      vec3 resultRgb = mix(base, wetMix, updateStrength);
+      float resultA = max(wetness, updateStrength);
+
+      gl_FragColor = vec4(resultRgb, resultA);
+    }`,
+  advection: `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    uniform sampler2D uVelocity;
+    uniform sampler2D uSource;
+    uniform vec2 texelSize;
+    uniform vec2 dyeTexelSize;
+    uniform float dt;
+    uniform float dissipation;
+    uniform float uShearThin; // Non-Newtonian drag bonus: extra dissipation
+                              // added when local velocity is LOW (shear-
+                              // thinning paint thickens at rest, flows when
+                              // stirred). 0 = pure Newtonian (no bonus).
+    vec4 bilerp (sampler2D sam, vec2 uv, vec2 tsize) {
+      vec2 st = uv / tsize - 0.5;
+      vec2 iuv = floor(st);
+      vec2 fuv = fract(st);
+      vec4 a = texture2D(sam, (iuv + vec2(0.5, 0.5)) * tsize);
+      vec4 b = texture2D(sam, (iuv + vec2(1.5, 0.5)) * tsize);
+      vec4 c = texture2D(sam, (iuv + vec2(0.5, 1.5)) * tsize);
+      vec4 d = texture2D(sam, (iuv + vec2(1.5, 1.5)) * tsize);
+      return mix(mix(a, b, fuv.x), mix(c, d, fuv.x), fuv.y);
+    }
+    void main () {
+    #ifdef MANUAL_FILTERING
+      vec2 coord = vUv - dt * bilerp(uVelocity, vUv, texelSize).xy * texelSize;
+      vec4 result = bilerp(uSource, coord, dyeTexelSize);
+    #else
+      vec2 coord = vUv - dt * texture2D(uVelocity, vUv).xy * texelSize;
+      vec4 result = texture2D(uSource, coord);
+    #endif
+      // Shear-thinning: sample local velocity magnitude. Below the "thin
+      // threshold" (~200 velocity units), apply full bonus drag — paint
+      // feels viscous and stuck. Above the threshold, no bonus — paint
+      // flows freely. The 1 - smoothstep gives a clear transition you can
+      // feel by varying stroke speed, rather than the gentle exp falloff
+      // that was getting drowned out by base dissipation.
+      float speed = length(texture2D(uVelocity, vUv).xy);
+      float dragBoost = uShearThin * (1.0 - smoothstep(0.0, 200.0, speed));
+      float decay = 1.0 + (dissipation + dragBoost) * dt;
+      gl_FragColor = result / decay;
+    }`,
+  divergence: `
+    precision mediump float;
+    precision mediump sampler2D;
+    varying highp vec2 vUv;
+    varying highp vec2 vL; varying highp vec2 vR; varying highp vec2 vT; varying highp vec2 vB;
+    uniform sampler2D uVelocity;
+    void main () {
+      float L = texture2D(uVelocity, vL).x;
+      float R = texture2D(uVelocity, vR).x;
+      float T = texture2D(uVelocity, vT).y;
+      float B = texture2D(uVelocity, vB).y;
+      vec2 C = texture2D(uVelocity, vUv).xy;
+      if (vL.x < 0.0) { L = -C.x; }
+      if (vR.x > 1.0) { R = -C.x; }
+      if (vT.y > 1.0) { T = -C.y; }
+      if (vB.y < 0.0) { B = -C.y; }
+      float div = 0.5 * (R - L + T - B);
+      gl_FragColor = vec4(div, 0.0, 0.0, 1.0);
+    }`,
+  curl: `
+    precision mediump float;
+    precision mediump sampler2D;
+    varying highp vec2 vUv;
+    varying highp vec2 vL; varying highp vec2 vR; varying highp vec2 vT; varying highp vec2 vB;
+    uniform sampler2D uVelocity;
+    void main () {
+      float L = texture2D(uVelocity, vL).y;
+      float R = texture2D(uVelocity, vR).y;
+      float T = texture2D(uVelocity, vT).x;
+      float B = texture2D(uVelocity, vB).x;
+      float vorticity = R - L - T + B;
+      gl_FragColor = vec4(0.5 * vorticity, 0.0, 0.0, 1.0);
+    }`,
+  vorticity: `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;
+    uniform sampler2D uVelocity;
+    uniform sampler2D uCurl;
+    uniform float curl;
+    uniform float dt;
+    void main () {
+      float L = texture2D(uCurl, vL).x;
+      float R = texture2D(uCurl, vR).x;
+      float T = texture2D(uCurl, vT).x;
+      float B = texture2D(uCurl, vB).x;
+      float C = texture2D(uCurl, vUv).x;
+      vec2 force = 0.5 * vec2(abs(T) - abs(B), abs(R) - abs(L));
+      force /= length(force) + 0.0001;
+      force *= curl * C;
+      force.y *= -1.0;
+      vec2 velocity = texture2D(uVelocity, vUv).xy;
+      velocity += force * dt;
+      velocity = min(max(velocity, -1000.0), 1000.0);
+      gl_FragColor = vec4(velocity, 0.0, 1.0);
+    }`,
+  pressure: `
+    precision mediump float;
+    precision mediump sampler2D;
+    varying highp vec2 vUv;
+    varying highp vec2 vL; varying highp vec2 vR; varying highp vec2 vT; varying highp vec2 vB;
+    uniform sampler2D uPressure;
+    uniform sampler2D uDivergence;
+    void main () {
+      float L = texture2D(uPressure, vL).x;
+      float R = texture2D(uPressure, vR).x;
+      float T = texture2D(uPressure, vT).x;
+      float B = texture2D(uPressure, vB).x;
+      float divergence = texture2D(uDivergence, vUv).x;
+      float pressure = (L + R + B + T - divergence) * 0.25;
+      gl_FragColor = vec4(pressure, 0.0, 0.0, 1.0);
+    }`,
+  gradientSubtract: `
+    precision mediump float;
+    precision mediump sampler2D;
+    varying highp vec2 vUv;
+    varying highp vec2 vL; varying highp vec2 vR; varying highp vec2 vT; varying highp vec2 vB;
+    uniform sampler2D uPressure;
+    uniform sampler2D uVelocity;
+    void main () {
+      float L = texture2D(uPressure, vL).x;
+      float R = texture2D(uPressure, vR).x;
+      float T = texture2D(uPressure, vT).x;
+      float B = texture2D(uPressure, vB).x;
+      vec2 velocity = texture2D(uVelocity, vUv).xy;
+      velocity.xy -= vec2(R - L, T - B);
+      gl_FragColor = vec4(velocity, 0.0, 1.0);
+    }`,
+  display: `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;
+    uniform sampler2D uTexture;
+    uniform vec2 texelSize;
+    uniform float uShading;
+    uniform float uClarity; // 0 = raw alpha, 1 = sharp smoothstep alpha (crisp edges)
+    uniform float uSheen;   // wet-paint specular highlight intensity (0 = matte, ~1 = glossy)
+    vec3 linearToSrgb (vec3 c) {
+      vec3 cutoff = step(vec3(0.0031308), c);
+      vec3 lo = c * 12.92;
+      vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0/2.4)) - 0.055;
+      return mix(lo, hi, cutoff);
+    }
+    void main () {
+      vec4 dye = texture2D(uTexture, vUv);
+      vec3 c = dye.rgb;
+
+      // Diffuse-gradient "wet sunlight" shading derived from the dye field.
+      vec3 lc = texture2D(uTexture, vL).rgb;
+      vec3 rc = texture2D(uTexture, vR).rgb;
+      vec3 tc = texture2D(uTexture, vT).rgb;
+      vec3 bc = texture2D(uTexture, vB).rgb;
+      float dx = length(rc) - length(lc);
+      float dy = length(tc) - length(bc);
+      vec3 n = normalize(vec3(dx, dy, length(texelSize)));
+      vec3 l = vec3(0.0, 0.0, 1.0);
+      float diffuse = clamp(dot(n, l) + 0.7, 0.7, 1.0);
+      float shaded = mix(1.0, diffuse, uShading);
+      c *= shaded;
+
+      // Wet-paint specular sheen. Blinn-Phong with a diagonal "studio light"
+      // and a tight shininess so highlights are localized (paint catches the
+      // light on contours, not a flat wash). Gated by dye.a so only painted
+      // pixels get sheen — the bare canvas stays matte.
+      vec3 lightDir = normalize(vec3(0.4, -0.4, 1.0));
+      vec3 viewDir  = vec3(0.0, 0.0, 1.0);
+      vec3 hVec     = normalize(lightDir + viewDir);
+      float spec    = pow(max(dot(n, hVec), 0.0), 60.0);
+      c += vec3(spec) * uSheen * dye.a;
+
+      // Alpha from the dye field's alpha channel (independent of brightness).
+      // uClarity sharpens the edge transition: at 0 the raw alpha passes
+      // through (soft Gaussian / advected edges); at 1 we remap via smoothstep
+      // so most of the dye reads fully opaque and only a thin anti-aliased
+      // band fades to transparent. Soft → crisp without rerunning the sim.
+      float rawA = dye.a;
+      float sharpA = smoothstep(0.3, 0.7, rawA);
+      float a = mix(rawA, sharpA, uClarity);
+      gl_FragColor = vec4(linearToSrgb(c), a);
+    }`,
+};
+
+// ─── WebGL plumbing ───
+const canvas = document.getElementById('c');
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+function resizeCanvas() {
+  canvas.width  = Math.floor(canvas.clientWidth  * dpr);
+  canvas.height = Math.floor(canvas.clientHeight * dpr);
+}
+resizeCanvas();
+window.addEventListener('resize', () => { resizeCanvas(); /* sim re-init on resize deferred */ });
+
+const params = { alpha: true, depth: false, stencil: false, antialias: false, preserveDrawingBuffer: false };
+let gl = canvas.getContext('webgl2', params);
+const isWebGL2 = !!gl;
+if (!isWebGL2) {
+  gl = canvas.getContext('webgl', params) || canvas.getContext('experimental-webgl', params);
+}
+if (!gl) {
+  document.getElementById('diag').textContent = 'WebGL unavailable';
+  throw new Error('WebGL not supported');
+}
+
+let halfFloatTexType, supportLinearFiltering;
+if (isWebGL2) {
+  gl.getExtension('EXT_color_buffer_float');
+  supportLinearFiltering = !!gl.getExtension('OES_texture_float_linear');
+  halfFloatTexType = gl.HALF_FLOAT;
+} else {
+  const halfFloat = gl.getExtension('OES_texture_half_float');
+  supportLinearFiltering = !!gl.getExtension('OES_texture_half_float_linear');
+  halfFloatTexType = halfFloat.HALF_FLOAT_OES;
+}
+
+function getSupportedFormat(internalFormat, format, type) {
+  if (!supportRenderTextureFormat(internalFormat, format, type)) {
+    if (isWebGL2) {
+      if (internalFormat === gl.R16F) return getSupportedFormat(gl.RG16F, gl.RG, type);
+      if (internalFormat === gl.RG16F) return getSupportedFormat(gl.RGBA16F, gl.RGBA, type);
+    }
+    return null;
+  }
+  return { internalFormat, format };
+}
+function supportRenderTextureFormat(internalFormat, format, type) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, 4, 4, 0, format, type, null);
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  return ok;
+}
+
+let formatRGBA, formatRG, formatR;
+if (isWebGL2) {
+  formatRGBA = getSupportedFormat(gl.RGBA16F, gl.RGBA, halfFloatTexType);
+  formatRG   = getSupportedFormat(gl.RG16F,   gl.RG,   halfFloatTexType);
+  formatR    = getSupportedFormat(gl.R16F,    gl.RED,  halfFloatTexType);
+} else {
+  formatRGBA = getSupportedFormat(gl.RGBA, gl.RGBA, halfFloatTexType);
+  formatRG   = formatRGBA;
+  formatR    = formatRGBA;
+}
+if (!formatRGBA) {
+  document.getElementById('diag').textContent = 'No half-float color buffer';
+  throw new Error('half-float color buffer unsupported');
+}
+
+function compile(type, src, keywords) {
+  const prefix = keywords ? keywords.map(k => `#define ${k}\n`).join('') : '';
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, prefix + src);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    console.error('Shader compile error:', gl.getShaderInfoLog(shader));
+  }
+  return shader;
+}
+function program(vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, vs);
+  gl.attachShader(p, fs);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    console.error('Program link error:', gl.getProgramInfoLog(p));
+  }
+  const uniforms = {};
+  const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) {
+    const info = gl.getActiveUniform(p, i);
+    uniforms[info.name] = gl.getUniformLocation(p, info.name);
+  }
+  return { program: p, uniforms, bind: () => gl.useProgram(p) };
+}
+
+const vs            = compile(gl.VERTEX_SHADER,   SHADERS.baseVertex);
+const clearP        = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.clear));
+const splatP        = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.splat));
+const paintP        = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.paintSplat));
+const advectP       = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.advection, supportLinearFiltering ? null : ['MANUAL_FILTERING']));
+const divP          = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.divergence));
+const curlP         = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.curl));
+const vortP         = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.vorticity));
+const pressP        = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.pressure));
+const gradP         = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.gradientSubtract));
+const displayP      = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.display));
+
+// Full-screen quad
+const vbo = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, -1, 1, 1, 1, 1, -1]), gl.STATIC_DRAW);
+const ibo = gl.createBuffer();
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0, 1, 2, 0, 2, 3]), gl.STATIC_DRAW);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+gl.enableVertexAttribArray(0);
+
+function blit(target, clear=false) {
+  if (target == null) {
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  } else {
+    gl.viewport(0, 0, target.width, target.height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+  }
+  if (clear) {
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+  gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+}
+
+function createFBO(w, h, internalFormat, format, type, filter) {
+  gl.activeTexture(gl.TEXTURE0);
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, w, h, 0, format, type, null);
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.viewport(0, 0, w, h);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  return {
+    texture: tex, fbo, width: w, height: h,
+    texelSizeX: 1/w, texelSizeY: 1/h,
+    attach(id) { gl.activeTexture(gl.TEXTURE0 + id); gl.bindTexture(gl.TEXTURE_2D, tex); return id; },
+  };
+}
+function createDoubleFBO(w, h, internalFormat, format, type, filter) {
+  let a = createFBO(w, h, internalFormat, format, type, filter);
+  let b = createFBO(w, h, internalFormat, format, type, filter);
+  return {
+    width: w, height: h, texelSizeX: 1/w, texelSizeY: 1/h,
+    get read() { return a; }, get write() { return b; },
+    swap() { const t = a; a = b; b = t; },
+  };
+}
+
+function getResolution(resolution) {
+  let ar = gl.drawingBufferWidth / gl.drawingBufferHeight;
+  if (ar < 1) ar = 1/ar;
+  const min = Math.round(resolution);
+  const max = Math.round(resolution * ar);
+  return gl.drawingBufferWidth > gl.drawingBufferHeight ? { width: max, height: min } : { width: min, height: max };
+}
+
+const simRes = getResolution(CONFIG.SIM_RESOLUTION);
+const dyeRes = getResolution(CONFIG.DYE_RESOLUTION);
+const filtering = supportLinearFiltering ? gl.LINEAR : gl.NEAREST;
+const texType = halfFloatTexType;
+
+const dye        = createDoubleFBO(dyeRes.width, dyeRes.height, formatRGBA.internalFormat, formatRGBA.format, texType, filtering);
+const velocity   = createDoubleFBO(simRes.width, simRes.height, formatRG.internalFormat,   formatRG.format,   texType, filtering);
+const divergence = createFBO      (simRes.width, simRes.height, formatR.internalFormat,    formatR.format,    texType, gl.NEAREST);
+const curl       = createFBO      (simRes.width, simRes.height, formatR.internalFormat,    formatR.format,    texType, gl.NEAREST);
+const pressure   = createDoubleFBO(simRes.width, simRes.height, formatR.internalFormat,    formatR.format,    texType, gl.NEAREST);
+
+function correctRadius(r) {
+  const ar = gl.drawingBufferWidth / gl.drawingBufferHeight;
+  return ar > 1 ? r * ar : r;
+}
+
+function splat(x, y, dx, dy, color, addDye = true, dirX = 0, dirY = 0) {
+  // Velocity always — both brush and knife push the fluid around.
+  splatP.bind();
+  gl.uniform1i(splatP.uniforms.uTarget, velocity.read.attach(0));
+  gl.uniform1f(splatP.uniforms.aspectRatio, gl.drawingBufferWidth / gl.drawingBufferHeight);
+  gl.uniform2f(splatP.uniforms.point, x, 1 - y);
+  gl.uniform3f(splatP.uniforms.color, dx, -dy, 0);
+  gl.uniform1f(splatP.uniforms.radius, correctRadius(CONFIG.SPLAT_RADIUS / 100));
+  gl.uniform1f(splatP.uniforms.uYieldStress, YIELD_STRESS);
+  blit(velocity.write); velocity.swap();
+
+  // Dye deposit is brush-only. Knife mode skips this so dragging just pushes
+  // existing paint around without adding fresh pigment.
+  if (!addDye) return;
+
+  paintP.bind();
+  gl.uniform1i(paintP.uniforms.uTarget, dye.read.attach(0));
+  gl.uniform1f(paintP.uniforms.aspectRatio, gl.drawingBufferWidth / gl.drawingBufferHeight);
+  gl.uniform2f(paintP.uniforms.point, x, 1 - y);
+  gl.uniform3f(paintP.uniforms.color, color.r, color.g, color.b);
+  gl.uniform1f(paintP.uniforms.radius, correctRadius(CONFIG.SPLAT_RADIUS / 100));
+  gl.uniform1f(paintP.uniforms.uMixStrength, MIX_STRENGTH);
+  // Y is flipped to match the shader's vUv space (point.y was also flipped).
+  gl.uniform2f(paintP.uniforms.uStrokeDir, dirX, -dirY);
+  gl.uniform1f(paintP.uniforms.uBrushShape, BRUSH_SHAPE);
+  blit(dye.write); dye.swap();
+}
+
+function splatSegment(prevX, prevY, x, y, color, addDye = true) {
+  const dx = x - prevX;
+  const dy = y - prevY;
+  const dist = Math.hypot(dx, dy);
+  // Unit direction of stroke. Zero means tap → shader falls back to circular.
+  const dirX = dist > 1e-6 ? dx / dist : 0;
+  const dirY = dist > 1e-6 ? dy / dist : 0;
+  const count = Math.min(32, Math.max(1, Math.ceil(dist / SPLAT_SPACING)));
+  for (let i = 0; i < count; i++) {
+    const t = (i + 1) / count;
+    splat(prevX + dx * t, prevY + dy * t, dx * CONFIG.SPLAT_FORCE, dy * CONFIG.SPLAT_FORCE, color, addDye, dirX, dirY);
+  }
+}
+
+function step(dt) {
+  gl.disable(gl.BLEND);
+
+  curlP.bind();
+  gl.uniform2f(curlP.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+  gl.uniform1i(curlP.uniforms.uVelocity, velocity.read.attach(0));
+  blit(curl);
+
+  vortP.bind();
+  gl.uniform2f(vortP.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+  gl.uniform1i(vortP.uniforms.uVelocity, velocity.read.attach(0));
+  gl.uniform1i(vortP.uniforms.uCurl, curl.attach(1));
+  gl.uniform1f(vortP.uniforms.curl, CONFIG.CURL);
+  gl.uniform1f(vortP.uniforms.dt, dt);
+  blit(velocity.write); velocity.swap();
+
+  divP.bind();
+  gl.uniform2f(divP.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+  gl.uniform1i(divP.uniforms.uVelocity, velocity.read.attach(0));
+  blit(divergence);
+
+  clearP.bind();
+  gl.uniform1i(clearP.uniforms.uTexture, pressure.read.attach(0));
+  gl.uniform1f(clearP.uniforms.value, CONFIG.PRESSURE);
+  blit(pressure.write); pressure.swap();
+
+  pressP.bind();
+  gl.uniform2f(pressP.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+  gl.uniform1i(pressP.uniforms.uDivergence, divergence.attach(0));
+  for (let i = 0; i < CONFIG.PRESSURE_ITERATIONS; i++) {
+    gl.uniform1i(pressP.uniforms.uPressure, pressure.read.attach(1));
+    blit(pressure.write); pressure.swap();
+  }
+
+  gradP.bind();
+  gl.uniform2f(gradP.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+  gl.uniform1i(gradP.uniforms.uPressure, pressure.read.attach(0));
+  gl.uniform1i(gradP.uniforms.uVelocity, velocity.read.attach(1));
+  blit(velocity.write); velocity.swap();
+
+  advectP.bind();
+  gl.uniform2f(advectP.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+  if (!supportLinearFiltering) {
+    gl.uniform2f(advectP.uniforms.dyeTexelSize, velocity.texelSizeX, velocity.texelSizeY);
+  }
+  const velId = velocity.read.attach(0);
+  gl.uniform1i(advectP.uniforms.uVelocity, velId);
+  gl.uniform1i(advectP.uniforms.uSource, velId);
+  gl.uniform1f(advectP.uniforms.dt, dt);
+  gl.uniform1f(advectP.uniforms.dissipation, CONFIG.VELOCITY_DISSIPATION);
+  gl.uniform1f(advectP.uniforms.uShearThin, SHEAR_THIN);
+  blit(velocity.write); velocity.swap();
+
+  if (!supportLinearFiltering) {
+    gl.uniform2f(advectP.uniforms.dyeTexelSize, dye.texelSizeX, dye.texelSizeY);
+  }
+  gl.uniform1i(advectP.uniforms.uVelocity, velocity.read.attach(0));
+  gl.uniform1i(advectP.uniforms.uSource, dye.read.attach(1));
+  gl.uniform1f(advectP.uniforms.dissipation, CONFIG.DENSITY_DISSIPATION);
+  // Shear-thin applies ONLY to velocity (makes the FLUID viscous at rest).
+  // Applying it to dye would dissipate paint color whenever motion slows
+  // down — which is what was "dissolving" the colors.
+  gl.uniform1f(advectP.uniforms.uShearThin, 0.0);
+  blit(dye.write); dye.swap();
+}
+
+function render() {
+  gl.disable(gl.BLEND);
+  displayP.bind();
+  gl.uniform2f(displayP.uniforms.texelSize, 1 / gl.drawingBufferWidth, 1 / gl.drawingBufferHeight);
+  gl.uniform1f(displayP.uniforms.uShading, SHADING_STRENGTH);
+  gl.uniform1f(displayP.uniforms.uClarity, EDGE_CLARITY);
+  gl.uniform1f(displayP.uniforms.uSheen, WET_SHEEN);
+  gl.uniform1i(displayP.uniforms.uTexture, dye.read.attach(0));
+  blit(null);
+}
+
+function clearAll() {
+  clearP.bind();
+  gl.uniform1f(clearP.uniforms.value, 0);
+  gl.uniform1i(clearP.uniforms.uTexture, dye.read.attach(0));
+  blit(dye.write); dye.swap();
+  gl.uniform1i(clearP.uniforms.uTexture, velocity.read.attach(0));
+  blit(velocity.write); velocity.swap();
+}
+function clearVelocity() {
+  // Zero out the velocity field. Called on pointerup so paint stops moving
+  // the instant you lift your finger — no trailing back-edge smear.
+  clearP.bind();
+  gl.uniform1f(clearP.uniforms.value, 0);
+  gl.uniform1i(clearP.uniforms.uTexture, velocity.read.attach(0));
+  blit(velocity.write); velocity.swap();
+}
+document.getElementById('clear').addEventListener('click', clearAll);
+
+// ─── Pointer input ───
+let prevX = 0, prevY = 0, hasPrev = false;
+let lastInputTime = 0;
+function ptr(e) {
+  const rect = canvas.getBoundingClientRect();
+  return { x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height };
+}
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId);
+  const p = ptr(e);
+  prevX = p.x; prevY = p.y; hasPrev = true;
+  lastInputTime = performance.now();
+  const swatch = PAINT_COLORS[selectedPaintIdx];
+  const addDye = TOOL === 'brush';
+  splat(p.x, p.y, 0, 0, swatch.color, addDye);
+  if (addDye) addToRecipe(swatch.id, 1);
+});
+canvas.addEventListener('pointermove', e => {
+  if (e.buttons === 0 && e.pointerType !== 'touch') return;
+  if (!hasPrev) return;
+  const p = ptr(e);
+  const swatch = PAINT_COLORS[selectedPaintIdx];
+  const addDye = TOOL === 'brush';
+  // Compute splat count for this segment so the recipe weight tracks how much
+  // paint physically went onto the canvas, not just gesture event count.
+  const sx = p.x - prevX, sy = p.y - prevY;
+  const dist = Math.hypot(sx, sy);
+  const segCount = Math.min(32, Math.max(1, Math.ceil(dist / SPLAT_SPACING)));
+  splatSegment(prevX, prevY, p.x, p.y, swatch.color, addDye);
+  if (addDye) addToRecipe(swatch.id, segCount);
+  prevX = p.x; prevY = p.y;
+  lastInputTime = performance.now();
+});
+canvas.addEventListener('pointerup', () => { hasPrev = false; clearVelocity(); });
+canvas.addEventListener('pointercancel', () => { hasPrev = false; clearVelocity(); });
+
+// ─── Swatch UI ───
+const paletteEl = document.getElementById('palette');
+PAINT_COLORS.forEach((s, i) => {
+  const el = document.createElement('div');
+  el.className = 'swatch' + (i === selectedPaintIdx ? ' selected' : '');
+  el.style.background = s.hex;
+  el.title = s.name;
+  el.addEventListener('pointerdown', ev => {
+    ev.stopPropagation();
+    selectedPaintIdx = i;
+    document.querySelectorAll('.swatch').forEach((n, j) => n.classList.toggle('selected', j === i));
+  });
+  paletteEl.appendChild(el);
+});
+
+function getActiveColor() {
+  return PAINT_COLORS[selectedPaintIdx].color;
+}
+
+// ─── Recipe tracker ───
+// Watches what's actually been deposited on the canvas. Each splat increments
+// the count for the pigment that was active when it landed. The displayed
+// "mix" is the weighted geometric mean of those pigments — the same math as
+// @afa/color-engine's SubtractiveMixer, which is the predicted color of an
+// actual paint mix at those ratios.
+//
+// This is the core game-loop affordance: paint freely, watch the recipe
+// accumulate, see whether your mix is approaching the target. Clear with
+// the canvas clear button (which also resets the recipe).
+const recipe = new Map(); // pigmentId -> splat count
+const recipeSwatchEl = document.getElementById('recipeSwatch');
+const recipeHexEl = document.getElementById('recipeHex');
+const recipeListEl = document.getElementById('recipeList');
+
+function addToRecipe(pigmentId, count) {
+  recipe.set(pigmentId, (recipe.get(pigmentId) || 0) + count);
+  updateRecipeDisplay();
+}
+
+function resetRecipe() {
+  recipe.clear();
+  updateRecipeDisplay();
+}
+
+function updateRecipeDisplay() {
+  if (recipe.size === 0) {
+    recipeSwatchEl.style.background = 'transparent';
+    recipeHexEl.textContent = 'no paint yet';
+    recipeListEl.textContent = 'paint some swatches to start mixing';
+    return;
+  }
+  const total = Array.from(recipe.values()).reduce((s, v) => s + v, 0);
+  const eps = 0.001;
+  let r = 1, g = 1, b = 1;
+  for (const [pid, count] of recipe) {
+    const paint = PAINTS.find(p => p.id === pid);
+    if (!paint) continue;
+    const lin = hexToLinearRaw(paint.hex);
+    const w = count / total;
+    r *= Math.pow(Math.max(lin.r, eps), w);
+    g *= Math.pow(Math.max(lin.g, eps), w);
+    b *= Math.pow(Math.max(lin.b, eps), w);
+  }
+  const hex = linearToHex({ r, g, b });
+  recipeSwatchEl.style.background = hex;
+  recipeHexEl.textContent = hex;
+  // Show pigment counts as percentages, e.g. "PY175 60% · PB15:0 40%"
+  const parts = Array.from(recipe.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([id, c]) => `${id} ${Math.round(100 * c / total)}%`);
+  recipeListEl.textContent = parts.join(' · ');
+}
+
+document.getElementById('recipeReset').addEventListener('click', resetRecipe);
+// Canvas clear and recipe reset are conceptually linked (empty canvas = no
+// recipe). Replace the clear button's listener so it does both.
+const clearBtn = document.getElementById('clear');
+clearBtn.removeEventListener('click', clearAll);
+clearBtn.addEventListener('click', () => { clearAll(); resetRecipe(); });
+
+updateRecipeDisplay();
+
+// ─── Tool toggle (brush vs palette knife) ───
+const toolBrushEl = document.getElementById('tool-brush');
+const toolKnifeEl = document.getElementById('tool-knife');
+function setTool(t) {
+  TOOL = t;
+  toolBrushEl.classList.toggle('selected', t === 'brush');
+  toolKnifeEl.classList.toggle('selected', t === 'knife');
+}
+toolBrushEl.addEventListener('click', () => setTool('brush'));
+toolKnifeEl.addEventListener('click', () => setTool('knife'));
+
+// ─── Live tuning controls ───
+const controlsEl = document.getElementById('controls');
+const chevronEl = document.getElementById('controls-chevron');
+document.getElementById('controls-toggle').addEventListener('click', () => {
+  controlsEl.classList.toggle('collapsed');
+  chevronEl.textContent = controlsEl.classList.contains('collapsed') ? '▸' : '▾';
+});
+
+const DEFAULTS = {
+  intensity: 1.0, mix: 0.15, radius: 0.18, brush: 0.6, force: 4600, veldiss: 5.2,
+  shading: 1.0, clarity: 1.0, sheen: 0.2, freeze: 200,
+};
+
+function bind(id, fmt, apply) {
+  const slider = document.getElementById(`r-${id}`);
+  const out = document.getElementById(`v-${id}`);
+  const handler = () => {
+    const v = parseFloat(slider.value);
+    out.textContent = fmt(v);
+    apply(v);
+  };
+  slider.addEventListener('input', handler);
+  handler();
+  return { slider, out };
+}
+
+bind('intensity', v => v.toFixed(2), v => { SPLAT_INTENSITY = v; recomputePaintColors(); });
+bind('mix',       v => v.toFixed(2), v => { MIX_STRENGTH = v; });
+bind('radius',    v => v.toFixed(2), v => { CONFIG.SPLAT_RADIUS = v; });
+bind('brush',     v => v.toFixed(2), v => { BRUSH_SHAPE = v; });
+bind('force',     v => Math.round(v).toString(), v => { CONFIG.SPLAT_FORCE = v; });
+bind('veldiss',   v => v.toFixed(1), v => { CONFIG.VELOCITY_DISSIPATION = v; });
+bind('shading',   v => v.toFixed(2), v => { SHADING_STRENGTH = v; });
+bind('clarity',   v => v.toFixed(2), v => { EDGE_CLARITY = v; });
+bind('sheen',     v => v.toFixed(2), v => { WET_SHEEN = v; });
+bind('freeze',    v => Math.round(v).toString(), v => { IDLE_FREEZE_MS = v; });
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  for (const [k, v] of Object.entries(DEFAULTS)) {
+    const slider = document.getElementById(`r-${k}`);
+    slider.value = v;
+    slider.dispatchEvent(new Event('input'));
+  }
+});
+document.getElementById('btn-copy').addEventListener('click', async () => {
+  const lines = [
+    `SPLAT_INTENSITY: ${SPLAT_INTENSITY}`,
+    `MIX_STRENGTH: ${MIX_STRENGTH}`,
+    `SPLAT_RADIUS: ${CONFIG.SPLAT_RADIUS}`,
+    `BRUSH_SHAPE: ${BRUSH_SHAPE}`,
+    `SPLAT_FORCE: ${CONFIG.SPLAT_FORCE}`,
+    `VELOCITY_DISSIPATION: ${CONFIG.VELOCITY_DISSIPATION}`,
+    `DENSITY_DISSIPATION: ${CONFIG.DENSITY_DISSIPATION}`,
+    `CURL: ${CONFIG.CURL}`,
+    `SHEAR_THIN: ${SHEAR_THIN}`,
+    `YIELD_STRESS: ${YIELD_STRESS}`,
+    `SHADING_STRENGTH: ${SHADING_STRENGTH}`,
+    `EDGE_CLARITY: ${EDGE_CLARITY}`,
+    `WET_SHEEN: ${WET_SHEEN}`,
+    `IDLE_FREEZE_MS: ${IDLE_FREEZE_MS}`,
+  ].join('\n');
+  try { await navigator.clipboard.writeText(lines); } catch {}
+  const btn = document.getElementById('btn-copy');
+  const prev = btn.textContent;
+  btn.textContent = 'copied';
+  setTimeout(() => { btn.textContent = prev; }, 900);
+});
+
+// ─── Diagnostics ───
+const diagEl = document.getElementById('diag');
+function updateDiag(fps, idle) {
+  diagEl.innerHTML =
+    `${isWebGL2 ? 'WebGL2 RGBA16F' : 'WebGL1 RGBA + HALF_FLOAT_OES'}` +
+    `${supportLinearFiltering ? '' : ' · nearest-only'}<br>` +
+    `sim ${simRes.width}×${simRes.height} · dye ${dyeRes.width}×${dyeRes.height}<br>` +
+    `${fps} fps${idle ? ' · settled' : ''}`;
+}
+
+// ─── Frame loop ───
+let lastTime = performance.now();
+let fpsFrames = 0, fpsAccum = 0;
+function frame() {
+  const now = performance.now();
+  let dt = (now - lastTime) / 1000;
+  dt = Math.min(dt, 1 / 60);
+  lastTime = now;
+
+  // Auto-freeze: only step the sim while there's recent input or you're still
+  // touching. Once idle, paint stays exactly where it was placed.
+  const idle = !hasPrev && (now - lastInputTime) > IDLE_FREEZE_MS;
+  if (!idle) {
+    step(dt);
+  }
+  render();
+
+  fpsFrames++;
+  fpsAccum += dt;
+  if (fpsAccum >= 0.5) {
+    updateDiag(Math.round(fpsFrames / fpsAccum), idle);
+    fpsFrames = 0;
+    fpsAccum = 0;
+  }
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

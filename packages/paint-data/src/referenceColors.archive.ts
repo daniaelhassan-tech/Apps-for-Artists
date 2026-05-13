@@ -2,14 +2,14 @@
  * ARCHIVED — future paid-add-on color catalog. NOT exported from the package
  * index; not used by the active runtime.
  *
- * Sourced from the Golden Heavy Body Acrylics product line (109 entries
+ * Sourced from a professional heavy-body acrylics product line (109 entries
  * covering the full hue circle plus neutrals). MANY of these are tube colors
  * that cannot be mixed from our 12-pigment Mixing Set — Cadmium Red Medium,
  * Cobalt Blue, Ultramarine Blue, Cerulean, etc. are single-pigment paints
  * we don't carry. Using them as the active name catalog would mislead the
  * player: targets near those hexes are unreachable, and naming them is a lie.
  *
- * Kept here for a future monetization path: each Golden tube becomes a
+ * Kept here for a future monetization path: each reference tube becomes a
  * purchasable "pigment pack" that adds new pigments to the player's palette,
  * unlocking the named targets in this catalog. Until that ships, this file
  * is inert dead data.
@@ -20,7 +20,7 @@
  */
 
 export interface ArchivedReferenceColor {
-  /** Marketing name as Golden lists it (no brand prefix). */
+  /** Generic marketing name as the source catalog lists it (no brand prefix). */
   readonly name: string;
   /** Approximate masstone/applied-appearance hex (#RRGGBB). */
   readonly hex: string;
@@ -28,7 +28,7 @@ export interface ArchivedReferenceColor {
   readonly ciCode?: string;
 }
 
-export const ARCHIVED_GOLDEN_COLORS: readonly ArchivedReferenceColor[] = [
+export const ARCHIVED_REFERENCE_COLORS: readonly ArchivedReferenceColor[] = [
   // ─── Yellows ─────────────────────────────────────────────────
   { name: 'Cadmium Yellow Light', hex: '#FCEC36', ciCode: 'PY35' },
   { name: 'Cadmium Yellow Medium', hex: '#FBC916', ciCode: 'PY35' },
@@ -189,7 +189,7 @@ export function findClosestArchivedName(
   maxDeltaE: number,
 ): string | null {
   let best: { name: string; d: number } | null = null;
-  for (const ref of ARCHIVED_GOLDEN_COLORS) {
+  for (const ref of ARCHIVED_REFERENCE_COLORS) {
     const d = distance(ref.hex, hex);
     if (d < maxDeltaE && (best == null || d < best.d)) {
       best = { name: ref.name, d };

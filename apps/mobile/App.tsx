@@ -28,6 +28,8 @@ import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+
+import { FluidDemo } from './app/fluid-demo';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -1457,10 +1459,14 @@ function Screen() {
 }
 
 export default function App() {
+  // Phase 1: launch straight into the fluid demo. The legacy Skia game in
+  // Screen() is still in the bundle; flip ENTRY back to 'skia' to reach it.
+  // The fluid demo intentionally has no back button while we evaluate.
+  const ENTRY: 'fluid' | 'skia' = 'fluid';
   return (
     <SafeAreaProvider>
       <GestureHandlerRootView style={styles.root}>
-        <Screen />
+        {ENTRY === 'fluid' ? <FluidDemo /> : <Screen />}
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );
