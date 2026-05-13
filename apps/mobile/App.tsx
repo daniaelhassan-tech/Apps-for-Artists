@@ -1080,6 +1080,41 @@ function Screen() {
             <PaintBrush hex={target.hex} swatchHex={swatchedHex} swatchScore={swatchedScore} />
             {/* Test daubs — mini knife-smears scattered across the target band. */}
             <TestDaubLayer strokes={testStrokes} />
+            {/* Target-actions row — pill buttons embedded in the swoosh band. */}
+            <View style={styles.targetActionsOverlay}>
+              {phase === 'revealed' ? (
+                <>
+                  <Pressable onPress={onTryAgain} style={styles.tBtn} hitSlop={6}>
+                    <Text style={styles.tBtnText}>↺ try again</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setShowRecipe((s) => !s)}
+                    style={[styles.tBtn, showRecipe ? styles.tBtnOn : null]}
+                    hitSlop={6}
+                  >
+                    <Text style={[styles.tBtnText, showRecipe ? styles.tBtnTextOn : null]}>
+                      {showRecipe ? '– hide' : '+ recipe'}
+                    </Text>
+                  </Pressable>
+                  <Pressable onPress={onNewTarget} style={styles.tBtn} hitSlop={6}>
+                    <Text style={styles.tBtnText}>↻ new color</Text>
+                  </Pressable>
+                </>
+              ) : dollops.length > 0 ? (
+                <>
+                  <Pressable onPress={onClearMix} style={styles.tBtn} hitSlop={6}>
+                    <Text style={styles.tBtnText}>× clear</Text>
+                  </Pressable>
+                  <Pressable onPress={onNewTarget} style={styles.tBtn} hitSlop={6}>
+                    <Text style={styles.tBtnText}>↻ new color</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <Pressable onPress={onNewTarget} style={styles.tBtn} hitSlop={6}>
+                  <Text style={styles.tBtnText}>↻ new color</Text>
+                </Pressable>
+              )}
+            </View>
             {showRecipe ? (
               <View style={styles.recipeOverlay} pointerEvents="auto">
                 <View style={styles.recipeHead}>
@@ -1120,42 +1155,6 @@ function Screen() {
             <Text style={hint ? styles.hintText : styles.tipText} numberOfLines={2}>
               {hint ?? COLOR_TIPS[tipIndex]}
             </Text>
-          </View>
-
-          {/* Target-actions row — pill buttons. Layout depends on phase. */}
-          <View style={styles.targetActions}>
-            {phase === 'revealed' ? (
-              <>
-                <Pressable onPress={onTryAgain} style={styles.tBtn} hitSlop={6}>
-                  <Text style={styles.tBtnText}>↺ try again</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => setShowRecipe((s) => !s)}
-                  style={[styles.tBtn, showRecipe ? styles.tBtnOn : null]}
-                  hitSlop={6}
-                >
-                  <Text style={[styles.tBtnText, showRecipe ? styles.tBtnTextOn : null]}>
-                    {showRecipe ? '– hide' : '+ recipe'}
-                  </Text>
-                </Pressable>
-                <Pressable onPress={onNewTarget} style={styles.tBtn} hitSlop={6}>
-                  <Text style={styles.tBtnText}>↻ new color</Text>
-                </Pressable>
-              </>
-            ) : dollops.length > 0 ? (
-              <>
-                <Pressable onPress={onClearMix} style={styles.tBtn} hitSlop={6}>
-                  <Text style={styles.tBtnText}>× clear</Text>
-                </Pressable>
-                <Pressable onPress={onNewTarget} style={styles.tBtn} hitSlop={6}>
-                  <Text style={styles.tBtnText}>↻ new color</Text>
-                </Pressable>
-              </>
-            ) : (
-              <Pressable onPress={onNewTarget} style={[styles.tBtn, styles.tBtnSolo]} hitSlop={6}>
-                <Text style={styles.tBtnText}>↻ new color</Text>
-              </Pressable>
-            )}
           </View>
 
           <View style={styles.paletteShadow}>
@@ -1341,13 +1340,15 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
 
-  // Recipe overlay (covers the swoosh area when "+ recipe" is toggled on)
+  // Recipe overlay (covers the swoosh area when "+ recipe" is toggled on).
+  // Bottom inset leaves a strip for the embedded action pills so they
+  // stay visible/tappable when the recipe is open.
   recipeOverlay: {
     position: 'absolute',
     left: 14,
     right: 14,
     top: 4,
-    bottom: 4,
+    bottom: 38,
     backgroundColor: 'rgba(244, 239, 227, 0.97)',
     borderRadius: 14,
     paddingHorizontal: 14,
@@ -1419,7 +1420,8 @@ const styles = StyleSheet.create({
     marginLeft: 2,
   },
 
-  // Target-actions row (pill buttons, between tip bar and palette)
+  // Target-actions row (pill buttons, between tip bar and palette) — legacy,
+  // kept so the style array stays intact if anything references it.
   targetActions: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1428,11 +1430,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 4,
   },
+  // Action pills overlaid INSIDE the target swoosh band, anchored at the
+  // bottom. Floats over the painted strokes / textured cream. zIndex above
+  // test daubs but below the recipe overlay's close button.
+  targetActionsOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    zIndex: 10,
+  },
   tBtn: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: 'rgba(60, 45, 25, 0.06)',
+    paddingVertical: 5,
+    // Frosted-cream pill — readable on top of the painted target band.
+    backgroundColor: 'rgba(252, 247, 235, 0.78)',
     borderRadius: 100,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowOffset: { width: 0, height: 1 },
+    shadowRadius: 2,
   },
   tBtnSolo: {
     backgroundColor: 'transparent',
