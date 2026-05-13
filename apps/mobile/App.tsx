@@ -329,22 +329,25 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
     transform: [{ translateY: (1 - enter.value) * 10 }],
   }));
 
-  // Swatch reveal: spring pop-in when swatchHex first appears, snap back to 0
-  // when it clears so the next commit gets a fresh pop instead of a fade.
+  // Swatch reveal: ease-out-back pop-in when swatchHex first appears, snap
+  // back to 0 when it clears so the next commit gets a fresh pop.
+  // NOTE: Skia 2.x reactivity for `transform` requires a SharedValue *of the
+  // whole array* (TS rejects SharedValue scalars inside array elements), so
+  // we derive the whole transform array.
   const swatchEnter = useSharedValue(0);
   useEffect(() => {
     if (swatchHex) {
       swatchEnter.value = 0;
-      swatchEnter.value = withSpring(1, { damping: 11, stiffness: 160, mass: 0.8 });
+      swatchEnter.value = withTiming(1, { duration: 520, easing: Easing.out(Easing.back(1.4)) });
     } else {
       swatchEnter.value = 0;
     }
   }, [swatchHex, swatchEnter]);
   const swatchOpacity = useDerivedValue(() => Math.min(1, Math.max(0, swatchEnter.value)));
-  const swatchTransform = useDerivedValue(() => [{ scale: 0.7 + swatchEnter.value * 0.3 }]);
+  const swatchTransform = useDerivedValue(() => [{ scale: 0.5 + swatchEnter.value * 0.5 }]);
   const swatchScoreStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, Math.max(0, swatchEnter.value)),
-    transform: [{ scale: 0.7 + swatchEnter.value * 0.3 }],
+    transform: [{ scale: 0.5 + swatchEnter.value * 0.5 }],
   }));
 
   // Target brush stroke asset — tight-cropped 567x163 RGBA, ~3.48:1.
