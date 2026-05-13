@@ -1130,20 +1130,21 @@ function Screen() {
     if (mixInputs.length === 0) return;
     const hex = labToHex(mixer.mix(mixInputs));
     setTestStrokes((prev) => {
-      // Scatter across the target band — random x within visible width,
-      // y in the lower half so they sit alongside or below the swoosh,
-      // ±28° rotation, 0.55–0.8 scale so a few can coexist without
-      // crowding. STROKE_HEIGHT_PT is the swoosh canvas height.
+      // Scatter across the target band — ±28° rotation, scale 2.75–4.0
+      // (≈5× the previous 0.55–0.80) so each test swatch reads as a real
+      // paint sample rather than a tiny streak. Position range tightened
+      // to keep the larger smears inside the swoosh, and we keep at most
+      // 3 stored so they don't overlap into mush.
       const ts = {
         id: `t-${Date.now()}-${Math.random().toFixed(3)}`,
         hex,
-        x: 50 + Math.random() * (DESIGN_W - 130),
-        y: 22 + Math.random() * (STROKE_HEIGHT_PT - 50),
+        x: 110 + Math.random() * (DESIGN_W - 220),
+        y: 36 + Math.random() * (STROKE_HEIGHT_PT - 90),
         rot: (Math.random() - 0.5) * 56,
-        scale: 0.55 + Math.random() * 0.25,
+        scale: 2.75 + Math.random() * 1.25,
       };
       const next = [...prev, ts];
-      return next.slice(-5); // keep the most recent 5
+      return next.slice(-3); // keep the most recent 3
     });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }, [phase, mixInputs, mixer]);
