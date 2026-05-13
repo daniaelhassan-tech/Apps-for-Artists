@@ -32,6 +32,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withDelay,
   withSpring,
@@ -328,6 +329,24 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
     transform: [{ translateY: (1 - enter.value) * 10 }],
   }));
 
+  // Swatch reveal: spring pop-in when swatchHex first appears, snap back to 0
+  // when it clears so the next commit gets a fresh pop instead of a fade.
+  const swatchEnter = useSharedValue(0);
+  useEffect(() => {
+    if (swatchHex) {
+      swatchEnter.value = 0;
+      swatchEnter.value = withSpring(1, { damping: 11, stiffness: 160, mass: 0.8 });
+    } else {
+      swatchEnter.value = 0;
+    }
+  }, [swatchHex, swatchEnter]);
+  const swatchOpacity = useDerivedValue(() => Math.min(1, Math.max(0, swatchEnter.value)));
+  const swatchTransform = useDerivedValue(() => [{ scale: 0.7 + swatchEnter.value * 0.3 }]);
+  const swatchScoreStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(1, Math.max(0, swatchEnter.value)),
+    transform: [{ scale: 0.7 + swatchEnter.value * 0.3 }],
+  }));
+
   // Target brush stroke asset — tight-cropped 567x163 RGBA, ~3.48:1.
   const brushImage = useImage(require('./assets/brushstroke-transparent2.png'));
   // Swatch shape applied when the player commits a mix via the palette knife.
@@ -379,35 +398,45 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
           </Rect>
         ) : null}
 
-        {/* PLAYER SWATCH (right side, only when player has committed a mix). */}
+        {/* PLAYER SWATCH (right side, only when player has committed a mix).
+            Wrapped in a Group so the spring pop-in animates the painted
+            swatch as a whole — scale origin sits at the swatch centroid. */}
         {swatchRgba && knifeImage && tintShader ? (
-          <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
-            <Shader
-              source={tintShader}
-              uniforms={{ paintColor: swatchRgba as unknown as number[] }}
-            >
-              <ImageShader
-                image={knifeImage}
-                fit="contain"
-                rect={{
-                  // Swatch stacks directly below the target, left edge aligned
-                  // (same x=-50), slight vertical overlap (y=85 vs target's
-                  // 0-107 range) so the two strokes read as parallel, tightly
-                  // stacked, easy to eyeball as a color comparison.
-                  x: -50,
-                  y: 85,
-                  width: STROKE_VIEWBOX_W * 0.485,
-                  height: STROKE_VIEWBOX_H * 0.485,
-                }}
-                tx="decal"
-                ty="decal"
-              />
-            </Shader>
-          </Rect>
+          <Group
+            opacity={swatchOpacity}
+            transform={swatchTransform}
+            origin={vec(-50 + (STROKE_VIEWBOX_W * 0.485) / 2, 85 + (STROKE_VIEWBOX_H * 0.485) / 2)}
+          >
+            <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
+              <Shader
+                source={tintShader}
+                uniforms={{ paintColor: swatchRgba as unknown as number[] }}
+              >
+                <ImageShader
+                  image={knifeImage}
+                  fit="contain"
+                  rect={{
+                    // Swatch stacks directly below the target, left edge aligned
+                    // (same x=-50), slight vertical overlap (y=85 vs target's
+                    // 0-107 range) so the two strokes read as parallel, tightly
+                    // stacked, easy to eyeball as a color comparison.
+                    x: -50,
+                    y: 85,
+                    width: STROKE_VIEWBOX_W * 0.485,
+                    height: STROKE_VIEWBOX_H * 0.485,
+                  }}
+                  tx="decal"
+                  ty="decal"
+                />
+              </Shader>
+            </Rect>
+          </Group>
         ) : null}
       </Canvas>
       {swatchScore !== null && swatchHex ? (
-        <Text style={styles.swatchScoreText}>{Math.round(swatchScore)}%</Text>
+        <Animated.Text style={[styles.swatchScoreText, swatchScoreStyle]}>
+          {Math.round(swatchScore)}%
+        </Animated.Text>
       ) : null}
     </Animated.View>
   );
