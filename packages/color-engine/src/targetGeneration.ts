@@ -4,7 +4,7 @@
  * Why this exists: targets in Apps for Artists are real-world colors, not a
  * fixed named-recipe catalog. Two operations are needed:
  *
- *   1. Generate a random target that is provably reachable from the 12 Golden
+ *   1. Generate a random target that is provably reachable from the 12 starter
  *      pigments. We do this by rolling a random recipe and mixing it through
  *      the engine — the result is achievable by construction, and the recipe
  *      that produced it is known by construction.

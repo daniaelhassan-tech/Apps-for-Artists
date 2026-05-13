@@ -1,12 +1,12 @@
 /**
- * Curated named target colors expressed as recipes against the 12 Golden
+ * Curated named target colors expressed as recipes against the 12 starter
  * pigments. The target hex shown to the player is computed by passing this
  * recipe through the active ColorMixer — so when we reveal the recipe to the
  * player, what they see really IS what makes that color.
  *
  * Ported from the design prototype (apps-for-artists/project/paint-data.js,
  * `NAMED_RECIPES_RAW`). 20 entries covering classic art-historical color
- * names that are reachable from the Golden Heavy Body Mixing Set.
+ * names that are reachable from the standard heavy-body mixing set.
  */
 
 export interface RecipePart {
