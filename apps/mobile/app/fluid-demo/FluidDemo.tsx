@@ -102,13 +102,17 @@ export function FluidDemo({ onExit }: Props) {
 
   return (
     <View style={styles.root} onLayout={onLayout}>
+      <FluidCanvas ref={engineRef} onReady={setDiagnostics} onFailure={setFailure} onFps={setFps} />
+      {/*
+       * GestureDetector targets a transparent overlay View — not FluidCanvas
+       * directly — because FluidCanvas's ref slot is occupied by the engine
+       * handle (useImperativeHandle), making the GLView's native ref
+       * unreachable for gesture attachment. Overlay sits on top of the canvas
+       * and captures all touches; UI elements above use pointerEvents="box-none"
+       * to keep their own taps working.
+       */}
       <GestureDetector gesture={panGesture}>
-        <FluidCanvas
-          ref={engineRef}
-          onReady={setDiagnostics}
-          onFailure={setFailure}
-          onFps={setFps}
-        />
+        <View style={StyleSheet.absoluteFill} />
       </GestureDetector>
 
       <View pointerEvents="box-none" style={styles.swatchRow}>
