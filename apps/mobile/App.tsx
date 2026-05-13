@@ -331,30 +331,53 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
     transform: [{ translateY: (1 - enter.value) * 10 }],
   }));
 
-  // Swatch reveal: ease-out-back pop-in when swatchHex first appears, snap
-  // back to 0 when it clears so the next commit gets a fresh pop.
-  // We drive a Skia *matrix* DerivedValue here — the `matrix` prop is the
-  // canonical, well-supported path for reactive transforms in Skia, whereas
-  // the `transform` array prop has had reactivity quirks across versions.
+  // Swatch reveal: a palette knife smears across the swoosh band, left to
+  // right, and paint trails behind it. The reveal itself is a clip rect
+  // whose right edge advances; a metallic-tinted knife sprite rides the
+  // leading edge. ease-out-cubic over 780ms — the knife decelerates near
+  // the end like an artist easing up at the end of a stroke.
   const swatchEnter = useSharedValue(0);
   useEffect(() => {
     if (swatchHex) {
       swatchEnter.value = 0;
-      swatchEnter.value = withTiming(1, { duration: 520, easing: Easing.out(Easing.back(1.4)) });
+      swatchEnter.value = withTiming(1, { duration: 780, easing: Easing.out(Easing.cubic) });
     } else {
       swatchEnter.value = 0;
     }
   }, [swatchHex, swatchEnter]);
-  const swatchOriginX = -50 + (STROKE_VIEWBOX_W * 0.485) / 2;
-  const swatchOriginY = 85 + (STROKE_VIEWBOX_H * 0.485) / 2;
-  const swatchMatrix = useDerivedValue(() => {
-    const s = 0.5 + swatchEnter.value * 0.5;
+  // Reveal clip — width grows from 0 to (swatch width + small overshoot)
+  // so the leading edge of the visible paint sweeps left → right.
+  const SWATCH_LEFT = -60;
+  const SWATCH_TOP = 82;
+  const SWATCH_PAINT_W = STROKE_VIEWBOX_W * 0.485 + 20;
+  const SWATCH_PAINT_H = STROKE_VIEWBOX_H * 0.485 + 12;
+  const swatchClip = useDerivedValue(() => ({
+    x: SWATCH_LEFT,
+    y: SWATCH_TOP,
+    width: SWATCH_PAINT_W * swatchEnter.value,
+    height: SWATCH_PAINT_H,
+  }));
+  // Riding knife sprite — travels at the clip's leading edge. Fades in at
+  // the very start and out at the very end so it doesn't pop on/off.
+  const KNIFE_RIDE_START_X = -40;
+  const KNIFE_RIDE_END_X = -40 + STROKE_VIEWBOX_W * 0.485;
+  const KNIFE_RIDE_Y = SWATCH_TOP + SWATCH_PAINT_H / 2;
+  const knifeRideMatrix = useDerivedValue(() => {
+    const t = swatchEnter.value;
+    const x = KNIFE_RIDE_START_X + (KNIFE_RIDE_END_X - KNIFE_RIDE_START_X) * t;
     const m = Skia.Matrix();
-    m.translate(swatchOriginX, swatchOriginY);
-    m.scale(s, s);
-    m.translate(-swatchOriginX, -swatchOriginY);
+    m.translate(x, KNIFE_RIDE_Y);
+    m.rotate(-0.18); // slight upward tilt — held like a tool
+    m.scale(0.34, 0.34);
     return m;
   });
+  const knifeRideOpacity = useDerivedValue(() => {
+    const t = swatchEnter.value;
+    if (t < 0.06) return t / 0.06;
+    if (t > 0.9) return Math.max(0, (1 - t) / 0.1);
+    return 1;
+  });
+  const KNIFE_TINT: readonly [number, number, number, number] = [0.62, 0.64, 0.7, 1];
   const swatchScoreStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, Math.max(0, swatchEnter.value)),
     transform: [{ scale: 0.5 + swatchEnter.value * 0.5 }],
@@ -464,10 +487,11 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
         </Group>
 
         {/* PLAYER SWATCH (right side, only when player has committed a mix).
-            Wrapped in a Group so the spring pop-in animates the painted
-            swatch as a whole — scale origin sits at the swatch centroid. */}
+            Wrapped in a Group whose `clip` rect grows left → right, so the
+            paint reveals as if a palette knife is dragging it across the
+            band. */}
         {swatchRgba && knifeImage && tintShader ? (
-          <Group opacity={swatchEnter} matrix={swatchMatrix}>
+          <Group clip={swatchClip}>
             <Rect x={0} y={0} width={STROKE_VIEWBOX_W} height={STROKE_VIEWBOX_H}>
               <Shader
                 source={tintShader}
@@ -477,14 +501,38 @@ function PaintBrush({ hex, swatchHex, swatchScore }: PaintBrushProps) {
                   image={knifeImage}
                   fit="contain"
                   rect={{
-                    // Swatch stacks directly below the target, left edge aligned
-                    // (same x=-50), slight vertical overlap (y=85 vs target's
-                    // 0-107 range) so the two strokes read as parallel, tightly
-                    // stacked, easy to eyeball as a color comparison.
                     x: -50,
                     y: 85,
                     width: STROKE_VIEWBOX_W * 0.485,
                     height: STROKE_VIEWBOX_H * 0.485,
+                  }}
+                  tx="decal"
+                  ty="decal"
+                />
+              </Shader>
+            </Rect>
+          </Group>
+        ) : null}
+
+        {/* RIDING KNIFE — metallic-tinted PaletteKnife sprite traveling at
+            the leading edge of the reveal. Same asset as the swatch shape
+            but smaller, tilted, and tinted steel-grey so it reads as the
+            tool, not paint. Only present during the active reveal. */}
+        {swatchRgba && knifeImage && tintShader ? (
+          <Group matrix={knifeRideMatrix} opacity={knifeRideOpacity}>
+            <Rect x={-STAMP_W / 2} y={-STAMP_H / 2} width={STAMP_W * 3} height={STAMP_H * 3}>
+              <Shader
+                source={tintShader}
+                uniforms={{ paintColor: KNIFE_TINT as unknown as number[] }}
+              >
+                <ImageShader
+                  image={knifeImage}
+                  fit="contain"
+                  rect={{
+                    x: -STAMP_W / 2,
+                    y: -STAMP_H / 2,
+                    width: STAMP_W * 3,
+                    height: STAMP_H * 3,
                   }}
                   tx="decal"
                   ty="decal"
