@@ -2,11 +2,10 @@
   "name": "@afa/staging",
   "version": "0.0.0",
   "private": true,
-  "description": "Staging build of the mobile app for web — exports a static HTML bundle from the latest workspace packages so you can test before promoting to a real build.",
+  "description": "Staging build of the mobile app for web. Produces a single self-contained `website.html` from the latest workspace packages, with a live-reload dev loop.",
   "scripts": {
-    "build": "pnpm --filter @afa/mobile exec expo export --platform web --output-dir ../staging/dist",
-    "serve": "npx -y serve@14 dist -l 4173",
-    "start": "pnpm build && pnpm serve",
-    "clean": "rm -rf dist"
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev.mjs",
+    "clean": "rm -rf dist website.html"
   }
 }

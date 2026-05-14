@@ -1,65 +1,96 @@
 # Staging
 
-A static-HTML build of the mobile app, produced from whatever is currently checked out
-in this monorepo. Every workspace package (`@afa/fluid-engine`, `@afa/color-engine`,
-`@afa/paint-data`, `@afa/game-shell`, the mobile app's UI) is bundled in via React
-Native Web. No code is copied; it's the production code path, just shipped to a browser.
+A self-contained, single-file build of the mobile app for the browser. Every
+workspace package (`@afa/fluid-engine`, `@afa/color-engine`, `@afa/paint-data`,
+`@afa/game-shell`) and the mobile app's UI are bundled together via React
+Native Web through the **production import graph** — no code duplication.
 
-Use this to:
+The artifact is **one file:** `apps/staging/website.html`. Open it directly
+or upload it anywhere.
 
-- Test the latest of every component in one place before pushing to a real build.
-- Share a link with collaborators by serving `dist/` from any static host.
-- Iterate on shader / engine / UI tuning with the actual production import graph.
+## The two commands
 
-## One-command workflow
+### `pnpm -F @afa/staging build`
 
-From the repo root:
-
-```sh
-# Get the latest main and refresh deps.
-git fetch origin
-git checkout main
-git pull --ff-only origin main
-pnpm install
-
-# Build + serve. Opens at http://localhost:4173/
-pnpm -F @afa/staging start
-```
-
-## Build only (no server)
+One-shot. Runs `expo export`, then inlines the JS bundle into a single
+self-contained `website.html`.
 
 ```sh
 pnpm -F @afa/staging build
-# Output: apps/staging/dist/index.html (open it directly, or host it anywhere)
+open apps/staging/website.html        # or upload to any static host
 ```
 
-The resulting `dist/` directory is fully static — drop it into Netlify, Vercel,
-GitHub Pages, S3, anything. No server-side code.
+### `pnpm -F @afa/staging dev`
 
-## What you'll see
+Live loop. Same build, plus:
 
-Right now the mobile app boots into the fluid-sim demo (the `ENTRY = 'fluid'`
-constant in `apps/mobile/App.tsx`). You'll see the WebGL2 fluid canvas, the
-pigment palette, and an HUD with `WebGL2 RGBA16F · sim … · dye … · NN fps · web`.
+- watches `apps/mobile/`, `packages/*/src/`, and `modes/` for changes,
+- rebuilds `website.html` on save (debounced 250 ms),
+- serves it at `http://localhost:4173/` with a 1-second auto-reload poll,
+  so the browser refreshes itself after each rebuild.
 
-The Skia color-match path is **not** currently web-compatible — `@shopify/react-native-skia`
-needs a `<WithSkiaWeb>` wrapper that hasn't been added. Flipping `ENTRY` to `'skia'`
-will produce a black screen on web until that's done. Stick with `'fluid'` for staging.
-
-## Why this folder exists separately
-
-`apps/staging` is _just_ a build pipeline — it has no source code of its own. The
-mobile app is the source of truth; this package only contains the script that
-exports it for the browser. Keeping it isolated means:
-
-- The mobile app's `package.json` doesn't grow scripts that don't belong there.
-- The staging build artifact has its own gitignored `dist/` so it can't accidentally
-  leak into the mobile app's working tree.
-- Future staging targets (a different entry point, a different render mode) can
-  live here without touching `apps/mobile`.
-
-## Clean
+Edit a shader in `packages/fluid-engine/src/shaders.ts`, save, glance at the
+tab — the new build is on screen in ~10 s.
 
 ```sh
-pnpm -F @afa/staging clean
+pnpm -F @afa/staging dev
+# → http://localhost:4173/
 ```
+
+Set a different port with `STAGING_PORT=5000 pnpm -F @afa/staging dev`.
+
+## What gets bundled
+
+The mobile app's `App.tsx` is the entry point, and right now it boots into
+the fluid-sim demo (`ENTRY = 'fluid'`). Everything imported through that
+graph is in the bundle:
+
+- `@afa/fluid-engine` — shaders, simulation step, `<FluidCanvas>`
+- `@afa/color-engine` — `SubtractiveMixer`, `pickRandomAchievableTarget`, `nameForHex`, hint logic
+- `@afa/paint-data` — pigment palette, reflectance curves
+- `@afa/game-shell` — `GameMode` contract (used by future modes)
+- `apps/mobile/app/fluid-demo` — gesture handling, palette UI
+
+If you edit any of those, the dev loop picks it up.
+
+## What does NOT work yet
+
+The Skia color-match path (`ENTRY = 'skia'` in `App.tsx`) renders black on
+web because `@shopify/react-native-skia` needs a `<WithSkiaWeb>` wrapper that
+hasn't been added. Keep `ENTRY = 'fluid'` for staging.
+
+## Promotion to prod
+
+This package has no production deployment of its own. The intended flow:
+
+1. Iterate locally with `pnpm -F @afa/staging dev`.
+2. When the branch is good, push and open a PR (CI runs typecheck + tests).
+3. Merging the PR to `main` is the promotion to "prod" — the mobile build
+   pipeline produces the actual app store artifact from `main`.
+
+`website.html` itself is gitignored — it's a build output, not source.
+
+## Files
+
+```
+apps/staging/
+├── package.json
+├── README.md           (this file)
+├── .gitignore
+├── scripts/
+│   ├── build.mjs       (one-shot: expo export → inline → website.html)
+│   └── dev.mjs         (watch + rebuild + serve with auto-reload)
+├── dist/               (intermediate expo output; gitignored)
+└── website.html        (THE artifact; gitignored)
+```
+
+## Troubleshooting
+
+- **"website.html not built yet"** — first build is still running; wait a few
+  seconds and refresh.
+- **Bundle is large** (~2 MB) — that's the full React Native Web + Skia
+  runtime + your packages, inlined. For a host that supports compression
+  (Netlify/Vercel/Cloudflare), gzip cuts it to ~500 KB.
+- **macOS file watcher misses changes** — Node's recursive `fs.watch` is
+  reliable on macOS but tracks individual files. If a save isn't detected,
+  touch the file again, or restart `pnpm dev`.

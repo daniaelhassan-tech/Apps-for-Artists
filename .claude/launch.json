@@ -10,7 +10,7 @@
     {
       "name": "staging",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["-F", "@afa/staging", "serve"],
+      "runtimeArgs": ["-F", "@afa/staging", "dev"],
       "port": 4173
     }
   ]
