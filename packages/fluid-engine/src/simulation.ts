@@ -21,6 +21,7 @@ import {
   baseVertexShader,
   clearShader,
   curlShader,
+  diffusionShader,
   displayShader,
   divergenceShader,
   gradientSubtractShader,
@@ -67,6 +68,7 @@ export class FluidSimulation {
   private clearProgram!: ProgramHandle;
   private splatProgram!: ProgramHandle; // velocity splat (additive)
   private paintProgram!: ProgramHandle; // dye splat (wet-on-wet mix)
+  private diffusionProgram!: ProgramHandle; // dye diffusion (pigment homogenization)
   private advectionProgram!: ProgramHandle;
   private divergenceProgram!: ProgramHandle;
   private curlProgram!: ProgramHandle;
@@ -131,6 +133,7 @@ export class FluidSimulation {
     const fsClear = compileShader(gl, gl.FRAGMENT_SHADER, clearShader);
     const fsSplat = compileShader(gl, gl.FRAGMENT_SHADER, splatShader);
     const fsPaint = compileShader(gl, gl.FRAGMENT_SHADER, paintSplatShader);
+    const fsDiffuse = compileShader(gl, gl.FRAGMENT_SHADER, diffusionShader);
     const fsAdvect = compileShader(gl, gl.FRAGMENT_SHADER, advectionShader, manualFilter);
     const fsDiv = compileShader(gl, gl.FRAGMENT_SHADER, divergenceShader);
     const fsCurl = compileShader(gl, gl.FRAGMENT_SHADER, curlShader);
@@ -142,6 +145,7 @@ export class FluidSimulation {
     this.clearProgram = createProgram(gl, vs, fsClear);
     this.splatProgram = createProgram(gl, vs, fsSplat);
     this.paintProgram = createProgram(gl, vs, fsPaint);
+    this.diffusionProgram = createProgram(gl, vs, fsDiffuse);
     this.advectionProgram = createProgram(gl, vs, fsAdvect);
     this.divergenceProgram = createProgram(gl, vs, fsDiv);
     this.curlProgram = createProgram(gl, vs, fsCurl);
@@ -229,10 +233,21 @@ export class FluidSimulation {
     const dx = s.dx * this.config.SPLAT_FORCE;
     const dy = -s.dy * this.config.SPLAT_FORCE; // flip dy with y
 
+    // Stroke direction (unit vector in vUv space). Y is flipped to match the
+    // shader's coordinate system where the splat point was also Y-flipped.
+    // Zero direction (taps) → shader falls back to circular stamp.
+    const segLen = Math.hypot(s.dx, s.dy);
+    const dirX = segLen > 1e-6 ? s.dx / segLen : 0;
+    const dirY = segLen > 1e-6 ? -s.dy / segLen : 0;
+
     // Velocity: additive splat — forces stack naturally, gated by yield stress.
     // Both brush and knife inject velocity; only the dye step is gated by addDye.
+    // Knife mode (addDye=false): velocity splat uses anisotropic blade shape AND
+    // is gated by dye alpha so the knife can only push existing paint.
+    const knifeMode = addDye ? 0.0 : 1.0;
     this.splatProgram.bind();
     gl.uniform1i(this.splatProgram.uniforms.uTarget, this.velocity.read.attach(0));
+    gl.uniform1i(this.splatProgram.uniforms.uDye, this.dye.read.attach(1));
     gl.uniform1f(this.splatProgram.uniforms.aspectRatio, this.aspectRatio);
     gl.uniform2f(this.splatProgram.uniforms.point, fx, fy);
     gl.uniform3f(this.splatProgram.uniforms.color, dx, dy, 0.0);
@@ -241,17 +256,12 @@ export class FluidSimulation {
       correctRadius(this.config.SPLAT_RADIUS / 100.0, this.aspectRatio),
     );
     gl.uniform1f(this.splatProgram.uniforms.uYieldStress, this.config.YIELD_STRESS);
+    gl.uniform1f(this.splatProgram.uniforms.uKnifeMode, knifeMode);
+    gl.uniform2f(this.splatProgram.uniforms.uStrokeDir, dirX, dirY);
     this.blit(this.velocity.write);
     this.velocity.swap();
 
     if (!addDye) return;
-
-    // Stroke direction (unit vector in vUv space). Y is flipped to match the
-    // shader's coordinate system where the splat point was also Y-flipped.
-    // Zero direction (taps) → shader falls back to circular stamp.
-    const segLen = Math.hypot(s.dx, s.dy);
-    const dirX = segLen > 1e-6 ? s.dx / segLen : 0;
-    const dirY = segLen > 1e-6 ? -s.dy / segLen : 0;
 
     // Dye: wet-on-wet paint splat — covers and mixes, never accumulates to white.
     this.paintProgram.bind();
@@ -327,7 +337,12 @@ export class FluidSimulation {
   /**
    * Advance the simulation by `dt` seconds. Mirrors Dobryakov's step():
    * curl → vorticity → divergence → clear → pressure (Jacobi) → grad-subtract
-   * → advect velocity → advect dye.
+   * → advect velocity → advect dye → diffuse dye.
+   *
+   * Diffusion is the engine's added step: a per-frame forward-Euler heat
+   * pass on the dye field so two pigments at adjacent pixels chemically
+   * homogenize when stirred, instead of just being transported along
+   * velocity streamlines forever.
    */
   step(dt: number): void {
     if (this.initialFailureReason != null) return;
@@ -395,20 +410,20 @@ export class FluidSimulation {
     this.blit(velocity.write);
     velocity.swap();
 
-    // 7. Advect velocity
+    // 7. Advect velocity. Standard semi-Lagrangian advection (uStickyAlpha=0).
+    // dyeTexelSize is now always needed: the shader does manual alpha-weighted
+    // bilinear sampling regardless of hardware filter support.
     this.advectionProgram.bind();
     gl.uniform2f(
       this.advectionProgram.uniforms.texelSize,
       velocity.texelSizeX,
       velocity.texelSizeY,
     );
-    if (!this.caps.supportLinearFiltering) {
-      gl.uniform2f(
-        this.advectionProgram.uniforms.dyeTexelSize,
-        velocity.texelSizeX,
-        velocity.texelSizeY,
-      );
-    }
+    gl.uniform2f(
+      this.advectionProgram.uniforms.dyeTexelSize,
+      velocity.texelSizeX,
+      velocity.texelSizeY,
+    );
     const velocityId = velocity.read.attach(0);
     gl.uniform1i(this.advectionProgram.uniforms.uVelocity, velocityId);
     gl.uniform1i(this.advectionProgram.uniforms.uSource, velocityId);
@@ -417,19 +432,31 @@ export class FluidSimulation {
     // Shear-thin ONLY on velocity advection. Applying it to dye would
     // dissolve color when motion slows. See README for the rationale.
     gl.uniform1f(this.advectionProgram.uniforms.uShearThin, config.SHEAR_THIN);
+    gl.uniform1f(this.advectionProgram.uniforms.uStickyAlpha, 0.0);
     this.blit(velocity.write);
     velocity.swap();
 
-    // 8. Advect dye
-    if (!this.caps.supportLinearFiltering) {
-      gl.uniform2f(this.advectionProgram.uniforms.dyeTexelSize, dye.texelSizeX, dye.texelSizeY);
-    }
+    // 8. Advect dye. Sticky alpha (uStickyAlpha=1) so paint covers canvas:
+    // alpha can only grow via advection, never shrink; bare canvas can never
+    // displace paint. Dragged paint smears over previously-bare pixels.
+    gl.uniform2f(this.advectionProgram.uniforms.dyeTexelSize, dye.texelSizeX, dye.texelSizeY);
     gl.uniform1i(this.advectionProgram.uniforms.uVelocity, velocity.read.attach(0));
     gl.uniform1i(this.advectionProgram.uniforms.uSource, dye.read.attach(1));
     gl.uniform1f(this.advectionProgram.uniforms.dissipation, config.DENSITY_DISSIPATION);
     gl.uniform1f(this.advectionProgram.uniforms.uShearThin, 0.0);
+    gl.uniform1f(this.advectionProgram.uniforms.uStickyAlpha, 1.0);
     this.blit(dye.write);
     dye.swap();
+
+    // 9. Diffuse dye. Skip when rate is 0 so consumers can opt out cheaply.
+    if (config.DIFFUSION_RATE > 0) {
+      this.diffusionProgram.bind();
+      gl.uniform2f(this.diffusionProgram.uniforms.texelSize, dye.texelSizeX, dye.texelSizeY);
+      gl.uniform1i(this.diffusionProgram.uniforms.uSource, dye.read.attach(0));
+      gl.uniform1f(this.diffusionProgram.uniforms.uRate, config.DIFFUSION_RATE);
+      this.blit(dye.write);
+      dye.swap();
+    }
   }
 
   /**
