@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mobile-web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["-F", "@afa/mobile", "web", "--", "--port", "8081"],
+      "port": 8081
+    },
+    {
+      "name": "staging",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["-F", "@afa/staging", "dev"],
+      "port": 4173
+    }
+  ]
+}

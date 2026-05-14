@@ -1,0 +1,11 @@
+{
+  "name": "@afa/staging",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Staging build of the mobile app for web. Produces a single self-contained `website.html` from the latest workspace packages, with a live-reload dev loop.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev.mjs",
+    "clean": "rm -rf dist website.html"
+  }
+}
