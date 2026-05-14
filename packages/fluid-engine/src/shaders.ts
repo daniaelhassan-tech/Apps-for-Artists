@@ -481,18 +481,28 @@ void main () {
   vec4 dye = texture2D(uTexture, vUv);
   vec3 c = dye.rgb;
 
+  // Two fake-normal sources, each used for what it's good at:
+  //   ALPHA gradient → diffuse rim shading. Alpha is uniform (≈1) inside the
+  //     painted body and drops to 0 at the outer boundary, so this only
+  //     darkens where paint meets bare canvas — NOT every internal RGB color
+  //     transition. (Using RGB gradients for shading produced "dark rivers"
+  //     through stirred paint wherever two colors met inside the body.)
+  //   RGB gradient → specular highlights. Internal color swirls still catch
+  //     glossy shine on their contours, preserving the wet-look depth.
+  float la = texture2D(uTexture, vL).a;
+  float ra = texture2D(uTexture, vR).a;
+  float ta = texture2D(uTexture, vT).a;
+  float ba = texture2D(uTexture, vB).a;
+  vec3 nAlpha = normalize(vec3(ra - la, ta - ba, length(texelSize)));
+
   vec3 lc = texture2D(uTexture, vL).rgb;
   vec3 rc = texture2D(uTexture, vR).rgb;
   vec3 tc = texture2D(uTexture, vT).rgb;
   vec3 bc = texture2D(uTexture, vB).rgb;
+  vec3 nRgb = normalize(vec3(length(rc) - length(lc), length(tc) - length(bc), length(texelSize)));
 
-  float dx = length(rc) - length(lc);
-  float dy = length(tc) - length(bc);
-
-  vec3 n = normalize(vec3(dx, dy, length(texelSize)));
   vec3 l = vec3(0.0, 0.0, 1.0);
-
-  float diffuse = clamp(dot(n, l) + 0.7, 0.7, 1.0);
+  float diffuse = clamp(dot(nAlpha, l) + 0.7, 0.7, 1.0);
   float shaded = mix(1.0, diffuse, uShading);
   c *= shaded;
 
@@ -506,7 +516,7 @@ void main () {
   vec3 lightDir = normalize(vec3(0.4, -0.4, 1.0));
   vec3 viewDir  = vec3(0.0, 0.0, 1.0);
   vec3 hVec     = normalize(lightDir + viewDir);
-  float spec    = pow(max(dot(n, hVec), 0.0), 60.0);
+  float spec    = pow(max(dot(nRgb, hVec), 0.0), 60.0);
   float specGate = smoothstep(0.7, 0.95, dye.a);
   c += vec3(spec) * uSheen * specGate;
 
