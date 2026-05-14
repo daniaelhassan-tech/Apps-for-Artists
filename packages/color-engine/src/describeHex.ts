@@ -61,7 +61,10 @@ export function describeHex(hex: string): string {
   }
 
   // Lower-chroma warm hues read as brown/olive, not red/orange/yellow.
-  if (C < 48 && L < 60) {
+  // The L<50 cap is deliberate: above that the color is light enough to
+  // still read as its hue family (e.g. dusty rose stays a pale red, not a
+  // brown). The previous L<60 cap was eating dusty-rose / mauve hexes.
+  if (C < 48 && L < 50) {
     if (family === 'red' || family === 'orange') {
       family = 'brown';
       center = 35;
@@ -69,6 +72,13 @@ export function describeHex(hex: string): string {
       family = 'olive';
       center = 85;
     }
+  }
+
+  // Light, low-chroma red/orange → rose, not "muted red" / "muted orange".
+  // Covers the dusty-rose / mauve / blush range that artists reach for.
+  if ((family === 'red' || family === 'orange') && C < 30 && L >= 55) {
+    family = 'rose';
+    center = 8;
   }
 
   const tilt = ((h - center + 540) % 360) - 180; // signed (-180..180)

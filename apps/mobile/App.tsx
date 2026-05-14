@@ -4,7 +4,7 @@ import {
   nameForHex,
   pickRandomAchievableTarget,
   SubtractiveMixer,
-  suggestHint,
+  suggestHintForMix,
   type MixInput,
   type RandomTarget,
 } from '@afa/color-engine';
@@ -1221,7 +1221,7 @@ function Screen() {
     const lab = mixer.mix(mixInputs);
     const newSwatchHex = labToHex(lab);
     const score = mixer.score(targetLab, lab);
-    const nextHint = suggestHint(target.hex, newSwatchHex);
+    const nextHint = suggestHintForMix(target.hex, target.recipe, mixInputs, mixer);
     // Phase 1 (0 → STIR_DURATION_MS): mix-area stamps curve toward center
     // and blend their colors toward the final hex. swatchedHex stays null
     // so the swoosh-band reveal does NOT fire yet.
