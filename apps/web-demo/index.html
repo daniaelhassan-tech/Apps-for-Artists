@@ -148,16 +148,20 @@
       <input type="range" id="r-radius" min="0.03" max="0.4" step="0.01" value="0.18" />
     </div>
     <div class="control-row">
-      <label>brush shape (0 = round · 1 = knife) <span class="val" id="v-brush">0.60</span></label>
-      <input type="range" id="r-brush" min="0" max="1" step="0.05" value="0.6" />
+      <label>diffusion (pigment homogenization) <span class="val" id="v-diffusion">0.04</span></label>
+      <input type="range" id="r-diffusion" min="0" max="0.15" step="0.005" value="0.04" />
     </div>
     <div class="control-row">
-      <label>splat force (drag) <span class="val" id="v-force">4600</span></label>
-      <input type="range" id="r-force" min="0" max="10000" step="100" value="4600" />
+      <label>brush shape (0 = round · 1 = knife) <span class="val" id="v-brush">1.00</span></label>
+      <input type="range" id="r-brush" min="0" max="1" step="0.05" value="1.0" />
     </div>
     <div class="control-row">
-      <label>velocity dissipation (stickiness) <span class="val" id="v-veldiss">5.2</span></label>
-      <input type="range" id="r-veldiss" min="0" max="12" step="0.1" value="5.2" />
+      <label>splat force (drag) <span class="val" id="v-force">2300</span></label>
+      <input type="range" id="r-force" min="0" max="10000" step="100" value="2300" />
+    </div>
+    <div class="control-row">
+      <label>velocity dissipation (stickiness) <span class="val" id="v-veldiss">2.5</span></label>
+      <input type="range" id="r-veldiss" min="0" max="12" step="0.1" value="2.5" />
     </div>
     <div class="control-row">
       <label>shading (sunlight) <span class="val" id="v-shading">1.00</span></label>
@@ -225,17 +229,18 @@ const CONFIG = {
   SIM_RESOLUTION: 512,
   DYE_RESOLUTION: 1024,
   DENSITY_DISSIPATION: 0,
-  VELOCITY_DISSIPATION: 5.2,
+  VELOCITY_DISSIPATION: 2.5,
   PRESSURE: 0.8,
   PRESSURE_ITERATIONS: 20,
   CURL: 0,
   SPLAT_RADIUS: 0.18,
-  SPLAT_FORCE: 4600,
+  SPLAT_FORCE: 2300,
 };
 let SPLAT_INTENSITY = 1.0;
 const SPLAT_SPACING = 0.005;
 let SHADING_STRENGTH = 1.0;
 let MIX_STRENGTH = 0.15;
+let DIFFUSION_RATE = 0.04; // per-frame heat-step on dye; 0 disables
 
 let SHEAR_THIN = 0;
 let YIELD_STRESS = 0;
@@ -243,7 +248,7 @@ let YIELD_STRESS = 0;
 let TOOL = 'brush';
 let EDGE_CLARITY = 1.0;
 let WET_SHEEN = 0.2;
-let BRUSH_SHAPE = 0.6;          // 0 = round Gaussian stamp, 1 = elongated brush/knife stamp
+let BRUSH_SHAPE = 1.0;          // 0 = round Gaussian stamp, 1 = elongated brush/knife stamp
 
 let IDLE_FREEZE_MS = 200;
 
@@ -309,26 +314,57 @@ const SHADERS = {
     uniform sampler2D uTexture;
     uniform float value;
     void main () { gl_FragColor = value * texture2D(uTexture, vUv); }`,
+  // Velocity splat. Shape and gating depend on the tool:
+  //
+  //   uKnifeMode = 0 (brush): circular Gaussian, no gate. Velocity injected
+  //     everywhere within radius (the brush carries paint into bare canvas).
+  //   uKnifeMode = 1 (knife): anisotropic super-ellipse (narrow along motion,
+  //     wider perpendicular, rounded-rect P=8) AND gated by dye alpha at the
+  //     affected pixel. The knife only pushes paint where paint exists — it
+  //     can't shove bare canvas around, and its "blade" is a straight edge
+  //     pulling perpendicular to motion (not a round bubble).
   splat: `
     precision highp float;
     precision highp sampler2D;
     varying vec2 vUv;
     uniform sampler2D uTarget;
+    uniform sampler2D uDye;        // for knife gating
     uniform float aspectRatio;
     uniform vec3 color;
     uniform vec2 point;
     uniform float radius;
-    uniform float uYieldStress; // Bingham plastic: minimum force magnitude
-                                // required to move paint. Below this, the
-                                // velocity field doesn't update at all.
+    uniform float uYieldStress;
+    uniform float uKnifeMode;      // 0 = brush, 1 = knife
+    uniform vec2 uStrokeDir;       // unit vector of motion; zero for tap
     void main () {
       vec2 p = vUv - point.xy;
       p.x *= aspectRatio;
-      // Hard yield threshold — real Bingham plastics snap rigid → flowing,
-      // not a smooth ramp. step() reproduces that.
+
+      // Shape: brush = round Gaussian, knife = anisotropic super-ellipse
+      // when moving (collapses to circular for taps even in knife mode).
+      float dirLen = length(uStrokeDir);
+      float aniso = step(0.001, dirLen) * uKnifeMode;
+      vec2 dir = dirLen > 0.001 ? uStrokeDir / dirLen : vec2(1.0, 0.0);
+      vec2 perp = vec2(-dir.y, dir.x);
+      float along  = dot(p, dir);
+      float across = dot(p, perp);
+      float halfAlong  = sqrt(radius / mix(1.0, 3.0, aniso));
+      float halfAcross = sqrt(radius / mix(1.0, 0.6, aniso));
+      float u = abs(along) / halfAlong;
+      float v = abs(across) / halfAcross;
+      float P = mix(2.0, 8.0, aniso);
+      float d = pow(u, P) + pow(v, P);
+      float density = exp(-d);
+
+      // Bingham yield threshold (snap rigid → flowing).
       float forceMag = length(color.xy);
       float yield = step(uYieldStress, forceMag);
-      vec3 splat = exp(-dot(p, p) / radius) * color * yield;
+
+      // Knife gate: only push paint where paint exists. Brush gate = 1.
+      float dyeAlphaHere = texture2D(uDye, vUv).a;
+      float gate = mix(1.0, step(0.1, dyeAlphaHere), uKnifeMode);
+
+      vec3 splat = density * color * yield * gate;
       vec3 base = texture2D(uTarget, vUv).xyz;
       gl_FragColor = vec4(base + splat, 1.0);
     }`,
@@ -404,28 +440,75 @@ const SHADERS = {
       vec3 wetMix = pow(max(effectiveBase, vec3(0.001)), vec3(1.0 - uMixStrength))
                   * pow(max(color,         vec3(0.001)), vec3(uMixStrength));
 
-      // Hue-preserving HDR cap. Splat color * SPLAT_INTENSITY can exceed 1.0
-      // per channel; we scale by max channel so the splat saturates to pure
-      // pigment, not white.
-      float mw = max(max(wetMix.r, wetMix.g), wetMix.b);
-      wetMix = wetMix / max(mw, 1.0);
+      // Per-channel clamp to [0, 1]. Previously this divided by max channel
+      // to preserve hue ratios, but that desaturated the whole pixel when
+      // only one channel went over 1.0 — a hidden side-effect if
+      // SPLAT_INTENSITY is ever raised above 1.0. For uMixStrength in [0,1]
+      // with inputs in [0,1] this is a no-op (geometric mean stays ≤ 1).
+      wetMix = clamp(wetMix, vec3(0.0), vec3(1.0));
 
-      // Separate "WHERE does this splat affect" from "WHAT does it deposit".
-      // updateStrength is a sharp anti-aliased mask derived from density —
-      // outside the splat (density ≈ 0), updateStrength is 0 and the pixel
-      // is preserved unchanged. Inside the splat, updateStrength is 1 and
-      // we replace with wetMix (full pigment, not density-faded). The thin
-      // smoothstep band gives an anti-aliased edge.
+      // Spatial mask: sharp anti-aliased disc, gives the smooth alpha edge.
+      float spatialMask = smoothstep(0.02, 0.15, density);
+      // Binary RGB gate: only modify RGB where the splat actually hits.
+      // Outside the splat, RGB is preserved untouched. Inside, RGB is
+      // fully written at perFrameRate (NOT scaled by spatialMask) so the
+      // dye buffer stores UNPREMULTIPLIED color across the splat area.
       //
-      // Previous formulation was leaking wetMix into the WHOLE texture
-      // because mix(wetMix, base, 0) = wetMix when wetness=0 — that wrote
-      // the active color across every pixel, making the background appear
-      // to change color when switching swatches.
-      float updateStrength = smoothstep(0.02, 0.15, density);
-      vec3 resultRgb = mix(base, wetMix, updateStrength);
-      float resultA = max(wetness, updateStrength);
+      // Why this matters: the display shader premultiplies at output
+      // (rgb * a). If the splat also stored premultiplied RGB (by mixing
+      // with spatialMask), we'd end up with rgb * a * spatialMask — a
+      // double multiplication that produced a visible "black band" of
+      // dimmer paint at the alpha-feather edge. With unpremultiplied
+      // storage, advection / diffusion / display all agree on the format.
+      float rgbGate = step(0.01, spatialMask);
+
+      // Per-frame mixing rate. On bare canvas (wetness=0) new pigment
+      // deposits at full strength. On already-painted pixels (wetness=1)
+      // the rate is capped so repeated splats asymptote to wetMix rather
+      // than compounding toward pure color (the "top color pushes over"
+      // bug from B1).
+      float wetRate = 0.06;
+      float perFrameRate = mix(1.0, wetRate, wetness);
+      vec3 resultRgb = mix(base, wetMix, perFrameRate * rgbGate);
+      // Alpha (paint presence) ramps to 1 inside the splat with the
+      // smooth spatialMask edge — independent of the RGB mixing rate.
+      float resultA = max(wetness, spatialMask);
 
       gl_FragColor = vec4(resultRgb, resultA);
+    }`,
+  // Dye diffusion: forward-Euler step of the heat equation on the dye field.
+  // Each frame, every pixel moves a small fraction toward the average of its
+  // 4 neighbors. Without this pass, advection alone transports pigments along
+  // the velocity field but two adjacent colors never homogenize chemically —
+  // you can swirl them forever and they stay distinct streaks. With diffusion,
+  // stirring eventually produces a true mixed color (real paint behavior).
+  //
+  // Diffuses RGB AND alpha together so the "paint presence" signal stays
+  // consistent with the color it represents.
+  diffusion: `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;
+    uniform sampler2D uSource;
+    uniform float uRate; // 0 = no diffusion, ~0.04 = visible-but-gentle
+    // RGB-only alpha-weighted diffusion. Adjacent painted colors homogenize
+    // chemically (RGB averages toward the alpha-weighted neighbor mean).
+    // Bare-canvas neighbors contribute zero so painted edges don't darken.
+    // Alpha is never modified — paint presence cannot grow or shrink via
+    // diffusion. Canvas is static; only velocity-driven advection can move
+    // paint into new territory.
+    void main () {
+      vec4 c = texture2D(uSource, vUv);
+      vec4 l = texture2D(uSource, vL);
+      vec4 r = texture2D(uSource, vR);
+      vec4 t = texture2D(uSource, vT);
+      vec4 b = texture2D(uSource, vB);
+      float totalW = l.a + r.a + t.a + b.a;
+      vec3 weightedRgb = l.rgb * l.a + r.rgb * r.a + t.rgb * t.a + b.rgb * b.a;
+      vec3 neighborRgb = totalW > 0.001 ? weightedRgb / totalW : c.rgb;
+      vec3 resultRgb = mix(c.rgb, neighborRgb, uRate * c.a);
+      gl_FragColor = vec4(resultRgb, c.a);
     }`,
   advection: `
     precision highp float;
@@ -437,11 +520,14 @@ const SHADERS = {
     uniform vec2 dyeTexelSize;
     uniform float dt;
     uniform float dissipation;
-    uniform float uShearThin; // Non-Newtonian drag bonus: extra dissipation
-                              // added when local velocity is LOW (shear-
-                              // thinning paint thickens at rest, flows when
-                              // stirred). 0 = pure Newtonian (no bonus).
-    vec4 bilerp (sampler2D sam, vec2 uv, vec2 tsize) {
+    uniform float uShearThin;
+    uniform float uStickyAlpha;  // 0 = standard advection (velocity), 1 = sticky (dye)
+
+    // Alpha-weighted bilinear sampler. Bare-canvas taps (alpha=0) contribute
+    // zero to RGB so "bare = absence" instead of "bare = black paint."
+    // For velocity sampling (RG textures with implicit alpha=1), behaves
+    // identically to a standard bilerp.
+    vec4 bilerpAW (sampler2D sam, vec2 uv, vec2 tsize) {
       vec2 st = uv / tsize - 0.5;
       vec2 iuv = floor(st);
       vec2 fuv = fract(st);
@@ -449,23 +535,40 @@ const SHADERS = {
       vec4 b = texture2D(sam, (iuv + vec2(1.5, 0.5)) * tsize);
       vec4 c = texture2D(sam, (iuv + vec2(0.5, 1.5)) * tsize);
       vec4 d = texture2D(sam, (iuv + vec2(1.5, 1.5)) * tsize);
-      return mix(mix(a, b, fuv.x), mix(c, d, fuv.x), fuv.y);
+      float wa = (1.0 - fuv.x) * (1.0 - fuv.y);
+      float wb = fuv.x         * (1.0 - fuv.y);
+      float wc = (1.0 - fuv.x) * fuv.y;
+      float wd = fuv.x         * fuv.y;
+      float ea = wa * a.a, eb = wb * b.a, ec = wc * c.a, ed = wd * d.a;
+      float totalA = ea + eb + ec + ed;
+      vec3 rgb = totalA > 0.001
+        ? (a.rgb * ea + b.rgb * eb + c.rgb * ec + d.rgb * ed) / totalA
+        : vec3(0.0);
+      float alpha = wa * a.a + wb * b.a + wc * c.a + wd * d.a;
+      return vec4(rgb, alpha);
     }
     void main () {
-    #ifdef MANUAL_FILTERING
-      vec2 coord = vUv - dt * bilerp(uVelocity, vUv, texelSize).xy * texelSize;
-      vec4 result = bilerp(uSource, coord, dyeTexelSize);
-    #else
-      vec2 coord = vUv - dt * texture2D(uVelocity, vUv).xy * texelSize;
-      vec4 result = texture2D(uSource, coord);
-    #endif
-      // Shear-thinning: sample local velocity magnitude. Below the "thin
-      // threshold" (~200 velocity units), apply full bonus drag — paint
-      // feels viscous and stuck. Above the threshold, no bonus — paint
-      // flows freely. The 1 - smoothstep gives a clear transition you can
-      // feel by varying stroke speed, rather than the gentle exp falloff
-      // that was getting drowned out by base dissipation.
-      float speed = length(texture2D(uVelocity, vUv).xy);
+      vec2 velocityHere = texture2D(uVelocity, vUv).xy;
+      vec2 coord = vUv - dt * velocityHere * texelSize;
+      vec4 advected = bilerpAW(uSource, coord, dyeTexelSize);
+
+      // STICKY DYE: paint covers canvas, canvas never displaces paint.
+      // When sticky mode is on (uStickyAlpha=1):
+      //   - alpha = max(current, advected) → paint sticks; the trailing edge
+      //     of a stroke doesn't get erased by bare canvas advecting in.
+      //   - RGB = alpha-weighted blend of current and advected, so paint
+      //     flowing into other paint still mixes colors during transport.
+      // When sticky mode is off (uStickyAlpha=0, velocity field):
+      //   - Standard semi-Lagrangian advection (the advected sample wins).
+      vec4 current = texture2D(uSource, vUv);
+      float stickyA = max(current.a, advected.a);
+      float totalW = current.a + advected.a;
+      vec3 stickyRgb = totalW > 0.001
+        ? (current.rgb * current.a + advected.rgb * advected.a) / totalW
+        : vec3(0.0);
+      vec4 result = mix(advected, vec4(stickyRgb, stickyA), uStickyAlpha);
+
+      float speed = length(velocityHere);
       float dragBoost = uShearThin * (1.0 - smoothstep(0.0, 200.0, speed));
       float decay = 1.0 + (dissipation + dragBoost) * dt;
       gl_FragColor = result / decay;
@@ -594,23 +697,36 @@ const SHADERS = {
 
       // Wet-paint specular sheen. Blinn-Phong with a diagonal "studio light"
       // and a tight shininess so highlights are localized (paint catches the
-      // light on contours, not a flat wash). Gated by dye.a so only painted
-      // pixels get sheen — the bare canvas stays matte.
+      // light on contours, not a flat wash). Gated by a tight smoothstep on
+      // alpha so sheen only fires inside the solid paint body — at the
+      // fractional-alpha AA edge band, sheen is suppressed. Previously the
+      // gate was raw alpha, which added white light proportionally across
+      // the entire edge band, producing a visible white halo where the
+      // paint feathered into bare canvas.
       vec3 lightDir = normalize(vec3(0.4, -0.4, 1.0));
       vec3 viewDir  = vec3(0.0, 0.0, 1.0);
       vec3 hVec     = normalize(lightDir + viewDir);
       float spec    = pow(max(dot(n, hVec), 0.0), 60.0);
-      c += vec3(spec) * uSheen * dye.a;
+      float specGate = smoothstep(0.7, 0.95, dye.a);
+      c += vec3(spec) * uSheen * specGate;
 
       // Alpha from the dye field's alpha channel (independent of brightness).
       // uClarity sharpens the edge transition: at 0 the raw alpha passes
       // through (soft Gaussian / advected edges); at 1 we remap via smoothstep
       // so most of the dye reads fully opaque and only a thin anti-aliased
       // band fades to transparent. Soft → crisp without rerunning the sim.
+      // Tight alpha-edge window (0.45..0.55) so the AA band is narrow.
       float rawA = dye.a;
-      float sharpA = smoothstep(0.3, 0.7, rawA);
+      float sharpA = smoothstep(0.45, 0.55, rawA);
       float a = mix(rawA, sharpA, uClarity);
-      gl_FragColor = vec4(linearToSrgb(c), a);
+      // The WebGL canvas context uses premultipliedAlpha=true, so the browser
+      // composites stored (rgb, a) over the page bg as final = rgb + (1-a)*bg.
+      // The alpha-weighted advection writes paint-color RGB into bare-adjacent
+      // pixels (alpha→0, rgb→paint) to keep transported colors from darkening.
+      // We MUST premultiply rgb by a here, otherwise those bare-alpha pixels
+      // with paint-color RGB get added on top of the cream bg, producing a
+      // pale "white halo" of dye color bleeding into the page background.
+      gl_FragColor = vec4(linearToSrgb(c) * a, a);
     }`,
 };
 
@@ -717,6 +833,7 @@ const vs            = compile(gl.VERTEX_SHADER,   SHADERS.baseVertex);
 const clearP        = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.clear));
 const splatP        = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.splat));
 const paintP        = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.paintSplat));
+const diffuseP      = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.diffusion));
 const advectP       = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.advection, supportLinearFiltering ? null : ['MANUAL_FILTERING']));
 const divP          = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.divergence));
 const curlP         = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.curl));
@@ -805,14 +922,22 @@ function correctRadius(r) {
 }
 
 function splat(x, y, dx, dy, color, addDye = true, dirX = 0, dirY = 0) {
-  // Velocity always — both brush and knife push the fluid around.
+  // Velocity always — both brush and knife push the fluid around. Knife mode
+  // (addDye=false) uses an anisotropic blade shape and gates injection to
+  // pixels where dye alpha > 0, so the knife can only push existing paint
+  // and can't shove bare canvas around.
+  const knifeMode = addDye ? 0 : 1;
   splatP.bind();
   gl.uniform1i(splatP.uniforms.uTarget, velocity.read.attach(0));
+  gl.uniform1i(splatP.uniforms.uDye, dye.read.attach(1));
   gl.uniform1f(splatP.uniforms.aspectRatio, gl.drawingBufferWidth / gl.drawingBufferHeight);
   gl.uniform2f(splatP.uniforms.point, x, 1 - y);
   gl.uniform3f(splatP.uniforms.color, dx, -dy, 0);
   gl.uniform1f(splatP.uniforms.radius, correctRadius(CONFIG.SPLAT_RADIUS / 100));
   gl.uniform1f(splatP.uniforms.uYieldStress, YIELD_STRESS);
+  gl.uniform1f(splatP.uniforms.uKnifeMode, knifeMode);
+  // Y is flipped to match the shader's vUv space (point.y was also flipped).
+  gl.uniform2f(splatP.uniforms.uStrokeDir, dirX, -dirY);
   blit(velocity.write); velocity.swap();
 
   // Dye deposit is brush-only. Knife mode skips this so dragging just pushes
@@ -888,20 +1013,20 @@ function step(dt) {
 
   advectP.bind();
   gl.uniform2f(advectP.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
-  if (!supportLinearFiltering) {
-    gl.uniform2f(advectP.uniforms.dyeTexelSize, velocity.texelSizeX, velocity.texelSizeY);
-  }
+  // dyeTexelSize is always needed now — the shader does manual alpha-weighted
+  // bilinear sampling on the source regardless of hardware filter support.
+  gl.uniform2f(advectP.uniforms.dyeTexelSize, velocity.texelSizeX, velocity.texelSizeY);
   const velId = velocity.read.attach(0);
   gl.uniform1i(advectP.uniforms.uVelocity, velId);
   gl.uniform1i(advectP.uniforms.uSource, velId);
   gl.uniform1f(advectP.uniforms.dt, dt);
   gl.uniform1f(advectP.uniforms.dissipation, CONFIG.VELOCITY_DISSIPATION);
   gl.uniform1f(advectP.uniforms.uShearThin, SHEAR_THIN);
+  gl.uniform1f(advectP.uniforms.uStickyAlpha, 0.0); // velocity: standard advection
   blit(velocity.write); velocity.swap();
 
-  if (!supportLinearFiltering) {
-    gl.uniform2f(advectP.uniforms.dyeTexelSize, dye.texelSizeX, dye.texelSizeY);
-  }
+  gl.uniform2f(advectP.uniforms.dyeTexelSize, dye.texelSizeX, dye.texelSizeY);
+  gl.uniform1f(advectP.uniforms.uStickyAlpha, 1.0); // dye: sticky paint covers canvas
   gl.uniform1i(advectP.uniforms.uVelocity, velocity.read.attach(0));
   gl.uniform1i(advectP.uniforms.uSource, dye.read.attach(1));
   gl.uniform1f(advectP.uniforms.dissipation, CONFIG.DENSITY_DISSIPATION);
@@ -910,6 +1035,17 @@ function step(dt) {
   // down — which is what was "dissolving" the colors.
   gl.uniform1f(advectP.uniforms.uShearThin, 0.0);
   blit(dye.write); dye.swap();
+
+  // Diffuse dye. Two adjacent colors homogenize chemically (real paint) instead
+  // of just being transported along velocity streamlines forever. Skip when
+  // rate is 0 so consumers can opt out cheaply.
+  if (DIFFUSION_RATE > 0) {
+    diffuseP.bind();
+    gl.uniform2f(diffuseP.uniforms.texelSize, dye.texelSizeX, dye.texelSizeY);
+    gl.uniform1i(diffuseP.uniforms.uSource, dye.read.attach(0));
+    gl.uniform1f(diffuseP.uniforms.uRate, DIFFUSION_RATE);
+    blit(dye.write); dye.swap();
+  }
 }
 
 function render() {
@@ -1079,7 +1215,7 @@ document.getElementById('controls-toggle').addEventListener('click', () => {
 });
 
 const DEFAULTS = {
-  intensity: 1.0, mix: 0.15, radius: 0.18, brush: 0.6, force: 4600, veldiss: 5.2,
+  intensity: 1.0, mix: 0.15, radius: 0.18, diffusion: 0.04, brush: 1.0, force: 2300, veldiss: 2.5,
   shading: 1.0, clarity: 1.0, sheen: 0.2, freeze: 200,
 };
 
@@ -1099,6 +1235,7 @@ function bind(id, fmt, apply) {
 bind('intensity', v => v.toFixed(2), v => { SPLAT_INTENSITY = v; recomputePaintColors(); });
 bind('mix',       v => v.toFixed(2), v => { MIX_STRENGTH = v; });
 bind('radius',    v => v.toFixed(2), v => { CONFIG.SPLAT_RADIUS = v; });
+bind('diffusion', v => v.toFixed(3), v => { DIFFUSION_RATE = v; });
 bind('brush',     v => v.toFixed(2), v => { BRUSH_SHAPE = v; });
 bind('force',     v => Math.round(v).toString(), v => { CONFIG.SPLAT_FORCE = v; });
 bind('veldiss',   v => v.toFixed(1), v => { CONFIG.VELOCITY_DISSIPATION = v; });
@@ -1119,6 +1256,7 @@ document.getElementById('btn-copy').addEventListener('click', async () => {
     `SPLAT_INTENSITY: ${SPLAT_INTENSITY}`,
     `MIX_STRENGTH: ${MIX_STRENGTH}`,
     `SPLAT_RADIUS: ${CONFIG.SPLAT_RADIUS}`,
+    `DIFFUSION_RATE: ${DIFFUSION_RATE}`,
     `BRUSH_SHAPE: ${BRUSH_SHAPE}`,
     `SPLAT_FORCE: ${CONFIG.SPLAT_FORCE}`,
     `VELOCITY_DISSIPATION: ${CONFIG.VELOCITY_DISSIPATION}`,
