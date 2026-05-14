@@ -16,7 +16,6 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.appsforartists.fluidpreview",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
