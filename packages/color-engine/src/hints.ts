@@ -1,18 +1,32 @@
 /**
  * Player-facing name lookup and hint generation.
  *
- *   nameForHex(hex)       → "Burnt Sienna" | "warm indigo" | null
- *   suggestHint(t, m)     → one natural sentence: "A touch of Yellow Medium would warm it."
+ *   nameForHex(hex)              → "Burnt Sienna" | "warm indigo" | null
+ *   suggestHint(t, m)            → Lab-delta heuristic (no mixer access).
+ *   suggestHintForMix(t, ins, x) → simulation-based, guaranteed to reduce ΔE
+ *                                  against the same mixer used for scoring.
+ *
+ * App code should prefer `suggestHintForMix` — it asks the mixer "what
+ * happens if I add one more gram of each pigment?" and recommends the
+ * winner. That makes hints faithful to the scoring engine: if a player
+ * follows the hint, the score-ΔE actually goes down.
+ *
+ * `suggestHint` is kept as a fallback for cases where mixInputs aren't
+ * available; it reasons in Lab space and can mis-predict for high-tinting
+ * pigments (phthalos especially), which is the bug BUG-002 calls out.
  *
  * describeHex lives in its own file (./describeHex) and is re-exported below
  * for backward compatibility. Both this module and generatedColors use it,
  * which would create a cycle if it lived here.
  */
 
-import { hexToLab } from './conversions';
+import { requirePigment } from '@afa/paint-data';
+import type { ColorMixer } from './ColorMixer';
+import { hexToLab, labToHex } from './conversions';
 import { describeHex } from './describeHex';
 import { getActiveNameCatalog } from './generatedColors';
 import { deltaE2000 } from './scoring';
+import type { Lab, MixInput } from './types';
 
 export { describeHex };
 
@@ -20,32 +34,35 @@ export { describeHex };
 
 export interface NameForHexOptions {
   /**
-   * Max ΔE2000 distance to count as a match. Default 6.
-   *
-   * The active catalog is built from achievable mixes (NAMED_RECIPES with
-   * computed hexes plus procedurally-generated achievable colors labeled
-   * via describeHex), so a match returns either a poetic art-historical
-   * name or a clear descriptive one. Returns null if nothing matches —
-   * the UI layer should fall back to describeHex(hex) when null.
+   * Optional ΔE2000 ceiling — when set, returns null if the closest
+   * catalog entry is farther than this. Used by tests that need to assert
+   * "this hex is outside the catalog's coverage." Production callers do
+   * NOT pass this — every on-screen color deserves a name, even an
+   * approximate one ("closest match wins, always").
    */
   readonly maxDeltaE?: number;
 }
 
 /**
- * Look up the closest achievable name. Returns null when nothing in the
- * active catalog is within `maxDeltaE` (default 6).
+ * Return the closest curated color name to `hex` by ΔE2000 perceptual
+ * distance. The catalog is built once from `NAMED_RECIPES` (engine-mixed
+ * canonical hexes) plus the curated tube-color archive — see
+ * `generatedColors.ts`. Always returns a name in production (the catalog
+ * spans the full hue circle, so there is always a closest entry). Returns
+ * null only when `maxDeltaE` is passed and nothing falls within it.
  */
 export function nameForHex(hex: string, options: NameForHexOptions = {}): string | null {
-  const maxDeltaE = options.maxDeltaE ?? 6;
   const targetLab = hexToLab(hex);
   let best: { name: string; d: number } | null = null;
   for (const entry of getActiveNameCatalog()) {
     const d = deltaE2000(targetLab, hexToLab(entry.hex));
-    if (d < maxDeltaE && (best == null || d < best.d)) {
+    if (best == null || d < best.d) {
       best = { name: entry.name, d };
     }
   }
-  return best?.name ?? null;
+  if (best == null) return null;
+  if (options.maxDeltaE != null && best.d > options.maxDeltaE) return null;
+  return best.name;
 }
 
 // ─── suggestHint ────────────────────────────────────────────────────────────
@@ -134,4 +151,186 @@ export function suggestHint(targetHex: string, mixedHex: string | null | undefin
     return `A touch of ${m1.pigment} and a hint of ${m2.pigment} would ${m1.verb} it.`;
   }
   return `A touch of ${m1.pigment} and a hint of ${m2.pigment} would get you closer.`;
+}
+
+// ─── suggestHintForMix ──────────────────────────────────────────────────────
+
+export interface RecipeMove {
+  /** Pigment to nudge. */
+  readonly pigmentId: string;
+  /** +1 means "add a touch more", -1 means "pull back a touch". */
+  readonly delta: 1 | -1;
+  /** Predicted ΔE2000 after the move, against the SAME mixer used to score. */
+  readonly resultingDeltaE: number;
+  /** Lab result of the simulated move. */
+  readonly resultingLab: Lab;
+}
+
+/**
+ * One-word framing that names HOW the current mix differs from the target:
+ * "Cooler.", "Warmer.", "Lighter.", "Deeper.", or '' when the gap is small
+ * enough on every axis that no axis dominates.
+ *
+ * Warmth combines both Lab axes: the b axis (yellow ↔ blue) is the primary
+ * warm/cool signal in artist practice; the a axis (red ↔ green) is
+ * secondary. We weight b more than a accordingly. Value uses L directly.
+ */
+function warmthValueFraming(current: Lab, target: Lab): string {
+  const dL = target.L - current.L;
+  const dA = target.a - current.a;
+  const dB = target.b - current.b;
+  const dWarmth = dB + 0.5 * dA;
+
+  const aL = Math.abs(dL);
+  const aW = Math.abs(dWarmth);
+
+  if (aL < 3 && aW < 3) return '';
+  if (aL >= aW) return dL > 0 ? 'Lighter.' : 'Deeper.';
+  return dWarmth > 0 ? 'Warmer.' : 'Cooler.';
+}
+
+/**
+ * Apply a ±1g change to mixInputs for one pigment. Drops the entry when
+ * grams falls to 0; appends a new entry when adding a pigment not yet
+ * present.
+ */
+function applyDelta(
+  mixInputs: ReadonlyArray<MixInput>,
+  pigmentId: string,
+  delta: 1 | -1,
+): MixInput[] {
+  const out: MixInput[] = [];
+  let found = false;
+  for (const i of mixInputs) {
+    if (i.pigmentId !== pigmentId) {
+      out.push(i);
+      continue;
+    }
+    found = true;
+    const grams = i.grams + delta;
+    if (grams > 0) out.push({ ...i, grams });
+  }
+  if (!found && delta > 0) out.push({ pigmentId, grams: 1 });
+  return out;
+}
+
+/**
+ * Find the single best ±1g move from current `mixInputs` toward `targetHex`.
+ *
+ * Candidate moves:
+ *   - +1g of any pigment in `targetRecipe` (the canonical recipe — what
+ *     the engine used to construct the target). Restricting additions to
+ *     this set guarantees hints stay on the simplest path; we never
+ *     suggest a pigment that isn't already part of the target's recipe.
+ *   - -1g of any pigment currently in `mixInputs`. Subtractive moves
+ *     unwind both over-poured recipe pigments AND out-of-recipe pigments
+ *     the player added by mistake.
+ *
+ * Winner is the move with the lowest predicted ΔE2000 after applying it.
+ * Returns null if no candidate reduces ΔE meaningfully (overshoot state).
+ */
+export function bestRecipeMove(
+  targetHex: string,
+  targetRecipe: ReadonlyArray<MixInput>,
+  mixInputs: ReadonlyArray<MixInput>,
+  mixer: ColorMixer,
+): RecipeMove | null {
+  if (mixInputs.length === 0) return null;
+  const targetLab = hexToLab(targetHex);
+  const currentLab = mixer.mix(mixInputs);
+  const currentDE = deltaE2000(targetLab, currentLab);
+
+  const candidates: RecipeMove[] = [];
+  const consider = (pigmentId: string, delta: 1 | -1): void => {
+    const trial = applyDelta(mixInputs, pigmentId, delta);
+    if (trial.length === 0) return; // can't empty the mix
+    let trialLab: Lab;
+    try {
+      trialLab = mixer.mix(trial);
+    } catch {
+      return;
+    }
+    candidates.push({
+      pigmentId,
+      delta,
+      resultingDeltaE: deltaE2000(targetLab, trialLab),
+      resultingLab: trialLab,
+    });
+  };
+
+  for (const r of targetRecipe) consider(r.pigmentId, +1);
+  for (const i of mixInputs) {
+    if (i.grams <= 0) continue;
+    consider(i.pigmentId, -1);
+  }
+
+  if (candidates.length === 0) return null;
+  const best = candidates.reduce((a, b) => (a.resultingDeltaE <= b.resultingDeltaE ? a : b));
+  // Move must actually move the needle — otherwise it's noise.
+  if (best.resultingDeltaE >= currentDE - 0.3) return null;
+  return best;
+}
+
+/**
+ * Build a recipe-aware hint sentence for the player.
+ *
+ * Steps:
+ *   1. If the mix is already within ΔE2000 1.5 of the target, return
+ *      "A whisper from here." (no action needed).
+ *   2. Otherwise find the best ±1g recipe move via `bestRecipeMove`. Only
+ *      pigments in `targetRecipe` are candidates for ADDITION; any pigment
+ *      currently in the mix is a candidate for SUBTRACTION.
+ *   3. Prepend a one-word "Warmer." / "Cooler." / "Lighter." / "Deeper."
+ *      framing when the axis gap to the target is large enough to call
+ *      out — gives the player a directional cue beyond the pigment name.
+ *   4. Use the full pigment name from the palette (e.g.
+ *      "Phthalo Blue (Green Shade)", not an abbreviation) so the player
+ *      can find it on the dock without guessing.
+ *
+ * Returns null when `mixInputs` is empty (no hint to give yet).
+ */
+export function suggestHintForMix(
+  targetHex: string,
+  targetRecipe: ReadonlyArray<MixInput>,
+  mixInputs: ReadonlyArray<MixInput>,
+  mixer: ColorMixer,
+): string | null {
+  if (mixInputs.length === 0) return null;
+  const targetLab = hexToLab(targetHex);
+  const currentLab = mixer.mix(mixInputs);
+  const currentDE = deltaE2000(targetLab, currentLab);
+  if (currentDE < 1.5) return 'A whisper from here.';
+
+  const move = bestRecipeMove(targetHex, targetRecipe, mixInputs, mixer);
+  const frame = warmthValueFraming(currentLab, targetLab);
+
+  if (!move) {
+    // No single ±1g move reduces ΔE — the mix is in an overshoot region
+    // where the player likely needs to start over with different ratios.
+    return frame
+      ? `${frame} Try a different balance — this one has overshot.`
+      : 'Try a different balance — this one has overshot.';
+  }
+
+  const pigmentName = requirePigment(move.pigmentId).name;
+  const action = move.delta > 0 ? `A touch more ${pigmentName}.` : `Less ${pigmentName}.`;
+  return frame ? `${frame} ${action}` : action;
+}
+
+// Internal helper for tests that want to verify the simulation invariant
+// directly without parsing the sentence. Returns the raw best move plus
+// the resulting hex so a test can assert "ΔE strictly decreased."
+export function _bestRecipeMoveForTests(
+  targetHex: string,
+  targetRecipe: ReadonlyArray<MixInput>,
+  mixInputs: ReadonlyArray<MixInput>,
+  mixer: ColorMixer,
+): { pigmentId: string; delta: 1 | -1; resultingHex: string } | null {
+  const move = bestRecipeMove(targetHex, targetRecipe, mixInputs, mixer);
+  if (!move) return null;
+  return {
+    pigmentId: move.pigmentId,
+    delta: move.delta,
+    resultingHex: labToHex(move.resultingLab),
+  };
 }

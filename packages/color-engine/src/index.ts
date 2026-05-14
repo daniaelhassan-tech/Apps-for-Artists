@@ -23,6 +23,7 @@ export type {
 } from './targetGeneration';
 export { findRecipeFor, makeRng, pickRandomAchievableTarget } from './targetGeneration';
 export type { NameForHexOptions } from './hints';
-export { describeHex, nameForHex, suggestHint } from './hints';
+export type { RecipeMove } from './hints';
+export { bestRecipeMove, describeHex, nameForHex, suggestHint, suggestHintForMix } from './hints';
 export type { NamedColor } from './generatedColors';
 export { getActiveNameCatalog } from './generatedColors';

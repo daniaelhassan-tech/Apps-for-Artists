@@ -1,22 +1,18 @@
 /**
- * ARCHIVED — future paid-add-on color catalog. NOT exported from the package
- * index; not used by the active runtime.
+ * Curated tube-color reference catalog (109 entries covering the full hue
+ * circle plus neutrals, drawn from a professional heavy-body acrylics
+ * product line).
  *
- * Sourced from a professional heavy-body acrylics product line (109 entries
- * covering the full hue circle plus neutrals). MANY of these are tube colors
- * that cannot be mixed from our 12-pigment Mixing Set — Cadmium Red Medium,
- * Cobalt Blue, Ultramarine Blue, Cerulean, etc. are single-pigment paints
- * we don't carry. Using them as the active name catalog would mislead the
- * player: targets near those hexes are unreachable, and naming them is a lie.
+ * Used by `nameForHex` to label the on-screen target swatch with its
+ * closest real-paint name. Naming is a hex-distance lookup — it describes
+ * what the color LOOKS LIKE, not what the player can mix. Many of these
+ * are single-pigment tubes we don't carry in the 12-pigment Mixing Set
+ * (Cadmium Red, Cobalt Blue, Cerulean, etc.); those names are still
+ * meaningful as descriptive labels for nearby targets.
  *
- * Kept here for a future monetization path: each reference tube becomes a
- * purchasable "pigment pack" that adds new pigments to the player's palette,
- * unlocking the named targets in this catalog. Until that ships, this file
- * is inert dead data.
- *
- * Active catalog: generated procedurally from achievable mixes in
- * @afa/color-engine's generatedColors.ts. See also @afa/paint-data's
- * NAMED_RECIPES for the hand-authored poetic-name layer.
+ * A future paid-pack feature can reuse this catalog as a buy-list — each
+ * entry becomes a purchasable pigment that unlocks new mixing recipes —
+ * but the catalog's PRIMARY job is naming precision today.
  */
 
 export interface ArchivedReferenceColor {

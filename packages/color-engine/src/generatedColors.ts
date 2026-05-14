@@ -1,44 +1,36 @@
 /**
- * Generated name catalog. Built lazily at first use from:
+ * Active name catalog.
  *
- *   1. NAMED_RECIPES (hand-authored, 20 entries with explicit recipes). Each
- *      recipe is mixed through SubtractiveMixer to get its canonical hex.
- *      These provide poetic art-historical names: Burnt Sienna, Indigo,
- *      Payne's Grey, Viridian, etc.
+ * Built once from two curated sources — no procedural describeHex fill:
  *
- *   2. Procedurally-generated achievable colors. We sample N random sparse
- *      recipes through pickRandomAchievableTarget, label each by
- *      describeHex ("warm indigo", "muted olive", "deep terracotta"), and
- *      deduplicate by ΔE so the catalog spans the gamut.
+ *   1. NAMED_RECIPES (hand-authored, 20 entries with explicit recipes).
+ *      Each recipe is mixed through SubtractiveMixer to get the hex our
+ *      engine actually produces for that name. This keeps the named hex
+ *      consistent with what the player would mix in-game.
  *
- * Both layers are achievable from our 12 pigments BY CONSTRUCTION — each
- * entry was reached via a real mix. No tube-only colors. The reference
- * 129-tube catalog lives in paint-data/src/referenceColors.archive.ts as
- * dormant data for a future paid pigment-pack feature.
+ *   2. ARCHIVED_REFERENCE_COLORS (109 curated tube-color names with their
+ *      real-paint hex). These describe what colors LOOK like, not what we
+ *      can mix from the 12-pigment set. Naming the target swatch is a
+ *      precision hex-distance lookup, not a buy-list — a target sitting
+ *      near "Cerulean Blue Deep" deserves that label even though our 12
+ *      pigments can only approximate it.
  *
- * Lazy-init: the catalog is built on first call to getActiveNameCatalog()
- * and cached. ~50ms one-time cost; subsequent calls are O(1).
+ * `nameForHex` (in hints.ts) returns the closest entry by ΔE2000. Lazy-init:
+ * built on first call and cached. The previous procedural describeHex
+ * layer was retired because it emitted brittle, formulaic labels
+ * ("cool brown", "pale cool red") that misread real colors.
  */
 
-import { NAMED_RECIPES } from '@afa/paint-data';
-import { hexToLab, labToHex } from './conversions';
-import { describeHex } from './describeHex';
-import { deltaE2000 } from './scoring';
+import { ARCHIVED_REFERENCE_COLORS, NAMED_RECIPES } from '@afa/paint-data';
+import { labToHex } from './conversions';
 import { SubtractiveMixer } from './SubtractiveMixer';
-import { makeRng, pickRandomAchievableTarget } from './targetGeneration';
-import type { Lab } from './types';
 
 export interface NamedColor {
-  /** Display name — poetic (from NAMED_RECIPES) or descriptive (from describeHex). */
+  /** Display name — poetic from NAMED_RECIPES or curated tube name from the archive. */
   readonly name: string;
-  /** Hex that this name refers to — guaranteed achievable from the 12 pigments. */
+  /** Hex this name refers to. */
   readonly hex: string;
 }
-
-/** Tunables for the procedural layer. */
-const PROCEDURAL_TARGET_COUNT = 150;
-const PROCEDURAL_DEDUPE_DELTA_E = 4; // closer than this and we drop the duplicate
-const PROCEDURAL_SEED = 20260512;
 
 let _cached: ReadonlyArray<NamedColor> | null = null;
 
@@ -50,37 +42,22 @@ export function getActiveNameCatalog(): ReadonlyArray<NamedColor> {
 
   const mixer = new SubtractiveMixer();
   const entries: NamedColor[] = [];
-  const labs: Lab[] = [];
 
-  // Layer 1: NAMED_RECIPES — compute the canonical hex for each via the engine.
+  // Layer 1: NAMED_RECIPES — compute the canonical hex for each via the engine
+  // so the named hex matches what the player would actually mix.
   for (const recipe of NAMED_RECIPES) {
     try {
       const lab = mixer.mix(recipe.recipe.map((p) => ({ pigmentId: p.pigmentId, grams: p.parts })));
       entries.push({ name: recipe.name, hex: labToHex(lab) });
-      labs.push(lab);
     } catch {
       // Degenerate recipe (shouldn't happen for hand-authored data) — skip.
     }
   }
 
-  // Layer 2: procedural achievable colors, labeled by describeHex,
-  // deduplicated against existing entries by ΔE.
-  const rng = makeRng(PROCEDURAL_SEED);
-  let attempts = 0;
-  while (entries.length < PROCEDURAL_TARGET_COUNT && attempts < PROCEDURAL_TARGET_COUNT * 6) {
-    attempts++;
-    const target = pickRandomAchievableTarget(mixer, { rng });
-    const lab = hexToLab(target.hex);
-    let tooClose = false;
-    for (const existing of labs) {
-      if (deltaE2000(existing, lab) < PROCEDURAL_DEDUPE_DELTA_E) {
-        tooClose = true;
-        break;
-      }
-    }
-    if (tooClose) continue;
-    entries.push({ name: describeHex(target.hex), hex: target.hex });
-    labs.push(lab);
+  // Layer 2: curated tube-color archive — names + reference hexes for the
+  // full hue circle, used to give the on-screen target a precise label.
+  for (const ref of ARCHIVED_REFERENCE_COLORS) {
+    entries.push({ name: ref.name, hex: ref.hex });
   }
 
   _cached = entries;

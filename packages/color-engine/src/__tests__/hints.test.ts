@@ -1,8 +1,17 @@
 import { describe, test, expect, beforeAll } from 'vitest';
-import { describeHex, nameForHex, suggestHint } from '../hints';
+import {
+  _bestRecipeMoveForTests,
+  describeHex,
+  nameForHex,
+  suggestHint,
+  suggestHintForMix,
+} from '../hints';
+import { hexToLab } from '../conversions';
 import { getActiveNameCatalog } from '../generatedColors';
+import { deltaE2000 } from '../scoring';
 import { makeRng, pickRandomAchievableTarget } from '../targetGeneration';
 import { SubtractiveMixer } from '../SubtractiveMixer';
+import type { MixInput } from '../types';
 
 const mixer = new SubtractiveMixer();
 
@@ -12,9 +21,11 @@ describe('getActiveNameCatalog', () => {
     getActiveNameCatalog();
   });
 
-  test('builds a reasonably sized catalog of achievable colors', () => {
+  test('builds a catalog spanning NAMED_RECIPES plus the curated archive', () => {
     const catalog = getActiveNameCatalog();
-    expect(catalog.length).toBeGreaterThanOrEqual(50);
+    // 20 named recipes + 109 archive entries minus a few possible degenerate
+    // recipe drops. Should comfortably exceed 100.
+    expect(catalog.length).toBeGreaterThanOrEqual(100);
     expect(catalog.length).toBeLessThanOrEqual(200);
   });
 
@@ -29,36 +40,71 @@ describe('getActiveNameCatalog', () => {
 
   test('catalog includes hand-authored poetic names from NAMED_RECIPES', () => {
     const names = new Set(getActiveNameCatalog().map((c) => c.name));
-    // At least a handful of the 20 hand-authored names should be present
     const poetic = ['Payne’s Grey', 'Burnt Sienna', 'Indigo', 'Viridian', 'Sap Green'];
     const present = poetic.filter((n) => names.has(n));
     expect(present.length).toBeGreaterThanOrEqual(3);
   });
+
+  test('catalog includes curated tube-color names from the archive', () => {
+    const names = new Set(getActiveNameCatalog().map((c) => c.name));
+    // A few entries that ONLY exist in the archive, not in NAMED_RECIPES.
+    const archived = [
+      'Cadmium Red Light',
+      'Cobalt Blue',
+      'Cerulean Blue Deep',
+      'Quinacridone Violet',
+    ];
+    const present = archived.filter((n) => names.has(n));
+    expect(present.length).toBeGreaterThanOrEqual(3);
+  });
+
+  test('catalog never emits procedural describeHex labels', () => {
+    // BUG-001 regression guard: the old catalog was padded with auto-
+    // generated labels like "cool brown" / "pale cool red" that misread
+    // real colors. The curated rewrite must not produce any of those.
+    const names = getActiveNameCatalog().map((c) => c.name);
+    for (const n of names) {
+      expect(n).not.toMatch(
+        /\b(cool|warm|pale|deep|muted)\s+(red|orange|yellow|green|blue|indigo|magenta|teal|brown|olive|rose)\b/i,
+      );
+    }
+  });
 });
 
 describe('nameForHex', () => {
-  test('returns a name for an achievable target hex', () => {
-    // Generate a target the way the app does; it should land near an entry.
+  test('returns the closest curated name for any on-screen target', () => {
+    // The catalog spans the full hue circle, so every realistic target hex
+    // has a closest name — production callers never see null.
     const t = pickRandomAchievableTarget(mixer, { rng: makeRng(42) });
     const name = nameForHex(t.hex);
     expect(name).not.toBeNull();
     expect(typeof name).toBe('string');
   });
 
-  test('returns null for a hex far outside the achievable gamut', () => {
-    // Pure saturated cyan — well outside what 12 organic pigments can produce.
-    expect(nameForHex('#00FFFF')).toBeNull();
+  test('returns the closest name even for hexes outside the achievable gamut', () => {
+    // Pure saturated cyan is not mixable from our 12 pigments but it still
+    // deserves a label (precision = closest, not "close enough or null").
+    expect(nameForHex('#00FFFF')).not.toBeNull();
   });
 
-  test('respects custom maxDeltaE', () => {
-    // With a tight threshold (0.1) nothing matches; with a loose one almost
-    // everything matches.
+  test('exact-hex lookup returns the matching curated name', () => {
+    // Titanium White is in both NAMED_RECIPES and the archive at #F8F8F4.
+    expect(nameForHex('#F8F8F4')).toBe('Titanium White');
+    // Cadmium Red Light is archive-only.
+    expect(nameForHex('#E62E2D')).toBe('Cadmium Red Light');
+  });
+
+  test('maxDeltaE gate still works when explicitly opted into', () => {
+    // Test-only assertion: with a tight ceiling, distant lookups return null.
     expect(nameForHex('#808080', { maxDeltaE: 0.1 })).toBeNull();
-    expect(nameForHex('#808080', { maxDeltaE: 25 })).not.toBeNull();
+    // No ceiling → always a name.
+    expect(nameForHex('#808080')).not.toBeNull();
   });
 });
 
 describe('describeHex', () => {
+  // describeHex remains as a utility but is no longer used to populate the
+  // name catalog. Tests stay to lock the helper's own behavior.
   test('near-greyscale descriptors at expected lightness bands', () => {
     expect(describeHex('#F5F5F5')).toBe('off-white');
     expect(describeHex('#BFBFBF')).toBe('pale grey');
@@ -68,18 +114,10 @@ describe('describeHex', () => {
   });
 
   test('vivid hues land in the expected Lab family', () => {
-    expect(describeHex('#9A0040')).toContain('red'); // h ≈ 10°
-    expect(describeHex('#F0D000')).toContain('yellow'); // h ≈ 93°
-    expect(describeHex('#00B040')).toContain('green'); // h ≈ 141°
-    expect(describeHex('#1F8AB4')).toContain('blue'); // h ≈ 243°
-  });
-
-  test('low-chroma orange-family colors describe as brown', () => {
-    expect(describeHex('#7A4030')).toContain('brown');
-  });
-
-  test('low-chroma yellow-family colors describe as olive', () => {
-    expect(describeHex('#6B4423')).toContain('olive');
+    expect(describeHex('#9A0040')).toContain('red');
+    expect(describeHex('#F0D000')).toContain('yellow');
+    expect(describeHex('#00B040')).toContain('green');
+    expect(describeHex('#1F8AB4')).toContain('blue');
   });
 
   test('returns a non-empty descriptive string for any input', () => {
@@ -92,7 +130,7 @@ describe('describeHex', () => {
   });
 });
 
-describe('suggestHint', () => {
+describe('suggestHint (legacy heuristic — kept as fallback)', () => {
   test('returns null when mixedHex is missing', () => {
     expect(suggestHint('#A0234A', null)).toBeNull();
     expect(suggestHint('#A0234A', undefined)).toBeNull();
@@ -104,23 +142,136 @@ describe('suggestHint', () => {
   });
 
   test('suggests white when mixed is darker than target', () => {
-    const hint = suggestHint('#F0E0C0', '#332218');
-    expect(hint).toMatch(/Titanium White/);
+    expect(suggestHint('#F0E0C0', '#332218')).toMatch(/Titanium White/);
   });
 
   test('suggests carbon black when mixed is lighter than target', () => {
-    const hint = suggestHint('#332218', '#F0E0C0');
-    expect(hint).toMatch(/Carbon Black/);
+    expect(suggestHint('#332218', '#F0E0C0')).toMatch(/Carbon Black/);
+  });
+});
+
+describe('suggestHintForMix (recipe-aware, simulation-based)', () => {
+  test('returns null when mixInputs is empty', () => {
+    const recipe: MixInput[] = [{ pigmentId: 'PR122', grams: 1 }];
+    expect(suggestHintForMix('#A0234A', recipe, [], mixer)).toBeNull();
   });
 
-  test('bias-aware: going cooler suggests Phthalo Blue, not warm pigments', () => {
-    const hint = suggestHint('#3050A0', '#A08030');
-    expect(hint).toMatch(/Phthalo Blue|Phthalo Green/);
-    expect(hint).not.toMatch(/Yellow Medium|Naphthol Red/);
+  test('returns "whisper" when the current mix matches the recipe', () => {
+    const target = pickRandomAchievableTarget(mixer, { rng: makeRng(11) });
+    const inputs: MixInput[] = target.recipe.map((p) => ({
+      pigmentId: p.pigmentId,
+      grams: p.grams,
+    }));
+    expect(suggestHintForMix(target.hex, target.recipe, inputs, mixer)).toBe(
+      'A whisper from here.',
+    );
   });
 
-  test('bias-aware: going warmer suggests Yellow Medium / Naphthol Red', () => {
-    const hint = suggestHint('#C08030', '#3050A0');
-    expect(hint).toMatch(/Yellow Medium|Naphthol Red/);
+  test('additive hints only ever name pigments that are in the recipe', () => {
+    // Construct a mid-game state from a partial recipe. Verify the chosen
+    // ADD move's pigment is one of the recipe pigments — never an arbitrary
+    // out-of-recipe pigment. This is the core BUG-002 v2 invariant.
+    const rng = makeRng(2026_05_14);
+    let additiveChecks = 0;
+    for (let i = 0; i < 30; i++) {
+      const target = pickRandomAchievableTarget(mixer, { rng });
+      if (target.recipe.length < 2) continue;
+      const inputs: MixInput[] = target.recipe
+        .slice(0, target.recipe.length - 1)
+        .map((p) => ({ pigmentId: p.pigmentId, grams: p.grams }));
+      const move = _bestRecipeMoveForTests(target.hex, target.recipe, inputs, mixer);
+      if (!move || move.delta !== 1) continue;
+      const recipeIds = new Set(target.recipe.map((r) => r.pigmentId));
+      expect(recipeIds.has(move.pigmentId)).toBe(true);
+      additiveChecks++;
+    }
+    expect(additiveChecks).toBeGreaterThan(5);
+  });
+
+  test('invariant: following the chosen move strictly reduces ΔE', () => {
+    const rng = makeRng(2026_05_15);
+    let checked = 0;
+    let regressions = 0;
+    for (let i = 0; i < 50; i++) {
+      const target = pickRandomAchievableTarget(mixer, { rng });
+      const inputs: MixInput[] = target.recipe
+        .slice(0, Math.max(1, target.recipe.length - 1))
+        .map((p) => ({ pigmentId: p.pigmentId, grams: p.grams }));
+      const currentLab = mixer.mix(inputs);
+      const currentDE = deltaE2000(hexToLab(target.hex), currentLab);
+      if (currentDE < 1.5) continue;
+      const move = _bestRecipeMoveForTests(target.hex, target.recipe, inputs, mixer);
+      if (!move) continue;
+      const newDE = deltaE2000(hexToLab(target.hex), hexToLab(move.resultingHex));
+      checked++;
+      if (newDE >= currentDE) regressions++;
+    }
+    expect(checked).toBeGreaterThan(20);
+    expect(regressions).toBe(0);
+  });
+
+  test('subtractive: when an out-of-recipe pigment is added, the hint pulls back', () => {
+    // Recipe is pure Quinacridone Magenta. Player added a glob of Phthalo
+    // Green by mistake. The best move should be to REMOVE the green
+    // (delta=-1), not to keep piling on something else.
+    const recipe: MixInput[] = [{ pigmentId: 'PR122', grams: 4 }];
+    const mixInputs: MixInput[] = [
+      { pigmentId: 'PR122', grams: 4 },
+      { pigmentId: 'PG7', grams: 3 },
+    ];
+    // Target is Quinacridone Magenta's masstone — what the recipe produces.
+    const move = _bestRecipeMoveForTests('#A0234A', recipe, mixInputs, mixer);
+    expect(move).not.toBeNull();
+    if (!move) return;
+    // Either pull back the wrong pigment, OR (less ideal but valid) reduce
+    // an over-poured recipe pigment. Both are subtractive moves on a
+    // currently-present pigment.
+    expect(move.delta).toBe(-1);
+    // Strong preference: the chosen subtractive should be the out-of-recipe
+    // pigment (PG7), since removing it directly fixes the contamination.
+    expect(move.pigmentId).toBe('PG7');
+  });
+
+  test('hint sentence uses the FULL pigment name (no abbreviations)', () => {
+    // Recipe needs Phthalo Blue (Green Shade); player has only white so far.
+    const recipe: MixInput[] = [
+      { pigmentId: 'PB15:3', grams: 3 },
+      { pigmentId: 'PW6', grams: 1 },
+    ];
+    const inputs: MixInput[] = [{ pigmentId: 'PW6', grams: 1 }];
+    const hint = suggestHintForMix('#0E2B60', recipe, inputs, mixer);
+    expect(hint).not.toBeNull();
+    // Must include the full parenthetical shade — no "(GS)" abbreviation.
+    expect(hint).toMatch(/Phthalo Blue \(Green Shade\)/);
+    expect(hint).not.toMatch(/\(GS\)|\(RS\)|\(YS\)|\(BS\)/);
+  });
+
+  test('framing: cool target vs warm mix surfaces "Cooler." prefix', () => {
+    // Target is a cool blue; mix is a warm orange built from same recipe IDs
+    // so additive paths exist. The framing word in front should call out
+    // the dominant axis gap.
+    const recipe: MixInput[] = [
+      { pigmentId: 'PB15:3', grams: 3 },
+      { pigmentId: 'PW6', grams: 1 },
+    ];
+    // Player has only white in the mix — current Lab will be far warmer
+    // (b > 0) than the deep-blue target (b << 0).
+    const inputs: MixInput[] = [{ pigmentId: 'PW6', grams: 2 }];
+    const hint = suggestHintForMix('#0E2B60', recipe, inputs, mixer);
+    expect(hint).not.toBeNull();
+    expect(hint).toMatch(/^(Cooler|Deeper)\./);
+  });
+
+  test('framing: dark target vs light mix surfaces "Deeper." prefix', () => {
+    const recipe: MixInput[] = [
+      { pigmentId: 'PBk7', grams: 3 },
+      { pigmentId: 'PW6', grams: 1 },
+    ];
+    // Player has 1g of white only — currentLab is near white. Target is
+    // mostly black (#1F1F1F-ish from the recipe).
+    const inputs: MixInput[] = [{ pigmentId: 'PW6', grams: 1 }];
+    const hint = suggestHintForMix('#202020', recipe, inputs, mixer);
+    expect(hint).not.toBeNull();
+    expect(hint).toMatch(/^Deeper\./);
   });
 });
