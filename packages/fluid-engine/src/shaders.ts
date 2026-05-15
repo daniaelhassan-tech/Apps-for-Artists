@@ -75,90 +75,12 @@ void main () {
 }
 `;
 
-// Paint splat: wet-on-wet mixing for the dye field. Paint covers and blends,
-// it doesn't accumulate additively (which would white-out at high intensity).
-//
-//   uMixStrength = 1.0  →  strict layer (cover at center)
-//   uMixStrength = 0.5  →  50-50 subtractive mix where new and old paint meet
-//   uMixStrength → 0    →  paint barely tints
-//
-// The "fully painted" target is the weighted geometric mean of base and color
-// in linear RGB — same family as @afa/color-engine's SubtractiveMixer.
-export const paintSplatShader = `
-precision highp float;
-precision highp sampler2D;
-
-varying vec2 vUv;
-uniform sampler2D uTarget;
-uniform float aspectRatio;
-uniform vec3 color;
-uniform vec2 point;
-uniform float radius;
-uniform float uMixStrength;
-uniform vec2 uStrokeDir;   // unit vector of finger motion; zero for tap
-uniform float uBrushShape; // 0 = round Gaussian stamp, 1 = elongated brush/knife
-
-// Gel-medium model. The dye texture is RGBA: rgb stores linear color, alpha
-// stores paint presence. When wetness = 0 (bare canvas), new paint deposits
-// pure color — no darkening from mixing against a phantom dark base. When
-// wetness > 0, new paint subtractively mixes with whatever color is actually
-// there. The advection shader moves alpha along with RGB, so the "is there
-// paint here?" signal stays correct even as dye flows through the sim.
-void main () {
-  vec2 p = vUv - point.xy;
-  p.x *= aspectRatio;
-
-  // Anisotropic stamp shape via super-ellipse (Lamé curve):
-  //   pow(|u|, P) + pow(|v|, P) = const
-  // P=2 is an ellipse (round). P=8 approaches a rounded rectangle with
-  // sharp parallel sides and rounded corners — the paintbrush / palette-knife
-  // look. Combined with per-axis squashing (narrower along motion, wider
-  // perpendicular) you get true brush-stroke stamps. At uBrushShape=0 or
-  // tap (zero direction), P=2 collapses back to the original Gaussian.
-  float dirLen = length(uStrokeDir);
-  float aniso = step(0.001, dirLen) * uBrushShape;
-  vec2 dir = dirLen > 0.001 ? uStrokeDir / dirLen : vec2(1.0, 0.0);
-  vec2 perp = vec2(-dir.y, dir.x);
-  float along  = dot(p, dir);
-  float across = dot(p, perp);
-  float halfAlong  = sqrt(radius / mix(1.0, 3.0, aniso));
-  float halfAcross = sqrt(radius / mix(1.0, 0.6, aniso));
-  float u = abs(along) / halfAlong;
-  float v = abs(across) / halfAcross;
-  float P = mix(2.0, 8.0, aniso);
-  float d = pow(u, P) + pow(v, P);
-  float density = exp(-d);
-
-  vec4 baseRgba = texture2D(uTarget, vUv);
-  vec3 base = baseRgba.rgb;
-  float wetness = baseRgba.a;
-
-  // Where there's no paint, treat "base" for mixing purposes AS the new color
-  // (so the geometric mean collapses to color). Where there's paint, use it.
-  vec3 effectiveBase = mix(color, base, wetness);
-  vec3 wetMix = pow(max(effectiveBase, vec3(0.001)), vec3(1.0 - uMixStrength))
-              * pow(max(color,         vec3(0.001)), vec3(uMixStrength));
-
-  // Hue-preserving HDR cap: splat color * SPLAT_INTENSITY can exceed 1.0 per
-  // channel; scale by max channel so the splat saturates to pure pigment.
-  float mw = max(max(wetMix.r, wetMix.g), wetMix.b);
-  wetMix = wetMix / max(mw, 1.0);
-
-  // Separate "WHERE does this splat affect" from "WHAT does it deposit".
-  // updateStrength is a sharp anti-aliased mask: outside the splat
-  // (density ≈ 0), updateStrength is 0 and the pixel is preserved
-  // unchanged. Inside, it's 1 and we replace with wetMix (full pigment,
-  // not density-faded — no soft halo on bare canvas).
-  float updateStrength = smoothstep(0.02, 0.15, density);
-  vec3 resultRgb = mix(base, wetMix, updateStrength);
-  float resultA = max(wetness, updateStrength);
-
-  gl_FragColor = vec4(resultRgb, resultA);
-}
-`;
-
 // Advection shader. MANUAL_FILTERING keyword is prepended in JS when the
 // device doesn't support linear filtering of half-float textures.
+//
+// As of the pigment-particle refactor, this shader is used ONLY for velocity
+// advection. Dye no longer exists; pigment lives on GPU particles that sample
+// the velocity field directly. See packages/fluid-engine/src/particles/.
 export const advectionShader = `
 precision highp float;
 precision highp sampler2D;
@@ -330,68 +252,7 @@ void main () {
 }
 `;
 
-// Display shader. Reads dye field (stored in linear RGB), applies the wet-look
-// shading derived from dye density gradients, then encodes to sRGB so the
-// painted color matches the swatch hex. Alpha uses smoothstep so dark paints
-// (raw umber, phthalo green) read as opaque, not transparent.
-//
-//   uShading = 0 → flat paint (no diffuse highlight)
-//   uShading = 1 → full wet-paint sunlight
-export const displayShader = `
-precision highp float;
-precision highp sampler2D;
-
-varying vec2 vUv;
-varying vec2 vL;
-varying vec2 vR;
-varying vec2 vT;
-varying vec2 vB;
-uniform sampler2D uTexture;
-uniform vec2 texelSize;
-uniform float uShading;
-uniform float uClarity; // 0 = soft alpha edges, 1 = crisp smoothstep edges
-uniform float uSheen;   // wet-paint specular highlight intensity (0 = matte)
-
-vec3 linearToSrgb (vec3 c) {
-  vec3 cutoff = step(vec3(0.0031308), c);
-  vec3 lo = c * 12.92;
-  vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0/2.4)) - 0.055;
-  return mix(lo, hi, cutoff);
-}
-
-void main () {
-  vec4 dye = texture2D(uTexture, vUv);
-  vec3 c = dye.rgb;
-
-  vec3 lc = texture2D(uTexture, vL).rgb;
-  vec3 rc = texture2D(uTexture, vR).rgb;
-  vec3 tc = texture2D(uTexture, vT).rgb;
-  vec3 bc = texture2D(uTexture, vB).rgb;
-
-  float dx = length(rc) - length(lc);
-  float dy = length(tc) - length(bc);
-
-  vec3 n = normalize(vec3(dx, dy, length(texelSize)));
-  vec3 l = vec3(0.0, 0.0, 1.0);
-
-  float diffuse = clamp(dot(n, l) + 0.7, 0.7, 1.0);
-  float shaded = mix(1.0, diffuse, uShading);
-  c *= shaded;
-
-  // Wet-paint specular sheen. Blinn-Phong with a diagonal studio light and
-  // tight shininess so highlights catch on the contours of blobs. Gated by
-  // dye.a so only painted pixels reflect.
-  vec3 lightDir = normalize(vec3(0.4, -0.4, 1.0));
-  vec3 viewDir  = vec3(0.0, 0.0, 1.0);
-  vec3 hVec     = normalize(lightDir + viewDir);
-  float spec    = pow(max(dot(n, hVec), 0.0), 60.0);
-  c += vec3(spec) * uSheen * dye.a;
-
-  // Alpha: dye's alpha channel. uClarity remaps via smoothstep for crisp
-  // anti-aliased edges (vs. raw soft Gaussian/advected alpha).
-  float rawA = dye.a;
-  float sharpA = smoothstep(0.3, 0.7, rawA);
-  float a = mix(rawA, sharpA, uClarity);
-  gl_FragColor = vec4(linearToSrgb(c), a);
-}
-`;
+// Display shader for the pigment deposition buffer lives in
+// `./particles/particleShaders.ts` as `depositionDisplayShader`. It reads
+// (absorption.rgb, thickness.a) and resolves to a Beer-Lambert reflectance
+// with thickness-based opacity. The old dye-display shader has been removed.

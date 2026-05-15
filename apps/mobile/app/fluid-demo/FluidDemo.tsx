@@ -19,6 +19,13 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { PAINT_PALETTE, type PaintSwatch } from './paint';
 
+/**
+ * Per-swatch pigment IDs returned by the engine's registry. Populated once
+ * on engine-ready; indexed by PAINT_PALETTE index. Allows splatPigment to
+ * skip the engine's color-hash lookup on every stroke.
+ */
+type PigmentIds = number[];
+
 type PointerState = {
   x: number;
   y: number;
@@ -37,11 +44,22 @@ export function FluidDemo({ onExit }: Props) {
 
   const engineRef = useRef<FluidEngineHandle>(null);
   const swatchRef = useRef<PaintSwatch | undefined>(PAINT_PALETTE[0]);
+  const swatchIdxRef = useRef<number>(0);
+  const pigmentIdsRef = useRef<PigmentIds>([]);
   const pointerRef = useRef<PointerState>({ x: 0, y: 0, hasPrev: false });
   const dimsRef = useRef({ width: 1, height: 1 });
 
   // Keep swatchRef current without re-creating gestures.
   swatchRef.current = PAINT_PALETTE[selectedIdx];
+  swatchIdxRef.current = selectedIdx;
+
+  const onEngineReady = useCallback((diag: DiagnosticReport) => {
+    const engine = engineRef.current;
+    if (engine != null) {
+      pigmentIdsRef.current = PAINT_PALETTE.map((s) => engine.registerPigment(s.color));
+    }
+    setDiagnostics(diag);
+  }, []);
 
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -71,10 +89,18 @@ export function FluidDemo({ onExit }: Props) {
           const x = e.x / width;
           const y = e.y / height;
           const prev = pointerRef.current;
-          if (prev.hasPrev) {
-            engine.splatSegment(prev.x, prev.y, x, y, swatch.color);
+          const pigmentId = pigmentIdsRef.current[swatchIdxRef.current];
+          if (pigmentId == null) {
+            // Engine not yet ready; fall back to back-compat color form.
+            if (prev.hasPrev) {
+              engine.splatSegment(prev.x, prev.y, x, y, swatch.color);
+            } else {
+              engine.splat({ x, y, dx: 0, dy: 0, color: swatch.color });
+            }
+          } else if (prev.hasPrev) {
+            engine.splatPigmentSegment(prev.x, prev.y, x, y, pigmentId);
           } else {
-            engine.splat({ x, y, dx: 0, dy: 0, color: swatch.color });
+            engine.splatPigment({ x, y, dx: 0, dy: 0, pigmentId });
           }
           pointerRef.current = { x, y, hasPrev: true };
         })
@@ -102,7 +128,7 @@ export function FluidDemo({ onExit }: Props) {
 
   return (
     <View style={styles.root} onLayout={onLayout}>
-      <FluidCanvas ref={engineRef} onReady={setDiagnostics} onFailure={setFailure} onFps={setFps} />
+      <FluidCanvas ref={engineRef} onReady={onEngineReady} onFailure={setFailure} onFps={setFps} />
       {/*
        * GestureDetector targets a transparent overlay View — not FluidCanvas
        * directly — because FluidCanvas's ref slot is occupied by the engine
@@ -136,8 +162,12 @@ export function FluidDemo({ onExit }: Props) {
             {diagnostics.supportLinearFiltering ? '' : ' · nearest-only'}
           </Text>
           <Text style={styles.diagText}>
-            sim {diagnostics.simWidth}×{diagnostics.simHeight} · dye {diagnostics.dyeWidth}×
-            {diagnostics.dyeHeight}
+            sim {diagnostics.simWidth}×{diagnostics.simHeight} · dep {diagnostics.depositionWidth}×
+            {diagnostics.depositionHeight}
+          </Text>
+          <Text style={styles.diagText}>
+            {diagnostics.approxLiveParticles}/{diagnostics.particleCount} particles ·{' '}
+            {diagnostics.pigmentsRegistered} pigments
           </Text>
           <Text style={styles.diagText}>
             {fps} fps · {Platform.OS}

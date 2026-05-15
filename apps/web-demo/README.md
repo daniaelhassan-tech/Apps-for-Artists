@@ -6,6 +6,15 @@ A single self-contained HTML file (`index.html`) that runs the same fluid simula
 
 Open `apps/web-demo/index.html` in a browser. No dev server, no build step, no Expo. Drag to paint.
 
+### Engine toggle
+
+The top of the tuning panel has a **particles | dye (legacy)** toggle:
+
+- **particles** (default) — the new GPU pigment-particle renderer. Velocity solver unchanged, but pigment lives on per-particle state textures, deposits additively each frame, and resolves via Beer–Lambert. Order-independent overlap; thickness-based opacity. Mirrors `packages/fluid-engine/src/particles/`.
+- **dye (legacy)** — the original Eulerian dye-texture renderer with geometric-mean wet-on-wet mixing and alpha-as-thickness. Has the covering / draw-order / muddying artifacts the particle engine fixes.
+
+Switching engines clears the canvas (so artifacts from the previous engine don't bleed into the new one). The recipe panel persists since it's CPU-only and shared by both engines.
+
 The right-side panel exposes the live tuning knobs:
 
 | Slider               | Affects                                                                         |

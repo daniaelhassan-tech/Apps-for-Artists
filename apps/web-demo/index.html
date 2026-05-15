@@ -39,19 +39,25 @@
     padding: 6px 12px; border-radius: 6px; font-size: 12px;
     border: none; cursor: pointer;
   }
-  .tools {
-    position: fixed; left: 16px; bottom: 92px;
-    display: flex; gap: 6px;
+  /* Knife tool circle — lives inline with the palette so the row reads
+     "pick a color OR pick the knife". Selecting a color implicitly activates
+     brush mode; there is no separate brush button. */
+  .tool-circle {
+    width: 44px; height: 44px; border-radius: 22px;
+    border: 2px solid rgba(0,0,0,0.25);
+    background: #2a2a28;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; pointer-events: auto;
+    padding: 0; margin: 0;
+    transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    font-family: inherit;
   }
-  .tool {
-    background: rgba(0,0,0,0.45); color: #fff;
-    border: 1px solid rgba(255,255,255,0.2);
-    padding: 6px 12px; border-radius: 6px; font-size: 12px;
-    cursor: pointer; font-family: inherit;
-  }
-  .tool.selected {
-    background: rgba(255,255,255,0.18);
-    border-color: #fff;
+  .tool-circle:hover { background: #3a3a38; }
+  .tool-circle.selected {
+    border-color: #1c1c1a;
+    background: #1c1c1a;
+    transform: scale(1.15);
   }
   .controls {
     position: fixed; top: 80px; left: 16px;
@@ -66,6 +72,26 @@
     display: flex; justify-content: space-between; align-items: center;
     cursor: pointer; user-select: none;
     margin-bottom: 8px; font-weight: 600; letter-spacing: 0.5px;
+  }
+  .engine-toggle {
+    display: flex; gap: 4px; margin-bottom: 10px;
+    padding: 3px; background: rgba(255,255,255,0.08); border-radius: 6px;
+  }
+  .engine-toggle button {
+    flex: 1; background: transparent; color: rgba(255,255,255,0.6);
+    border: none; padding: 5px 8px; border-radius: 4px;
+    font-size: 11px; cursor: pointer; font-family: inherit;
+    letter-spacing: 0.3px;
+  }
+  .engine-toggle button.selected {
+    background: rgba(255,255,255,0.18); color: #fff;
+  }
+  .section-header {
+    margin-top: 14px; padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,0.12);
+    font-weight: 600; letter-spacing: 0.5px;
+    color: rgba(255,255,255,0.85); font-size: 10px;
+    text-transform: uppercase;
   }
   .control-row { margin: 6px 0; }
   .control-row label {
@@ -135,6 +161,10 @@
     <span id="controls-chevron">▾</span>
   </div>
   <div class="controls-body">
+    <div class="engine-toggle" id="engine-toggle">
+      <button id="engine-fluidpaint" class="selected">fluid paint</button>
+      <button id="engine-particles">particles</button>
+    </div>
     <div class="control-row">
       <label>splat intensity (opacity) <span class="val" id="v-intensity">1.00</span></label>
       <input type="range" id="r-intensity" min="0.1" max="2.5" step="0.05" value="1.0" />
@@ -175,6 +205,35 @@
       <label>settle delay (ms) <span class="val" id="v-freeze">200</span></label>
       <input type="range" id="r-freeze" min="0" max="1000" step="25" value="200" />
     </div>
+    <div class="section-header">particle tuning</div>
+    <div class="control-row">
+      <label>mass decay (per-particle deposit fade) <span class="val" id="v-massdecay">2.00</span></label>
+      <input type="range" id="r-massdecay" min="0.1" max="10" step="0.05" value="2.0" />
+    </div>
+    <div class="control-row">
+      <label>sprite px (grain size) <span class="val" id="v-spritepx">5</span></label>
+      <input type="range" id="r-spritepx" min="1" max="32" step="1" value="5" />
+    </div>
+    <div class="control-row">
+      <label>velocity gain (paint follows fluid) <span class="val" id="v-velgain">0.15</span></label>
+      <input type="range" id="r-velgain" min="0" max="1" step="0.01" value="0.15" />
+    </div>
+    <div class="control-row">
+      <label>absorb scale (saturation) <span class="val" id="v-absorb">1.00</span></label>
+      <input type="range" id="r-absorb" min="0.1" max="6" step="0.05" value="1.0" />
+    </div>
+    <div class="control-row">
+      <label>opacity K (thickness → α) <span class="val" id="v-opacityk">1.50</span></label>
+      <input type="range" id="r-opacityk" min="0.2" max="8" step="0.05" value="1.5" />
+    </div>
+    <div class="control-row">
+      <label>per-splat particles (point) <span class="val" id="v-perpoint">96</span></label>
+      <input type="range" id="r-perpoint" min="4" max="512" step="4" value="96" />
+    </div>
+    <div class="control-row">
+      <label>per-sub particles (segment) <span class="val" id="v-persub">24</span></label>
+      <input type="range" id="r-persub" min="2" max="128" step="2" value="24" />
+    </div>
     <div class="control-actions">
       <button id="btn-reset">reset</button>
       <button id="btn-copy">copy values</button>
@@ -183,11 +242,6 @@
 </div>
 
 <button class="clear-btn" id="clear">clear</button>
-
-<div class="tools">
-  <button id="tool-brush" class="tool selected">brush</button>
-  <button id="tool-knife" class="tool">knife</button>
-</div>
 
 <div class="recipe">
   <div class="recipe-panel">
@@ -200,7 +254,14 @@
   </div>
 </div>
 
-<div class="palette" id="palette"></div>
+<div class="palette" id="palette">
+  <button id="tool-knife" class="tool-circle" title="palette knife — push paint without depositing">
+    <svg width="18" height="24" viewBox="-12 -34 24 50" aria-hidden="true">
+      <path d="M 0 -32 C 9 -16 11 -3 7 7 C 4 13 -3 13 -6 7 C -10 -3 -8 -16 0 -32 Z"
+            fill="#B6BAC2" stroke="#5C6068" stroke-width="1.5" />
+    </svg>
+  </button>
+</div>
 
 <script>
 /*
@@ -208,6 +269,11 @@
  *
  * Mirrors the tuning from apps/mobile/app/fluid-demo/simulation.ts so we can
  * iterate on paint feel without rebuilding native. Same GLSL, same constants.
+ *
+ * As of 2026-05-14: ships TWO engines side-by-side, switchable from the
+ * tuning panel — the original Eulerian "dye" engine and the new GPU
+ * pigment-particle engine (Beer-Lambert at resolve, additive deposition,
+ * pigment identity per particle). Particle engine is the default.
  *
  * Stable-fluids algorithm: Jos Stam, "Stable Fluids" (SIGGRAPH 1999).
  * WebGL port adapted from PavelDoGreat/WebGL-Fluid-Simulation
@@ -246,6 +312,61 @@ let WET_SHEEN = 0.2;
 let BRUSH_SHAPE = 0.6;          // 0 = round Gaussian stamp, 1 = elongated brush/knife stamp
 
 let IDLE_FREEZE_MS = 200;
+
+// ─── Engine toggle ─────────────────────────────────────────────────────────
+//
+// 'fluidpaint' : david.li/paint-style renderer. Persistent paint canvas (the
+//                existing `dye` double-FBO, repurposed) accumulates (K*T, T)
+//                via additive capsule splats. Each frame the canvas is fluid-
+//                advected by the velocity field, so wet paint flows continuously
+//                instead of being a static deposit. Display resolves through
+//                Beer-Lambert (same math as particle resolve). NO ring buffer
+//                — the canvas IS the painting, paint never "ages out".
+// 'particles'  : earlier GPU pigment-particle renderer. Kept for comparison;
+//                has the ring-buffer FIFO erasing problem when buffer wraps.
+// 'dye'        : original Eulerian dye-texture renderer. Mixing via paintSplat
+//                geometric-mean; opacity via alpha advected with color. Has
+//                covering / draw-order / muddying artifacts.
+let ENGINE = 'fluidpaint';
+
+// Particle tuning. Mirrors PAINT_CONFIG additions in packages/fluid-engine/src/config.ts.
+//
+// Defaults tuned for a "gel that builds up" feel:
+//   - MASS_DECAY low → paint stays (gel doesn't dry quickly)
+//   - SPRITE_PX large + soft kernel → individual particles blend into a sheet
+//   - ABSORB_SCALE ≈ 1 → unit thickness recovers pigment masstone (Beer-Lambert
+//     identity); higher values darken paint into black-hole territory at any
+//     useful thickness
+//   - OPACITY_K moderate → thin strokes still read as opaque-ish
+// Particle pool size. 512² = 262,144 particles → ~8.5 s of dense painting
+// (at peak emission ~512/frame) before the ring buffer wraps and starts
+// FIFO-overwriting the oldest splats. Larger pools delay wrap further at
+// the cost of GPU memory and per-frame fragment fill.
+let MAX_PARTICLES = 262144;       // must equal stateDim^2
+let STATE_DIM = 512;              // sqrt(MAX_PARTICLES)
+let PARTICLES_PER_SPLAT = 96;     // emission count for a point splat
+let SEG_PARTICLES_PER_SUB = 24;   // emission count per sub-sample in segment splats
+// MASS_DECAY > 0 is required for the persistent canvas. Each frame, every live
+// particle adds (mass * kernel) to the canvas. Without decay this grows
+// unboundedly and the canvas drives to black absorption. With decay, the
+// per-particle total deposit over its lifetime is a finite geometric series,
+// and the canvas accumulates a bounded amount per stroke. The CANVAS itself
+// never decays — only the per-frame deposit shrinks. Paint never visually fades.
+let MASS_DECAY = 2.0;             // ~0.5s effective lifetime (deposit drops to 5%)
+let SPRITE_PX = 5;                // base point size — small grain; vertex shader clamps to [1,64]
+let ABSORB_SCALE = 1.0;           // Beer-Lambert absorption multiplier at resolve
+let OPACITY_K = 1.5;              // a = 1 - exp(-T * OPACITY_K)
+// How strongly particles ride the velocity field. 1.0 = full coupling (matches
+// the dye engine's behavior); particles get blasted around by every stroke's
+// velocity injection, which "erases" prior paint near new strokes and pulls
+// everything toward dense regions. 0.15 = barely-perceptible drift, paint
+// stays where placed. 0 = particles never move (pure stamping). Tune via UI.
+let PARTICLE_VELOCITY_GAIN = 0.15;
+// Sigma (in texels) of the separable Gaussian blur applied to the particle
+// deposition buffer between deposit and display. 0 = no blur (raw particle
+// dots visible). 4 = strong gel-smoothing. Tuned via the "particle gel blur"
+// slider in the UI.
+let PARTICLE_BLUR = 4;
 
 // ─── Paint palette. Mirrors paint.ts (six pigments from @afa/paint-data). ───
 const PAINTS = [
@@ -612,6 +733,298 @@ const SHADERS = {
       float a = mix(rawA, sharpA, uClarity);
       gl_FragColor = vec4(linearToSrgb(c), a);
     }`,
+
+  // ───── Particle-engine shaders ───────────────────────────────────────────
+  // Mirrors packages/fluid-engine/src/particles/particleShaders.ts. GLSL ES
+  // 1.00 (same as the rest of this file). State textures are RGBA16F.
+  //
+  // stateA: (pos.x, pos.y, age, pigmentID)
+  // stateB: (vel.x, vel.y, mass, slot_seed)
+
+  particleVertexBase: `
+    precision highp float;
+    attribute vec2 aPosition;
+    varying vec2 vUv;
+    void main () {
+      vUv = aPosition * 0.5 + 0.5;
+      gl_Position = vec4(aPosition, 0.0, 1.0);
+    }`,
+
+  // Advect stateA: RK2 sample of velocity field, integrate position, bump age.
+  // Velocity uniform is in pixels-per-second (same as existing advectionShader);
+  // we multiply by velocity-grid texelSize to convert to fraction-of-texture/sec.
+  particleAdvectA: `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    uniform sampler2D uStateA;
+    uniform sampler2D uVelocity;
+    uniform vec2 uVelocityTexelSize;
+    uniform float uDt;
+    uniform float uVelocityGain; // 0 = paint static, 1 = full fluid coupling
+    void main () {
+      vec4 a = texture2D(uStateA, vUv);
+      vec2 pos = a.xy;
+      float age = a.z;
+      float pigmentID = a.w;
+
+      vec2 v0 = texture2D(uVelocity, pos).xy * uVelocityGain;
+      vec2 mid = pos + 0.5 * uDt * v0 * uVelocityTexelSize;
+      vec2 v1 = texture2D(uVelocity, clamp(mid, 0.0, 1.0)).xy * uVelocityGain;
+      vec2 newPos = pos + uDt * v1 * uVelocityTexelSize;
+      newPos = clamp(newPos, 0.0, 1.0);
+
+      gl_FragColor = vec4(newPos, age + uDt, pigmentID);
+    }`,
+
+  // Advect stateB: store latest sampled velocity (diagnostics/sheen) and decay
+  // mass exponentially. slot_seed passes through unchanged.
+  particleAdvectB: `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    uniform sampler2D uStateA;
+    uniform sampler2D uStateB;
+    uniform sampler2D uVelocity;
+    uniform float uDt;
+    uniform float uMassDecay;
+    void main () {
+      vec4 a = texture2D(uStateA, vUv);
+      vec4 b = texture2D(uStateB, vUv);
+      vec2 newVel = texture2D(uVelocity, a.xy).xy;
+      float newMass = b.z * exp(-uMassDecay * uDt);
+      gl_FragColor = vec4(newVel, newMass, b.w);
+    }`,
+
+  // Deposit vertex: per-particle point sprite. aSlot ∈ [0..N-1].
+  // gl_PointSize clamped to [1,64] — some mobile GPUs silently cap there.
+  particleDepositVS: `
+    precision highp float;
+    precision highp sampler2D;
+    attribute float aSlot;
+    uniform sampler2D uStateA;
+    uniform sampler2D uStateB;
+    uniform float uStateDim;
+    uniform float uSpritePx;
+    uniform float uDeadThreshold;
+    varying float vPigmentID;
+    varying float vMass;
+    void main () {
+      float row = floor(aSlot / uStateDim);
+      float col = aSlot - row * uStateDim;
+      vec2 stateUv = vec2((col + 0.5) / uStateDim, (row + 0.5) / uStateDim);
+
+      vec4 a = texture2D(uStateA, stateUv);
+      vec4 b = texture2D(uStateB, stateUv);
+      vec2 pos = a.xy;
+      float pigmentID = a.w;
+      float mass = b.z;
+
+      vPigmentID = pigmentID;
+      vMass = mass;
+
+      if (mass < uDeadThreshold) {
+        gl_Position = vec4(0.0, 0.0, 0.0, 0.0);
+        gl_PointSize = 0.0;
+        return;
+      }
+
+      vec2 ndc = pos * 2.0 - 1.0;
+      gl_Position = vec4(ndc, 0.0, 1.0);
+      gl_PointSize = clamp(uSpritePx * sqrt(mass), 1.0, 64.0);
+    }`,
+
+  // Deposit fragment: writes (mass*kernel*absorption[id], mass*kernel) under
+  // gl.blendFunc(ONE, ONE). The display pass divides RGB by alpha to recover
+  // mean absorption, then resolves via Beer-Lambert.
+  //
+  // Absorption per pigment lives in a 64×1 RGBA LUT texture rather than a
+  // `uniform vec3[64]` array because GLSL ES 1.00 fragment shaders forbid
+  // dynamic indexing of non-sampler uniform arrays — some WebGL2 drivers
+  // refuse to compile that pattern. Texture sampling with a computed UV is
+  // unambiguous and portable.
+  particleDepositFS: `
+    precision highp float;
+    precision highp sampler2D;
+    uniform sampler2D uAbsorptionLUT;
+    varying float vPigmentID;
+    varying float vMass;
+    void main () {
+      vec2 c = gl_PointCoord - vec2(0.5);
+      float r2 = dot(c, c) * 4.0;
+      // Wide, soft Gaussian — at *0.5 the tails extend well past the visible
+      // sprite center, so adjacent particles overlap and bridge into a
+      // continuous field even when their centers are several pixels apart.
+      // The post-deposition separable blur pass adds further gel-smoothing
+      // for sparse coverage.
+      float kernel = exp(-r2 * 0.5);
+      if (kernel < 0.01) discard;
+      float u = (vPigmentID + 0.5) / 64.0;
+      vec3 K = texture2D(uAbsorptionLUT, vec2(u, 0.5)).rgb;
+      float w = vMass * kernel;
+      gl_FragColor = vec4(K * w, w);
+    }`,
+
+  // Separable Gaussian blur. Run twice after particle deposition (once
+  // horizontal, once vertical) to smear small individual particle sprites
+  // into a continuous "gel" field. 9-tap kernel with tunable sigma.
+  // uDirection picks the axis: (1,0) horizontal, (0,1) vertical.
+  particleBlur: `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    uniform sampler2D uTexture;
+    uniform vec2 uTexelSize;
+    uniform vec2 uDirection;
+    uniform float uRadius;
+    void main () {
+      vec2 step = uDirection * uTexelSize;
+      vec4 sum = vec4(0.0);
+      float weightSum = 0.0;
+      float sigma2 = 2.0 * max(uRadius * uRadius, 0.0001);
+      for (int i = -4; i <= 4; i++) {
+        float fi = float(i);
+        float w = exp(-(fi * fi) / sigma2);
+        sum += texture2D(uTexture, vUv + step * fi) * w;
+        weightSum += w;
+      }
+      gl_FragColor = sum / weightSum;
+    }`,
+
+  // ───── Fluid-paint engine: additive K*T deposit into the canvas ──────────
+  // Replaces the particle pipeline with a persistent paint canvas (the existing
+  // dye double-FBO, repurposed). Every splat additively writes (K*intensity*
+  // kernel, intensity*kernel) into the canvas via gl.blendFunc(ONE, ONE). The
+  // canvas is fluid-advected each frame by the velocity field, which gives the
+  // "wet paint flows under the velocity field" feel from david.li/paint.
+  //
+  // Capsule splat: a single fragment-shader pass covers the line segment from
+  // previousPosition to currentPosition, with density falling off as a 2D
+  // Gaussian around the closest point on the segment. One pointermove event
+  // becomes one continuous smear, not 32 stacked dots. No ring buffer, no
+  // FIFO erasing — the canvas is the painting.
+  // Knife-edge geometry: lay a line of paint between previous and current
+  // position with a FLAT leading-and-trailing edge (no rounded caps). The
+  // along-stroke extent is exactly [a..b]; pixels past either endpoint are
+  // discarded so the deposit reads as "a knife scraping a band", not "a
+  // capsule with semicircular ends". Perpendicular falloff is Gaussian so
+  // the band has a soft edge.
+  //
+  // Taps (degenerate ab) fall back to a round dot — there's no stroke
+  // direction to orient a knife.
+  //
+  // Output is premultiplied form (K*w, w) intended for use with
+  // gl.blendFunc(ONE, ONE_MINUS_SRC_ALPHA), which gives "over" composite:
+  // repeated overlapping splats saturate toward the pigment color
+  // asymptotically instead of accumulating unbounded.
+  fluidPaintSplat: `
+    precision highp float;
+    varying vec2 vUv;
+    uniform float aspectRatio;
+    uniform vec2 uPoint;       // current position (y-flipped to GL convention)
+    uniform vec2 uPrevPoint;   // previous position (y-flipped to GL convention)
+    uniform float uRadius;     // sqrt-of-radius (Gaussian perpendicular scale)
+    uniform vec3 uK;           // per-channel absorption for the active pigment
+    uniform float uIntensity;  // mass deposited per unit kernel value
+
+    void main () {
+      vec2 p = vUv;
+      p.x *= aspectRatio;
+      vec2 a = uPrevPoint;
+      a.x *= aspectRatio;
+      vec2 b = uPoint;
+      b.x *= aspectRatio;
+
+      vec2 ab = b - a;
+      float ab_len = length(ab);
+      vec2 delta = p - a;
+
+      float density;
+      if (ab_len < 1e-6) {
+        // Tap: round dot (no stroke direction to orient a knife).
+        float d2 = dot(delta, delta);
+        density = exp(-d2 / uRadius);
+      } else {
+        vec2 ab_n = ab / ab_len;
+        vec2 perp_n = vec2(-ab_n.y, ab_n.x);
+        float along  = dot(delta, ab_n);
+        float across = dot(delta, perp_n);
+        // Hard end caps: nothing deposits past either end of the segment.
+        if (along < 0.0 || along > ab_len) discard;
+        // Gaussian falloff perpendicular only → constant-width band along motion.
+        density = exp(-(across * across) / uRadius);
+      }
+      if (density < 0.005) discard;
+
+      float w = uIntensity * density;
+      gl_FragColor = vec4(uK * w, w);
+    }`,
+
+  // Deposition resolve: reads (abs.rgb, thickness.a), computes Beer-Lambert
+  // reflectance and thickness-based opacity. Sheen runs on the thickness
+  // gradient. linearToSrgb at the end.
+  depositionDisplay: `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;
+    uniform sampler2D uTexture;
+    uniform vec2 texelSize;
+    uniform float uShading;
+    uniform float uSheen;
+    uniform float uAbsorbScale;
+    uniform float uOpacityK;
+    vec3 linearToSrgb (vec3 c) {
+      vec3 cutoff = step(vec3(0.0031308), c);
+      vec3 lo = c * 12.92;
+      vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0/2.4)) - 0.055;
+      return mix(lo, hi, cutoff);
+    }
+    void main () {
+      vec4 dep = texture2D(uTexture, vUv);
+      // Empty texel → fully transparent. Without this early exit, T=ε gives
+      // R=exp(0)=(1,1,1) which the canvas's premultiplied-alpha compositing
+      // renders as opaque-ish white instead of showing the page background.
+      if (dep.a < 1e-4) {
+        gl_FragColor = vec4(0.0);
+        return;
+      }
+      float T = dep.a;
+      // Mass-weighted average absorption per channel. Pigment identity is
+      // preserved here: for one pigment, K = that pigment's K; for a mix,
+      // K is the subtractive-mixing geometric-mean equivalent.
+      vec3 K = dep.rgb / T;
+      // *** Color is independent of thickness. ***
+      // R = exp(-K * scale) recovers the pigment masstone at scale=1 and
+      // saturates deeper as scale rises. This decouples "what color is this
+      // paint" from "how much paint is here". The OLD formula R = exp(-K*T*s)
+      // produced too-light edges (T<<1) and too-dark centers (T>>1) — same
+      // pigment reading as different colors at different thicknesses, which
+      // is why paint looked off.
+      vec3 R = exp(-K * uAbsorbScale);
+      // Thickness drives ONLY opacity now. Thicker → more opaque (covers
+      // background more); thinner → partially transparent (background shows).
+      float a = 1.0 - exp(-T * uOpacityK);
+
+      float lT = texture2D(uTexture, vL).a;
+      float rT = texture2D(uTexture, vR).a;
+      float tT = texture2D(uTexture, vT).a;
+      float bT = texture2D(uTexture, vB).a;
+      vec3 n = normalize(vec3(rT - lT, tT - bT, length(texelSize)));
+
+      vec3 l = vec3(0.0, 0.0, 1.0);
+      float diffuse = clamp(dot(n, l) + 0.7, 0.7, 1.0);
+      float shaded = mix(1.0, diffuse, uShading);
+      vec3 col = R * shaded;
+
+      vec3 lightDir = normalize(vec3(0.4, -0.4, 1.0));
+      vec3 viewDir  = vec3(0.0, 0.0, 1.0);
+      vec3 hVec     = normalize(lightDir + viewDir);
+      float spec    = pow(max(dot(n, hVec), 0.0), 60.0);
+      col += vec3(spec) * uSheen * a;
+
+      gl_FragColor = vec4(linearToSrgb(col), a);
+    }`,
 };
 
 // ─── WebGL plumbing ───
@@ -696,10 +1109,17 @@ function compile(type, src, keywords) {
   }
   return shader;
 }
-function program(vs, fs) {
+function program(vs, fs, attributeLocations = null) {
   const p = gl.createProgram();
   gl.attachShader(p, vs);
   gl.attachShader(p, fs);
+  // Pin attribute locations BEFORE linking. Used by the deposit program so
+  // `aSlot` lives at location 1 — away from the quad VBO at location 0.
+  if (attributeLocations) {
+    for (const name in attributeLocations) {
+      gl.bindAttribLocation(p, attributeLocations[name], name);
+    }
+  }
   gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
     console.error('Program link error:', gl.getProgramInfoLog(p));
@@ -724,6 +1144,25 @@ const vortP         = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.vorticity)
 const pressP        = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.pressure));
 const gradP         = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.gradientSubtract));
 const displayP      = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.display));
+
+// ─── Particle programs ───
+const particleVS         = compile(gl.VERTEX_SHADER, SHADERS.particleVertexBase);
+const particleAdvectAP   = program(particleVS, compile(gl.FRAGMENT_SHADER, SHADERS.particleAdvectA));
+const particleAdvectBP   = program(particleVS, compile(gl.FRAGMENT_SHADER, SHADERS.particleAdvectB));
+const particleDepositVS  = compile(gl.VERTEX_SHADER, SHADERS.particleDepositVS);
+const particleDepositFS  = compile(gl.FRAGMENT_SHADER, SHADERS.particleDepositFS);
+// aSlot pinned to attribute 1 so it doesn't collide with the quad VBO at 0.
+const particleDepositP   = program(particleDepositVS, particleDepositFS, { aSlot: 1 });
+const depositionDisplayP = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.depositionDisplay));
+
+// Fluid-paint engine: one extra program — the additive capsule splat.
+// The advect pass reuses the existing `advectP` (it operates on any RGBA
+// texture), and the display reuses `depositionDisplayP` (the Beer-Lambert
+// resolve works the same whether the K*T data came from particles or a
+// persistent canvas).
+const fluidPaintSplatP   = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.fluidPaintSplat));
+// Separable Gaussian blur for the particle deposition (gel smoothing).
+const particleBlurP      = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.particleBlur));
 
 // Full-screen quad
 const vbo = gl.createBuffer();
@@ -799,12 +1238,397 @@ const divergence = createFBO      (simRes.width, simRes.height, formatR.internal
 const curl       = createFBO      (simRes.width, simRes.height, formatR.internalFormat,    formatR.format,    texType, gl.NEAREST);
 const pressure   = createDoubleFBO(simRes.width, simRes.height, formatR.internalFormat,    formatR.format,    texType, gl.NEAREST);
 
+// ─── Particle WebGL state ──────────────────────────────────────────────────
+// State textures use NEAREST: each texel is one particle slot, not a field.
+// Bilinear sampling would smear neighbors — wrong for discrete particle data.
+const stateA = createDoubleFBO(STATE_DIM, STATE_DIM, formatRGBA.internalFormat, formatRGBA.format, texType, gl.NEAREST);
+const stateB = createDoubleFBO(STATE_DIM, STATE_DIM, formatRGBA.internalFormat, formatRGBA.format, texType, gl.NEAREST);
+// Deposition buffer the display pass reads from. Double-buffered so the
+// separable Gaussian blur passes (horizontal then vertical, applied after
+// particle deposit) can ping-pong without an extra scratch FBO. `.read`
+// always holds the most-recent resolved data the display should sample.
+const deposition = createDoubleFBO(dyeRes.width, dyeRes.height, formatRGBA.internalFormat, formatRGBA.format, texType, filtering);
+
+// Per-particle slot-index VBO: [0, 1, 2, ..., MAX_PARTICLES-1] as floats.
+const slotVBO = gl.createBuffer();
+{
+  const slots = new Float32Array(MAX_PARTICLES);
+  for (let i = 0; i < MAX_PARTICLES; i++) slots[i] = i;
+  gl.bindBuffer(gl.ARRAY_BUFFER, slotVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, slots, gl.STATIC_DRAW);
+}
+// Restore the quad VBO to attribute 0 — programs that don't use the slot VBO
+// expect attribute 0 to still point at the quad.
+gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+gl.enableVertexAttribArray(0);
+
+// ─── Pigment registry ──────────────────────────────────────────────────────
+// Mirrors packages/fluid-engine/src/particles/PigmentRegistry.ts.
+// K = -log(max(linearRGB, EPS)). At unit thickness/mass, exp(-K) recovers
+// the original linear RGB — the standard "treat sRGB as reflectance" trick.
+const MAX_PIGMENTS = 64;
+const PIGMENT_EPS = 0.01;
+const pigmentByKey = new Map();   // 'r.rrrr,g.gggg,b.bbbb' -> id
+const absorptionArray = new Float32Array(MAX_PIGMENTS * 3);
+let pigmentCount = 0;
+
+let absorptionLUTDirty = true;
+function registerPigment(rgb) {
+  const key = rgb.r.toFixed(4) + ',' + rgb.g.toFixed(4) + ',' + rgb.b.toFixed(4);
+  const existing = pigmentByKey.get(key);
+  if (existing != null) return existing;
+  if (pigmentCount >= MAX_PIGMENTS) {
+    throw new Error('PigmentRegistry full at ' + MAX_PIGMENTS);
+  }
+  const id = pigmentCount++;
+  const base = id * 3;
+  absorptionArray[base]     = -Math.log(Math.max(PIGMENT_EPS, rgb.r));
+  absorptionArray[base + 1] = -Math.log(Math.max(PIGMENT_EPS, rgb.g));
+  absorptionArray[base + 2] = -Math.log(Math.max(PIGMENT_EPS, rgb.b));
+  pigmentByKey.set(key, id);
+  absorptionLUTDirty = true;
+  return id;
+}
+
+// Pre-register every palette pigment so emission can use IDs without lookup.
+// Note: absorption is derived from the RAW linear RGB (not multiplied by
+// SPLAT_INTENSITY) — intensity is a per-splat dosage, not part of the
+// pigment's identity. Multiplying it in would shift hue at the resolve step.
+const pigmentIdByPaintId = {};
+PAINTS.forEach(p => { pigmentIdByPaintId[p.id] = registerPigment(hexToLinearRaw(p.hex)); });
+
+// ─── Absorption LUT texture ────────────────────────────────────────────────
+// 64×1 RGBA16F texture holding per-pigment Beer-Lambert absorption. Sampled
+// by the deposit fragment shader with vec2((pigmentID+0.5)/64.0, 0.5).
+// Replaces a `uniform vec3[64]` array, which GLSL ES 1.00 fragment shaders
+// can't dynamically index portably (some WebGL2 drivers reject it).
+const absorptionLUT = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, absorptionLUT);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+gl.texImage2D(gl.TEXTURE_2D, 0, formatRGBA.internalFormat, MAX_PIGMENTS, 1, 0, formatRGBA.format, halfFloatTexType, null);
+
+function uploadAbsorptionLUT() {
+  // Repack absorptionArray (64 × vec3, flat 192 floats) into RGBA half-float
+  // texels (64 × 4 = 256 uint16s). Alpha slot is unused — set to zero.
+  const half = new Uint16Array(MAX_PIGMENTS * 4);
+  for (let i = 0; i < MAX_PIGMENTS; i++) {
+    half[i*4 + 0] = f32ToF16(absorptionArray[i*3 + 0]);
+    half[i*4 + 1] = f32ToF16(absorptionArray[i*3 + 1]);
+    half[i*4 + 2] = f32ToF16(absorptionArray[i*3 + 2]);
+    half[i*4 + 3] = 0;
+  }
+  gl.bindTexture(gl.TEXTURE_2D, absorptionLUT);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, MAX_PIGMENTS, 1, gl.RGBA, halfFloatTexType, half);
+}
+
+// ─── Particle ring buffer state ────────────────────────────────────────────
+let particleHead = 0;
+const queueA = [];   // flat: [posX, posY, age=0, pigmentID, ...]
+const queueB = [];   // flat: [velX=0, velY=0, mass, seed, ...]
+let liveApprox = 0;
+
+// Ring-wrap invariant warning (matches ParticleSystem.ts dev assert).
+// Suppressed when MASS_DECAY is intentionally very low — "paint stays
+// forever" is a valid mode, and the ring wrap then just means the oldest
+// strokes age out as new ones come in, not a stroke-dimming bug.
+{
+  const peakPerFrame = Math.max(PARTICLES_PER_SPLAT, 32 * SEG_PARTICLES_PER_SUB);
+  const wrapSeconds = MAX_PARTICLES / (peakPerFrame * 60);
+  const visibleLifetime = MASS_DECAY > 0.5 ? Math.log(1 / 0.05) / MASS_DECAY : 0;
+  if (wrapSeconds < visibleLifetime) {
+    console.warn('[web-demo] ring-wrap (' + wrapSeconds.toFixed(2) +
+      's) < visible lifetime (' + visibleLifetime.toFixed(2) +
+      's). Strokes may dim mid-paint. Raise MAX_PARTICLES or MASS_DECAY.');
+  }
+}
+
 function correctRadius(r) {
   const ar = gl.drawingBufferWidth / gl.drawingBufferHeight;
   return ar > 1 ? r * ar : r;
 }
 
-function splat(x, y, dx, dy, color, addDye = true, dirX = 0, dirY = 0) {
+// ─── Fluid-paint splat ─────────────────────────────────────────────────────
+// Single additive capsule between (prevX,prevY) and (x,y) into the dye
+// canvas. With gl.blendFunc(ONE, ONE), the canvas accumulates (K*intensity,
+// intensity) per unit kernel. No swap — the additive write stays on dye.read,
+// which the next splat continues to accumulate into and which the advection
+// pass reads as the source.
+//
+// Tap (prev == curr): the capsule degenerates to a point and falls back to
+// the same Gaussian disk shape as a discrete dot.
+function splatFluidPaint(prevX, prevY, x, y, pigmentId, dirX, dirY) {
+  fluidPaintSplatP.bind();
+  gl.uniform1f(fluidPaintSplatP.uniforms.aspectRatio, gl.drawingBufferWidth / gl.drawingBufferHeight);
+  gl.uniform2f(fluidPaintSplatP.uniforms.uPoint, x, 1 - y);
+  gl.uniform2f(fluidPaintSplatP.uniforms.uPrevPoint, prevX, 1 - prevY);
+  gl.uniform1f(fluidPaintSplatP.uniforms.uRadius, correctRadius(CONFIG.SPLAT_RADIUS / 100));
+  const baseId = pigmentId * 3;
+  gl.uniform3f(fluidPaintSplatP.uniforms.uK,
+    absorptionArray[baseId] || 0,
+    absorptionArray[baseId + 1] || 0,
+    absorptionArray[baseId + 2] || 0);
+  gl.uniform1f(fluidPaintSplatP.uniforms.uIntensity, SPLAT_INTENSITY);
+
+  // Premultiplied "over" composite (matches david.li/paint). Source is
+  // (K*w, w) — RGB is pre-scaled by alpha. The blend func produces
+  //   dst' = src + dst * (1 - src.a)
+  // which makes RGB+alpha saturate toward the pigment color asymptotically
+  // as you keep painting, rather than additively overflowing. The Beer-
+  // Lambert resolve then converts the bounded (K_avg, T) back into a
+  // pigment-correct reflectance.
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  blit(dye.read); // accumulation INTO dye.read; no swap
+  gl.disable(gl.BLEND);
+}
+
+// ─── Particle ops ──────────────────────────────────────────────────────────
+
+function emitParticle(posX, posY, pigmentId, mass) {
+  // Back-pressure: cap one frame's worth so a runaway gesture can't clobber
+  // the ring buffer.
+  const maxPerFrame = Math.floor(MAX_PARTICLES / 4);
+  if (queueA.length / 4 >= maxPerFrame) return;
+  queueA.push(posX, posY, 0, pigmentId);
+  queueB.push(0, 0, mass, Math.random());
+  liveApprox++;
+}
+
+function emitParticlesDisk(x, y, pigmentId, count, dirX = 0, dirY = 0) {
+  // x,y are in normalized 0..1 with y=0 at TOP (DOM convention). State texture
+  // pos is y-up. Flip once here so state.y matches GL convention.
+  //
+  // Disk size: match the dye stamp's visible radius. The dye paintSplat shader
+  // does `density = exp(-dot(p, p) / radius)`, so its 1/e visible radius is
+  // sqrt(radius) in normalized space — at SPLAT_RADIUS=0.18 that's ~0.042
+  // (≈ a finger's width on a typical canvas). Anything smaller and the deposit
+  // reads as a tiny dot regardless of how many particles you emit.
+  //
+  // Brush shape: same anisotropic ellipse as the dye paintSplat — squeezed
+  // along stroke direction, stretched perpendicular. Only applies when there
+  // IS a stroke direction; taps always get a round disk so they read as dots.
+  const baseRadius = Math.sqrt(CONFIG.SPLAT_RADIUS / 100);
+  const dirLen = Math.hypot(dirX, dirY);
+  const useDir = dirLen > 1e-6;
+  const aniso = useDir ? BRUSH_SHAPE : 0;
+  // Inverse-sqrt of the dye shader's mix(1.0, 3.0, aniso) / mix(1.0, 0.6, aniso)
+  // weights: at aniso=0 both are 1.0 (round); at aniso=1 the across:along ratio
+  // matches the dye knife stamp (~2.24× wider perpendicular than along).
+  const halfAlong  = baseRadius / Math.sqrt(1.0 + 2.0 * aniso);
+  const halfAcross = baseRadius / Math.sqrt(1.0 - 0.4 * aniso);
+  const ux = useDir ? dirX / dirLen : 1;
+  const uy = useDir ? dirY / dirLen : 0;
+  const ar = gl.drawingBufferWidth / gl.drawingBufferHeight;
+  const flippedY = 1 - y;
+  for (let i = 0; i < count; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(Math.random()); // uniform-in-disk sample
+    const u = Math.cos(theta) * r;
+    const v = Math.sin(theta) * r;
+    // Scale to ellipse axes in the stroke's local frame, then rotate to world.
+    const a = u * halfAlong;
+    const b = v * halfAcross;
+    const offX = a * ux + b * (-uy);
+    const offY = a * uy + b * ux;
+    // Aspect correction so the disk is circular in PIXEL space, not normalized.
+    const jx = offX / ar;
+    const jy = offY;
+    const px = Math.max(0, Math.min(1, x + jx));
+    const py = Math.max(0, Math.min(1, flippedY + jy));
+    emitParticle(px, py, pigmentId, SPLAT_INTENSITY);
+  }
+}
+
+// Upload pending emissions into the read-side state textures so they're
+// picked up by the next advect pass. Handles ring-wrap by issuing one or two
+// row-aligned texSubImage2D calls.
+function flushEmissionQueue() {
+  const count = queueA.length / 4;
+  if (count === 0) return;
+  const dataA = new Float32Array(queueA);
+  const dataB = new Float32Array(queueB);
+  const tail = MAX_PARTICLES - particleHead;
+  if (count <= tail) {
+    uploadParticleRange(stateA.read.texture, dataA, 0, particleHead, count);
+    uploadParticleRange(stateB.read.texture, dataB, 0, particleHead, count);
+  } else {
+    uploadParticleRange(stateA.read.texture, dataA, 0, particleHead, tail);
+    uploadParticleRange(stateB.read.texture, dataB, 0, particleHead, tail);
+    uploadParticleRange(stateA.read.texture, dataA, tail, 0, count - tail);
+    uploadParticleRange(stateB.read.texture, dataB, tail, 0, count - tail);
+  }
+  particleHead = (particleHead + count) % MAX_PARTICLES;
+  queueA.length = 0;
+  queueB.length = 0;
+}
+
+// ─── Half-float encoder ────────────────────────────────────────────────────
+// State textures are RGBA16F. The WebGL2 spec allows uploading FLOAT data
+// directly to RGBA16F, but some browser implementations silently fail (the
+// upload appears to succeed but pixel values come back as zero). Encoding to
+// HALF_FLOAT on the CPU matches how the texture was created at texImage2D
+// time and is portable across all WebGL2 implementations.
+//
+// Our values (positions in [0,1], small pigment IDs, mass in [0,1]) never
+// touch half-float denormals or overflow, so this simplified encoder is fine.
+const _f32 = new Float32Array(1);
+const _u32 = new Uint32Array(_f32.buffer);
+function f32ToF16(val) {
+  if (val === 0) return 0;
+  _f32[0] = val;
+  const x = _u32[0];
+  const sign = (x >>> 16) & 0x8000;
+  const exp = ((x >>> 23) & 0xff) - 127 + 15;
+  if (exp <= 0) return sign;        // very small → flush to ±0
+  if (exp >= 31) return sign | 0x7c00; // saturate to ±inf
+  const mantissa = (x >>> 13) & 0x3ff;
+  return sign | (exp << 10) | mantissa;
+}
+function f32ArrayToF16(src, dst) {
+  for (let i = 0; i < src.length; i++) dst[i] = f32ToF16(src[i]);
+}
+
+// Reused per-frame upload scratch buffer; resized lazily.
+let _halfScratch = new Uint16Array(STATE_DIM * 4);
+
+function uploadParticleRange(tex, data, dataOffsetParticles, startSlot, count) {
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  let written = 0;
+  let cursor = startSlot;
+  while (written < count) {
+    const row = Math.floor(cursor / STATE_DIM);
+    const col = cursor - row * STATE_DIM;
+    const remainInRow = STATE_DIM - col;
+    const thisRow = Math.min(count - written, remainInRow);
+    const srcStart = (dataOffsetParticles + written) * 4;
+    const floatSlice = data.subarray(srcStart, srcStart + thisRow * 4);
+    if (_halfScratch.length < thisRow * 4) _halfScratch = new Uint16Array(thisRow * 4);
+    const halfSlice = _halfScratch.subarray(0, thisRow * 4);
+    f32ArrayToF16(floatSlice, halfSlice);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, col, row, thisRow, 1, gl.RGBA, halfFloatTexType, halfSlice);
+    written += thisRow;
+    cursor += thisRow;
+  }
+}
+
+function advectParticles(dt) {
+  gl.disable(gl.BLEND);
+
+  // 1. Advect stateA (positions).
+  particleAdvectAP.bind();
+  gl.uniform1i(particleAdvectAP.uniforms.uStateA, stateA.read.attach(0));
+  gl.uniform1i(particleAdvectAP.uniforms.uVelocity, velocity.read.attach(1));
+  gl.uniform2f(particleAdvectAP.uniforms.uVelocityTexelSize, velocity.texelSizeX, velocity.texelSizeY);
+  gl.uniform1f(particleAdvectAP.uniforms.uDt, dt);
+  gl.uniform1f(particleAdvectAP.uniforms.uVelocityGain, PARTICLE_VELOCITY_GAIN);
+  blit(stateA.write);
+  stateA.swap();
+
+  // 2. Advect stateB (mass decay + velocity snapshot).
+  particleAdvectBP.bind();
+  gl.uniform1i(particleAdvectBP.uniforms.uStateA, stateA.read.attach(0));
+  gl.uniform1i(particleAdvectBP.uniforms.uStateB, stateB.read.attach(1));
+  gl.uniform1i(particleAdvectBP.uniforms.uVelocity, velocity.read.attach(2));
+  gl.uniform1f(particleAdvectBP.uniforms.uDt, dt);
+  gl.uniform1f(particleAdvectBP.uniforms.uMassDecay, MASS_DECAY);
+  blit(stateB.write);
+  stateB.swap();
+
+  liveApprox = liveApprox * Math.exp(-MASS_DECAY * dt);
+}
+
+function depositParticles() {
+  // PERSISTENT canvas. We do NOT clear deposition.read each frame. The buffer
+  // accumulates (K*mass*kernel, mass*kernel) contributions from every live
+  // particle every frame they exist, then those contributions stay even
+  // after the particle's slot is recycled by the ring buffer. That removes
+  // the FIFO erasing — past strokes persist on the canvas regardless of
+  // whether the particles that produced them are still alive.
+  //
+  // Bounded growth comes from MASS_DECAY > 0: each particle's mass shrinks
+  // every frame, so its per-frame contribution shrinks too, and its total
+  // deposit over its lifetime is a finite geometric series.
+
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE);
+
+  particleDepositP.bind();
+  gl.bindBuffer(gl.ARRAY_BUFFER, slotVBO);
+  gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(1);
+
+  // Refresh the LUT lazily, only when a new pigment has been registered.
+  if (absorptionLUTDirty) { uploadAbsorptionLUT(); absorptionLUTDirty = false; }
+
+  gl.uniform1i(particleDepositP.uniforms.uStateA, stateA.read.attach(0));
+  gl.uniform1i(particleDepositP.uniforms.uStateB, stateB.read.attach(1));
+  // Bind absorption LUT to texture unit 2 (state textures occupy 0 and 1).
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, absorptionLUT);
+  gl.uniform1i(particleDepositP.uniforms.uAbsorptionLUT, 2);
+  gl.uniform1f(particleDepositP.uniforms.uStateDim, STATE_DIM);
+  gl.uniform1f(particleDepositP.uniforms.uSpritePx, SPRITE_PX);
+  gl.uniform1f(particleDepositP.uniforms.uDeadThreshold, 0.01);
+
+  // Bind the persistent canvas as the render target (we do NOT swap; the
+  // canvas is single-bucket because all writes are additive blends in place).
+  gl.bindFramebuffer(gl.FRAMEBUFFER, deposition.read.fbo);
+  gl.viewport(0, 0, deposition.read.width, deposition.read.height);
+  gl.drawArrays(gl.POINTS, 0, MAX_PARTICLES);
+
+  gl.disableVertexAttribArray(1);
+  gl.disable(gl.BLEND);
+
+  // Restore attribute 0 to the quad VBO. (vertexAttribPointer captures the
+  // current ARRAY_BUFFER binding — we changed it to slotVBO above.)
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+}
+
+function renderParticleDisplay() {
+  gl.disable(gl.BLEND);
+  depositionDisplayP.bind();
+  gl.uniform2f(depositionDisplayP.uniforms.texelSize, deposition.read.texelSizeX, deposition.read.texelSizeY);
+  gl.uniform1f(depositionDisplayP.uniforms.uShading, SHADING_STRENGTH);
+  gl.uniform1f(depositionDisplayP.uniforms.uSheen, WET_SHEEN);
+  gl.uniform1f(depositionDisplayP.uniforms.uAbsorbScale, ABSORB_SCALE);
+  gl.uniform1f(depositionDisplayP.uniforms.uOpacityK, OPACITY_K);
+  gl.uniform1i(depositionDisplayP.uniforms.uTexture, deposition.read.attach(0));
+  blit(null);
+}
+
+// Zero all particle mass. State-A (positions) left alone — dead particles
+// are filtered by the deposit vertex shader's mass<eps check. Uses
+// HALF_FLOAT upload (matches the texture's creation type) — see the comment
+// above f32ToF16 for why FLOAT-to-RGBA16F isn't portable. Zero in IEEE 754
+// is 0x0000 in both float32 and float16, so a zeroed Uint16Array works.
+function clearParticles() {
+  const zeros16 = new Uint16Array(MAX_PARTICLES * 4);
+  gl.bindTexture(gl.TEXTURE_2D, stateB.read.texture);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, STATE_DIM, STATE_DIM, gl.RGBA, halfFloatTexType, zeros16);
+  gl.bindTexture(gl.TEXTURE_2D, stateB.write.texture);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, STATE_DIM, STATE_DIM, gl.RGBA, halfFloatTexType, zeros16);
+  particleHead = 0;
+  queueA.length = 0;
+  queueB.length = 0;
+  liveApprox = 0;
+  // The deposition canvas is now persistent (no per-frame clear in the deposit
+  // pass), so an explicit clear must also wipe it — otherwise prior strokes
+  // would survive a "clear" because particle slots zeroing alone doesn't
+  // touch the accumulated canvas.
+  gl.bindFramebuffer(gl.FRAMEBUFFER, deposition.read.fbo);
+  gl.viewport(0, 0, deposition.read.width, deposition.read.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, deposition.write.fbo);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+}
+
+function splat(x, y, dx, dy, color, addDye = true, dirX = 0, dirY = 0, pigmentId = -1) {
   // Velocity always — both brush and knife push the fluid around.
   splatP.bind();
   gl.uniform1i(splatP.uniforms.uTarget, velocity.read.attach(0));
@@ -819,6 +1643,25 @@ function splat(x, y, dx, dy, color, addDye = true, dirX = 0, dirY = 0) {
   // existing paint around without adding fresh pigment.
   if (!addDye) return;
 
+  if (ENGINE === 'fluidpaint') {
+    // Single-point splat (tap): capsule degenerates to a circle. Segments
+    // are handled by splatSegment which calls splatFluidPaint directly with
+    // both endpoints so the whole stroke is one continuous capsule.
+    const id = pigmentId >= 0 ? pigmentId : registerPigment(color);
+    splatFluidPaint(x, y, x, y, id, dirX, dirY);
+    return;
+  }
+
+  if (ENGINE === 'particles') {
+    // Particle emission. Caller passes pigmentId from PAINT_COLORS or the
+    // segment splat's resolved ID. Falls back to a registry lookup on the
+    // raw color if the caller didn't pre-resolve. Direction (dirX,dirY)
+    // drives brush-shape anisotropy in the emission disk.
+    const id = pigmentId >= 0 ? pigmentId : registerPigment(color);
+    emitParticlesDisk(x, y, id, PARTICLES_PER_SPLAT, dirX, dirY);
+    return;
+  }
+
   paintP.bind();
   gl.uniform1i(paintP.uniforms.uTarget, dye.read.attach(0));
   gl.uniform1f(paintP.uniforms.aspectRatio, gl.drawingBufferWidth / gl.drawingBufferHeight);
@@ -832,7 +1675,7 @@ function splat(x, y, dx, dy, color, addDye = true, dirX = 0, dirY = 0) {
   blit(dye.write); dye.swap();
 }
 
-function splatSegment(prevX, prevY, x, y, color, addDye = true) {
+function splatSegment(prevX, prevY, x, y, color, addDye = true, pigmentId = -1) {
   const dx = x - prevX;
   const dy = y - prevY;
   const dist = Math.hypot(dx, dy);
@@ -840,9 +1683,40 @@ function splatSegment(prevX, prevY, x, y, color, addDye = true) {
   const dirX = dist > 1e-6 ? dx / dist : 0;
   const dirY = dist > 1e-6 ? dy / dist : 0;
   const count = Math.min(32, Math.max(1, Math.ceil(dist / SPLAT_SPACING)));
+  // Per-sub emission count: lower than a point splat so a long stroke doesn't
+  // burn the ring buffer faster than necessary.
+  const subEmit = addDye && ENGINE === 'particles' ? SEG_PARTICLES_PER_SUB : PARTICLES_PER_SPLAT;
+
+  if (ENGINE === 'fluidpaint') {
+    // Velocity along the whole path — same sub-sample loop, but addDye=false
+    // skips the (non-existent) per-sub paint deposit.
+    for (let i = 0; i < count; i++) {
+      const t = (i + 1) / count;
+      splat(prevX + dx * t, prevY + dy * t, dx * CONFIG.SPLAT_FORCE, dy * CONFIG.SPLAT_FORCE, color, false, dirX, dirY, pigmentId);
+    }
+    // Single capsule splat from prev to curr — one continuous smear, not a
+    // chain of stacked dots. This is the david.li-style stroke.
+    if (addDye) {
+      const id = pigmentId >= 0 ? pigmentId : registerPigment(color);
+      splatFluidPaint(prevX, prevY, x, y, id, dirX, dirY);
+    }
+    return;
+  }
+
   for (let i = 0; i < count; i++) {
     const t = (i + 1) / count;
-    splat(prevX + dx * t, prevY + dy * t, dx * CONFIG.SPLAT_FORCE, dy * CONFIG.SPLAT_FORCE, color, addDye, dirX, dirY);
+    // Inline particle emission for sub-samples — calling splat() would re-run
+    // the velocity pass for every sub-sample (existing behavior) which is
+    // fine; the only difference is we use subEmit for the particle count.
+    if (ENGINE === 'particles' && addDye) {
+      // velocity splat (no particle emission — addDye=false skips it in splat)
+      splat(prevX + dx * t, prevY + dy * t, dx * CONFIG.SPLAT_FORCE, dy * CONFIG.SPLAT_FORCE, color, false, dirX, dirY);
+      // particle emission with segment-tuned count and stroke direction
+      // (so each sub-sample's disk is anisotropic along the stroke axis).
+      emitParticlesDisk(prevX + dx * t, prevY + dy * t, pigmentId >= 0 ? pigmentId : registerPigment(color), subEmit, dirX, dirY);
+    } else {
+      splat(prevX + dx * t, prevY + dy * t, dx * CONFIG.SPLAT_FORCE, dy * CONFIG.SPLAT_FORCE, color, addDye, dirX, dirY, pigmentId);
+    }
   }
 }
 
@@ -899,20 +1773,51 @@ function step(dt) {
   gl.uniform1f(advectP.uniforms.uShearThin, SHEAR_THIN);
   blit(velocity.write); velocity.swap();
 
-  if (!supportLinearFiltering) {
-    gl.uniform2f(advectP.uniforms.dyeTexelSize, dye.texelSizeX, dye.texelSizeY);
+  if (ENGINE === 'dye' || ENGINE === 'fluidpaint') {
+    // Both engines store paint in the `dye` double-FBO and advect it as a
+    // fluid each frame — the canvas itself flows under the velocity field,
+    // which is the source of "wet paint slides around" behavior. Dissipation
+    // is shared (DENSITY_DISSIPATION = 0 → paint stays).
+    if (!supportLinearFiltering) {
+      gl.uniform2f(advectP.uniforms.dyeTexelSize, dye.texelSizeX, dye.texelSizeY);
+    }
+    gl.uniform1i(advectP.uniforms.uVelocity, velocity.read.attach(0));
+    gl.uniform1i(advectP.uniforms.uSource, dye.read.attach(1));
+    gl.uniform1f(advectP.uniforms.dissipation, CONFIG.DENSITY_DISSIPATION);
+    // Shear-thin applies ONLY to velocity (makes the FLUID viscous at rest).
+    // Applying it to paint would dissipate color whenever motion slows down.
+    gl.uniform1f(advectP.uniforms.uShearThin, 0.0);
+    blit(dye.write); dye.swap();
+  } else {
+    // Particle engine: flush pending emissions into state textures, then
+    // advect the particle pool by sampling the velocity field.
+    flushEmissionQueue();
+    advectParticles(dt);
   }
-  gl.uniform1i(advectP.uniforms.uVelocity, velocity.read.attach(0));
-  gl.uniform1i(advectP.uniforms.uSource, dye.read.attach(1));
-  gl.uniform1f(advectP.uniforms.dissipation, CONFIG.DENSITY_DISSIPATION);
-  // Shear-thin applies ONLY to velocity (makes the FLUID viscous at rest).
-  // Applying it to dye would dissipate paint color whenever motion slows
-  // down — which is what was "dissolving" the colors.
-  gl.uniform1f(advectP.uniforms.uShearThin, 0.0);
-  blit(dye.write); dye.swap();
 }
 
 function render() {
+  if (ENGINE === 'particles') {
+    depositParticles();
+    renderParticleDisplay();
+    return;
+  }
+  if (ENGINE === 'fluidpaint') {
+    // dye canvas stores (K*T, T) accumulated via additive blending — same
+    // data shape as the particle deposition buffer, so the same Beer-Lambert
+    // resolve works. No clear needed; the canvas persists frame-to-frame and
+    // gets fluid-advected in step().
+    gl.disable(gl.BLEND);
+    depositionDisplayP.bind();
+    gl.uniform2f(depositionDisplayP.uniforms.texelSize, 1 / dye.read.width, 1 / dye.read.height);
+    gl.uniform1f(depositionDisplayP.uniforms.uShading, SHADING_STRENGTH);
+    gl.uniform1f(depositionDisplayP.uniforms.uSheen, WET_SHEEN);
+    gl.uniform1f(depositionDisplayP.uniforms.uAbsorbScale, ABSORB_SCALE);
+    gl.uniform1f(depositionDisplayP.uniforms.uOpacityK, OPACITY_K);
+    gl.uniform1i(depositionDisplayP.uniforms.uTexture, dye.read.attach(0));
+    blit(null);
+    return;
+  }
   gl.disable(gl.BLEND);
   displayP.bind();
   gl.uniform2f(displayP.uniforms.texelSize, 1 / gl.drawingBufferWidth, 1 / gl.drawingBufferHeight);
@@ -930,6 +1835,8 @@ function clearAll() {
   blit(dye.write); dye.swap();
   gl.uniform1i(clearP.uniforms.uTexture, velocity.read.attach(0));
   blit(velocity.write); velocity.swap();
+  // Wipe particle state too — both engines share the clear button.
+  clearParticles();
 }
 function clearVelocity() {
   // Zero out the velocity field. Called on pointerup so paint stops moving
@@ -955,7 +1862,8 @@ canvas.addEventListener('pointerdown', e => {
   lastInputTime = performance.now();
   const swatch = PAINT_COLORS[selectedPaintIdx];
   const addDye = TOOL === 'brush';
-  splat(p.x, p.y, 0, 0, swatch.color, addDye);
+  const pigId = pigmentIdByPaintId[swatch.id];
+  splat(p.x, p.y, 0, 0, swatch.color, addDye, 0, 0, pigId);
   if (addDye) addToRecipe(swatch.id, 1);
 });
 canvas.addEventListener('pointermove', e => {
@@ -969,7 +1877,8 @@ canvas.addEventListener('pointermove', e => {
   const sx = p.x - prevX, sy = p.y - prevY;
   const dist = Math.hypot(sx, sy);
   const segCount = Math.min(32, Math.max(1, Math.ceil(dist / SPLAT_SPACING)));
-  splatSegment(prevX, prevY, p.x, p.y, swatch.color, addDye);
+  const pigId = pigmentIdByPaintId[swatch.id];
+  splatSegment(prevX, prevY, p.x, p.y, swatch.color, addDye, pigId);
   if (addDye) addToRecipe(swatch.id, segCount);
   prevX = p.x; prevY = p.y;
   lastInputTime = performance.now();
@@ -979,6 +1888,7 @@ canvas.addEventListener('pointercancel', () => { hasPrev = false; clearVelocity(
 
 // ─── Swatch UI ───
 const paletteEl = document.getElementById('palette');
+const toolKnifeEl = document.getElementById('tool-knife');
 PAINT_COLORS.forEach((s, i) => {
   const el = document.createElement('div');
   el.className = 'swatch' + (i === selectedPaintIdx ? ' selected' : '');
@@ -987,9 +1897,14 @@ PAINT_COLORS.forEach((s, i) => {
   el.addEventListener('pointerdown', ev => {
     ev.stopPropagation();
     selectedPaintIdx = i;
+    // Selecting a color implicitly activates brush mode — there is no separate
+    // "brush" button. The knife is the only explicit tool.
+    TOOL = 'brush';
+    toolKnifeEl.classList.remove('selected');
     document.querySelectorAll('.swatch').forEach((n, j) => n.classList.toggle('selected', j === i));
   });
-  paletteEl.appendChild(el);
+  // Insert swatches BEFORE the knife so the knife stays on the right of the row.
+  paletteEl.insertBefore(el, toolKnifeEl);
 });
 
 function getActiveColor() {
@@ -1059,16 +1974,14 @@ clearBtn.addEventListener('click', () => { clearAll(); resetRecipe(); });
 
 updateRecipeDisplay();
 
-// ─── Tool toggle (brush vs palette knife) ───
-const toolBrushEl = document.getElementById('tool-brush');
-const toolKnifeEl = document.getElementById('tool-knife');
-function setTool(t) {
-  TOOL = t;
-  toolBrushEl.classList.toggle('selected', t === 'brush');
-  toolKnifeEl.classList.toggle('selected', t === 'knife');
-}
-toolBrushEl.addEventListener('click', () => setTool('brush'));
-toolKnifeEl.addEventListener('click', () => setTool('knife'));
+// ─── Tool: knife (brush is implicit when a color is selected) ───
+// Selecting a swatch activates brush mode; clicking the knife clears the
+// swatch selection visually and switches to knife mode.
+toolKnifeEl.addEventListener('click', () => {
+  TOOL = 'knife';
+  toolKnifeEl.classList.add('selected');
+  document.querySelectorAll('.swatch').forEach(n => n.classList.remove('selected'));
+});
 
 // ─── Live tuning controls ───
 const controlsEl = document.getElementById('controls');
@@ -1081,6 +1994,7 @@ document.getElementById('controls-toggle').addEventListener('click', () => {
 const DEFAULTS = {
   intensity: 1.0, mix: 0.15, radius: 0.18, brush: 0.6, force: 4600, veldiss: 5.2,
   shading: 1.0, clarity: 1.0, sheen: 0.2, freeze: 200,
+  massdecay: 2.0, spritepx: 5, velgain: 0.15, absorb: 1.0, opacityk: 1.5, perpoint: 96, persub: 24,
 };
 
 function bind(id, fmt, apply) {
@@ -1106,6 +2020,30 @@ bind('shading',   v => v.toFixed(2), v => { SHADING_STRENGTH = v; });
 bind('clarity',   v => v.toFixed(2), v => { EDGE_CLARITY = v; });
 bind('sheen',     v => v.toFixed(2), v => { WET_SHEEN = v; });
 bind('freeze',    v => Math.round(v).toString(), v => { IDLE_FREEZE_MS = v; });
+bind('massdecay', v => v.toFixed(2), v => { MASS_DECAY = v; });
+bind('spritepx',  v => Math.round(v).toString(), v => { SPRITE_PX = v; });
+bind('velgain',   v => v.toFixed(2), v => { PARTICLE_VELOCITY_GAIN = v; });
+bind('absorb',    v => v.toFixed(2), v => { ABSORB_SCALE = v; });
+bind('opacityk',  v => v.toFixed(2), v => { OPACITY_K = v; });
+bind('perpoint',  v => Math.round(v).toString(), v => { PARTICLES_PER_SPLAT = v; });
+bind('persub',    v => Math.round(v).toString(), v => { SEG_PARTICLES_PER_SUB = v; });
+
+// ─── Engine toggle ───
+// Two engines exposed: fluid paint (default, david.li-style) and particles
+// (grain-based deposition). The legacy "dye" engine code still exists in this
+// file for reference but isn't reachable from the UI — fluid paint subsumes it.
+const engineFluidPaintBtn = document.getElementById('engine-fluidpaint');
+const engineParticlesBtn = document.getElementById('engine-particles');
+function setEngine(e) {
+  ENGINE = e;
+  engineFluidPaintBtn.classList.toggle('selected', e === 'fluidpaint');
+  engineParticlesBtn.classList.toggle('selected', e === 'particles');
+  // Clear substrates on switch so artifacts from the previous engine don't
+  // bleed into the new one. Recipe stays — it's CPU-only and shared.
+  clearAll();
+}
+engineFluidPaintBtn.addEventListener('click', () => setEngine('fluidpaint'));
+engineParticlesBtn.addEventListener('click', () => setEngine('particles'));
 
 document.getElementById('btn-reset').addEventListener('click', () => {
   for (const [k, v] of Object.entries(DEFAULTS)) {
@@ -1116,6 +2054,7 @@ document.getElementById('btn-reset').addEventListener('click', () => {
 });
 document.getElementById('btn-copy').addEventListener('click', async () => {
   const lines = [
+    `// engine: ${ENGINE}`,
     `SPLAT_INTENSITY: ${SPLAT_INTENSITY}`,
     `MIX_STRENGTH: ${MIX_STRENGTH}`,
     `SPLAT_RADIUS: ${CONFIG.SPLAT_RADIUS}`,
@@ -1130,6 +2069,14 @@ document.getElementById('btn-copy').addEventListener('click', async () => {
     `EDGE_CLARITY: ${EDGE_CLARITY}`,
     `WET_SHEEN: ${WET_SHEEN}`,
     `IDLE_FREEZE_MS: ${IDLE_FREEZE_MS}`,
+    `// particle tuning`,
+    `MAX_PARTICLES: ${MAX_PARTICLES}`,
+    `PARTICLES_PER_SPLAT: ${PARTICLES_PER_SPLAT}`,
+    `SEGMENT_PARTICLES_PER_SUBSAMPLE: ${SEG_PARTICLES_PER_SUB}`,
+    `MASS_DECAY: ${MASS_DECAY}`,
+    `SPRITE_PX: ${SPRITE_PX}`,
+    `ABSORB_SCALE: ${ABSORB_SCALE}`,
+    `OPACITY_K: ${OPACITY_K}`,
   ].join('\n');
   try { await navigator.clipboard.writeText(lines); } catch {}
   const btn = document.getElementById('btn-copy');
@@ -1141,10 +2088,20 @@ document.getElementById('btn-copy').addEventListener('click', async () => {
 // ─── Diagnostics ───
 const diagEl = document.getElementById('diag');
 function updateDiag(fps, idle) {
+  let engineLine;
+  if (ENGINE === 'fluidpaint') {
+    engineLine = `engine: fluid paint · canvas ${dyeRes.width}×${dyeRes.height} · ${pigmentCount} pigments`;
+  } else if (ENGINE === 'particles') {
+    const live = Math.round(liveApprox);
+    engineLine = `engine: particles · ${live}/${MAX_PARTICLES} live · ${pigmentCount} pigments`;
+  } else {
+    engineLine = `engine: dye`;
+  }
   diagEl.innerHTML =
     `${isWebGL2 ? 'WebGL2 RGBA16F' : 'WebGL1 RGBA + HALF_FLOAT_OES'}` +
     `${supportLinearFiltering ? '' : ' · nearest-only'}<br>` +
     `sim ${simRes.width}×${simRes.height} · dye ${dyeRes.width}×${dyeRes.height}<br>` +
+    `${engineLine}<br>` +
     `${fps} fps${idle ? ' · settled' : ''}`;
 }
 

@@ -7,17 +7,33 @@
  *
  * Knob reference (see web-demo/README.md for live tuning):
  *   - VELOCITY_DISSIPATION  high  → paint decelerates fast (sticky)
- *   - DENSITY_DISSIPATION   low   → paint stays where you put it (no fade)
  *   - CURL                  low   → no spontaneous swirling
- *   - MIX_STRENGTH          0..1  → 1 = strict layer, 0.5 = 50-50 wet mix
- *   - BRUSH_SHAPE           0..1  → 0 = round Gaussian, 1 = rounded rectangle
  *   - SHEAR_THIN, YIELD_STRESS   → non-Newtonian features (default 0 = off)
+ *
+ * Particle pigment knobs (Stage 1 of the pigment-particle refactor — see
+ * docs/architecture-review-2026-05-14.md context):
+ *   - MAX_PARTICLES         total GPU particle pool size (must be a perfect square)
+ *   - PARTICLES_PER_SPLAT   point splat emission count
+ *   - SEGMENT_PARTICLES_PER_SUBSAMPLE  per sub-step in splatPigmentSegment
+ *   - MASS_DECAY            mass *= exp(-MASS_DECAY * dt) — controls fade
+ *   - SPRITE_PX             base point-sprite size; clamped at 64 in shader
+ *   - ABSORB_SCALE          Beer-Lambert absorption multiplier at render
+ *   - OPACITY_K             thickness → alpha curve: a = 1 - exp(-T*OPACITY_K)
+ *
+ * Ring-wrap invariant (asserted in ParticleSystem):
+ *   MAX_PARTICLES / (peak emission per frame at 60Hz) ≥ visible lifetime
+ *
+ * Default math: peak = max(PARTICLES_PER_SPLAT, 32 * SEGMENT_PARTICLES_PER_SUBSAMPLE)
+ *                    = max(64, 32*16) = 512 particles/frame
+ *               wrap = 65536 / 512 = 128 frames ≈ 2.13s @ 60Hz
+ *               visible_lifetime ≈ ln(threshold)/(-MASS_DECAY); with threshold=0.05
+ *                 and MASS_DECAY=1.4, visible_lifetime ≈ 2.14s. Just fits.
+ *   If you raise PARTICLES_PER_SPLAT or lower MASS_DECAY, also raise MAX_PARTICLES.
  */
 
 export type FluidConfig = {
   SIM_RESOLUTION: number;
   DYE_RESOLUTION: number;
-  DENSITY_DISSIPATION: number;
   VELOCITY_DISSIPATION: number;
   PRESSURE: number;
   PRESSURE_ITERATIONS: number;
@@ -26,11 +42,16 @@ export type FluidConfig = {
   SPLAT_FORCE: number;
   // Paint-mixing knobs
   SPLAT_INTENSITY: number; // global multiplier on paint linear-RGB values
-  MIX_STRENGTH: number; // 1.0 = strict layer, 0.5 = wet 50-50 mix, near 0 = barely tints
-  BRUSH_SHAPE: number; // 0 = round Gaussian stamp, 1 = elongated brush/knife stamp
+  // Particle pigment system
+  MAX_PARTICLES: number;
+  PARTICLES_PER_SPLAT: number;
+  SEGMENT_PARTICLES_PER_SUBSAMPLE: number;
+  MASS_DECAY: number;
+  SPRITE_PX: number;
+  ABSORB_SCALE: number;
+  OPACITY_K: number;
   // Visual knobs
   SHADING_STRENGTH: number; // 0 = flat paint, 1 = full wet-look diffuse highlight
-  EDGE_CLARITY: number; // 0 = soft Gaussian/advected edges, 1 = crisp anti-aliased
   WET_SHEEN: number; // 0 = matte, ~1 = glossy specular highlight
   // Non-Newtonian rheology (default 0 = pure Newtonian)
   SHEAR_THIN: number; // bonus dissipation at rest (heavy-body acrylic feel)
@@ -42,7 +63,6 @@ export type FluidConfig = {
 export const PAINT_CONFIG: FluidConfig = {
   SIM_RESOLUTION: 512,
   DYE_RESOLUTION: 1024,
-  DENSITY_DISSIPATION: 0,
   VELOCITY_DISSIPATION: 5.2,
   PRESSURE: 0.8,
   PRESSURE_ITERATIONS: 20,
@@ -50,10 +70,15 @@ export const PAINT_CONFIG: FluidConfig = {
   SPLAT_RADIUS: 0.18,
   SPLAT_FORCE: 4600,
   SPLAT_INTENSITY: 1.0,
-  MIX_STRENGTH: 0.15,
-  BRUSH_SHAPE: 0.6,
+  // Particle defaults — see ring-wrap invariant comment at top.
+  MAX_PARTICLES: 65536, // 256x256
+  PARTICLES_PER_SPLAT: 64,
+  SEGMENT_PARTICLES_PER_SUBSAMPLE: 16,
+  MASS_DECAY: 1.4, // ~2.1s visible lifetime to mass=0.05
+  SPRITE_PX: 32,
+  ABSORB_SCALE: 6.0,
+  OPACITY_K: 4.0,
   SHADING_STRENGTH: 1.0,
-  EDGE_CLARITY: 1.0,
   WET_SHEEN: 0.2,
   SHEAR_THIN: 0,
   YIELD_STRESS: 0,

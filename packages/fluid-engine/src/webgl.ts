@@ -191,11 +191,20 @@ export function createProgram(
   gl: GL,
   vertexShader: WebGLShader,
   fragmentShader: WebGLShader,
+  attributeLocations: Readonly<Record<string, number>> | null = null,
 ): ProgramHandle {
   const program = gl.createProgram();
   if (program == null) throw new Error('gl.createProgram returned null');
   gl.attachShader(program, vertexShader);
   gl.attachShader(program, fragmentShader);
+  // Pin attribute locations BEFORE linking. Used by the particle system so
+  // the deposit shader's `aSlot` lives at a different location than the
+  // blitter's `aPosition` (location 0), avoiding cross-program VBO collisions.
+  if (attributeLocations != null) {
+    for (const [name, loc] of Object.entries(attributeLocations)) {
+      gl.bindAttribLocation(program, loc, name);
+    }
+  }
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     const info = gl.getProgramInfoLog(program);
