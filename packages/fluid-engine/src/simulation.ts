@@ -1,39 +1,56 @@
 /*
- * Stable-fluids simulator (Stam-style: curl → vorticity → divergence →
- * pressure projection → gradient subtract → advection of velocity, then dye)
- * tuned for paint behavior rather than smoke.
+ * Stable-fluids simulator (Stam-style) coupled with a hybrid particle-pigment
+ * pipeline. The velocity field is unchanged from the original engine; the
+ * pigment layer is fully reworked:
  *
- * Knobs that matter for paint feel:
- *   - VELOCITY_DISSIPATION  high  → paint decelerates fast (sticky)
- *   - DENSITY_DISSIPATION   low   → paint stays where you put it (no fade)
- *   - CURL                  low   → no spontaneous swirling (paint is not smoke)
- *   - PRESSURE_ITERATIONS   ~20   → incompressibility, gives the smear feel
+ *   - Pigment lives on GPU particles (see ./particles/ParticleSystem). Each
+ *     particle carries a single pigment ID + mass. Particles sample the
+ *     velocity field every frame and ride the same flow the dye used to.
+ *   - Particles deposit additively into a PERSISTENT paint canvas as
+ *     (K * thickness, thickness). Mass decays exponentially → per-particle
+ *     deposit is bounded over its lifetime.
+ *   - The persistent canvas is NEVER auto-cleared. Strokes survive ring-buffer
+ *     wraps because the canvas already has their deposits. Explicit `clear()`
+ *     wipes everything.
+ *   - The display pass resolves the canvas via Beer-Lambert reflectance
+ *     (`R = exp(-K * scale)`), thickness-driven opacity, and a sheen layer
+ *     derived from the thickness gradient. Color is independent of thickness,
+ *     so the same pigment reads as the same color regardless of how thick
+ *     the deposit is.
+ *   - Knife smear: when `splat(_, addDye=false)` is called, the engine flags
+ *     the next `step()` to ALSO advect the persistent canvas by the velocity
+ *     field — paint drags along the knife stroke and colors stir together.
+ *     Brush strokes (addDye=true) leave the canvas untouched: paint stays
+ *     exactly where it was deposited.
  *
- * See ./README.md for the full rationale on stable-fluids-for-paint and what
- * the alternatives (SPH, MPM) would buy us.
+ * Backward compat:
+ *   - `splat({...color}, addDye)` still works. The engine looks up (or
+ *     registers) the color in its PigmentRegistry on first use, then emits
+ *     particles with that pigment ID.
+ *   - For new code, prefer `registerPigment(rgb)` + `splatPigment(...)` to
+ *     avoid the per-splat color-hash lookup.
  *
- * Ported from PavelDoGreat/WebGL-Fluid-Simulation (MIT, 2017).
+ * Velocity solver ported from PavelDoGreat/WebGL-Fluid-Simulation (MIT, 2017).
  */
 
 import { PAINT_CONFIG, type FluidConfig } from './config';
+import { ParticleSystem } from './particles/ParticleSystem';
+import { PigmentRegistry, type LinearRGB } from './particles/PigmentRegistry';
+import { depositionDisplayShader } from './particles/particleShaders';
 import {
   advectionShader,
   baseVertexShader,
   clearShader,
   curlShader,
-  diffusionShader,
-  displayShader,
   divergenceShader,
   gradientSubtractShader,
-  paintSplatShader,
   pressureShader,
   splatShader,
   vorticityShader,
 } from './shaders';
-import type { DiagnosticReport, SplatInput } from './types';
+import type { DiagnosticReport, SplatInput, SplatPigmentInput } from './types';
 import {
   compileShader,
-  createBlitter,
   createDoubleFBO,
   createFBO,
   createProgram,
@@ -46,8 +63,7 @@ import {
   type WebGLCaps,
 } from './webgl';
 
-// Re-export so existing call sites that imported types from this module still work
-// during the transition. The public API surface is in ./index.ts.
+// Re-export so existing call sites that imported types from this module still work.
 export type { FluidConfig } from './config';
 export { PAINT_CONFIG } from './config';
 export type { DiagnosticReport, SplatInput as Splat } from './types';
@@ -57,30 +73,46 @@ export class FluidSimulation {
   private readonly caps: WebGLCaps;
   private readonly config: FluidConfig;
 
-  private dye!: DoubleFBO;
+  /** Persistent paint canvas: accumulates (K*T, T) from particles. Optional advection during knife strokes. */
+  private paint!: DoubleFBO;
   private velocity!: DoubleFBO;
   private divergence!: FBO;
   private curl!: FBO;
   private pressure!: DoubleFBO;
 
   private blit: (target: FBO | null, clear?: boolean) => void;
+  /** Engine-owned full-screen-quad VBO (created by createBlitter via attribute 0). */
+  private quadVbo: WebGLBuffer | null = null;
 
   private clearProgram!: ProgramHandle;
   private splatProgram!: ProgramHandle; // velocity splat (additive)
-  private paintProgram!: ProgramHandle; // dye splat (wet-on-wet mix)
-  private diffusionProgram!: ProgramHandle; // dye diffusion (pigment homogenization)
   private advectionProgram!: ProgramHandle;
   private divergenceProgram!: ProgramHandle;
   private curlProgram!: ProgramHandle;
   private vorticityProgram!: ProgramHandle;
   private pressureProgram!: ProgramHandle;
   private gradientSubtractProgram!: ProgramHandle;
+  /** Beer-Lambert resolve of the paint canvas. */
   private displayProgram!: ProgramHandle;
 
-  // Aspect ratio of the on-screen drawing buffer. Used by splat shader.
+  private registry = new PigmentRegistry();
+  private particles!: ParticleSystem;
+
+  /** Color hash → pigmentId memo so the back-compat color form is O(1) after first use. */
+  private readonly colorToId = new Map<string, number>();
+
   private aspectRatio = 1;
 
   private readonly initialFailureReason: string | null = null;
+
+  /**
+   * Set whenever the caller does `splat(_, addDye=false)` (knife mode). The
+   * next `step()` advects the persistent paint canvas by the velocity field
+   * one extra time, then resets this flag. Brush strokes (addDye=true) leave
+   * it false, so paint stays put and the "pushing erases" failure mode of
+   * the old dye-engine pipeline doesn't bite brush users.
+   */
+  private knifeSmearPending = false;
 
   constructor(gl: GL, config: FluidConfig = PAINT_CONFIG) {
     this.gl = gl;
@@ -96,10 +128,16 @@ export class FluidSimulation {
     }
 
     this.aspectRatio = gl.drawingBufferWidth / gl.drawingBufferHeight;
-    this.blit = createBlitter(gl);
+    // createBlitter sets up the engine's quad VBO at attribute 0 and returns
+    // both the blit fn and the buffer (we expose the buffer so the particle
+    // deposit pass can re-bind it after swapping the slot VBO in/out).
+    const { blit, quadVbo } = createBlitterWithBuffer(gl);
+    this.blit = blit;
+    this.quadVbo = quadVbo;
 
     this.initShaders();
     this.initFramebuffers();
+    this.particles = new ParticleSystem(gl, this.caps, config, this.registry);
   }
 
   failureReason(): string | null {
@@ -113,8 +151,11 @@ export class FluidSimulation {
       supportLinearFiltering: this.caps.supportLinearFiltering,
       simWidth: this.velocity?.width ?? 0,
       simHeight: this.velocity?.height ?? 0,
-      dyeWidth: this.dye?.width ?? 0,
-      dyeHeight: this.dye?.height ?? 0,
+      dyeWidth: this.paint?.width ?? 0,
+      dyeHeight: this.paint?.height ?? 0,
+      particleCount: this.config.MAX_PARTICLES,
+      approxLiveParticles: Math.round(this.particles?.approxLiveCount() ?? 0),
+      pigmentsRegistered: this.registry.count(),
     };
   }
 
@@ -132,20 +173,16 @@ export class FluidSimulation {
 
     const fsClear = compileShader(gl, gl.FRAGMENT_SHADER, clearShader);
     const fsSplat = compileShader(gl, gl.FRAGMENT_SHADER, splatShader);
-    const fsPaint = compileShader(gl, gl.FRAGMENT_SHADER, paintSplatShader);
-    const fsDiffuse = compileShader(gl, gl.FRAGMENT_SHADER, diffusionShader);
     const fsAdvect = compileShader(gl, gl.FRAGMENT_SHADER, advectionShader, manualFilter);
     const fsDiv = compileShader(gl, gl.FRAGMENT_SHADER, divergenceShader);
     const fsCurl = compileShader(gl, gl.FRAGMENT_SHADER, curlShader);
     const fsVort = compileShader(gl, gl.FRAGMENT_SHADER, vorticityShader);
     const fsPress = compileShader(gl, gl.FRAGMENT_SHADER, pressureShader);
     const fsGrad = compileShader(gl, gl.FRAGMENT_SHADER, gradientSubtractShader);
-    const fsDisplay = compileShader(gl, gl.FRAGMENT_SHADER, displayShader);
+    const fsDisplay = compileShader(gl, gl.FRAGMENT_SHADER, depositionDisplayShader);
 
     this.clearProgram = createProgram(gl, vs, fsClear);
     this.splatProgram = createProgram(gl, vs, fsSplat);
-    this.paintProgram = createProgram(gl, vs, fsPaint);
-    this.diffusionProgram = createProgram(gl, vs, fsDiffuse);
     this.advectionProgram = createProgram(gl, vs, fsAdvect);
     this.divergenceProgram = createProgram(gl, vs, fsDiv);
     this.curlProgram = createProgram(gl, vs, fsCurl);
@@ -161,7 +198,7 @@ export class FluidSimulation {
     if (caps.formatRGBA == null) return;
 
     const simRes = getResolution(gl, this.config.SIM_RESOLUTION);
-    const dyeRes = getResolution(gl, this.config.DYE_RESOLUTION);
+    const paintRes = getResolution(gl, this.config.DYE_RESOLUTION);
     const texType = caps.halfFloatTexType;
     const rgba = caps.formatRGBA;
     const rg = caps.formatRG ?? rgba;
@@ -170,10 +207,15 @@ export class FluidSimulation {
 
     gl.disable(gl.BLEND);
 
-    this.dye = createDoubleFBO(
+    // Persistent paint canvas — same DoubleFBO pattern as the old dye field,
+    // but it stores (K*thickness, thickness) accumulated additively over time
+    // rather than (color, alpha) replaced/mixed per splat. The double buffer
+    // is used when knife smear advects the canvas (read→write, swap); during
+    // brush strokes, only the read side is touched (additive accumulation).
+    this.paint = createDoubleFBO(
       gl,
-      dyeRes.width,
-      dyeRes.height,
+      paintRes.width,
+      paintRes.height,
       rgba.internalFormat,
       rgba.format,
       texType,
@@ -217,70 +259,64 @@ export class FluidSimulation {
     );
   }
 
+  // ---- Public API -------------------------------------------------------
+
   /**
-   * Apply a single splat. `splat()` injects both velocity (from dx/dy) and
-   * dye color into the respective fields at point (x, y).
+   * Register a pigment by its linear-RGB color. Returns a stable integer ID
+   * used by splatPigment / splatPigmentSegment. Idempotent on color (same
+   * RGB triple to 4 decimal places returns the same ID).
+   */
+  registerPigment(rgb: LinearRGB): number {
+    const id = this.registry.register(rgb);
+    this.particles?.markLUTDirty();
+    return id;
+  }
+
+  /**
+   * Apply a velocity splat at (x, y) and optionally emit pigment particles.
+   * Back-compat with the pre-particle API; new code should prefer
+   * `splatPigment` to skip the per-splat color-hash lookup.
    *
-   * Coordinates: x,y are normalized 0..1 in screen space with y=0 at the TOP
-   * (matches RN gesture-handler). We flip Y inside this method so the splat
-   * lands at the right place in the dye texture (which has y=0 at bottom).
+   * @param addDye  When false, knife mode: velocity-only splat, then the next
+   *                `step()` advects the persistent paint canvas (smear).
    */
   splat(s: SplatInput, addDye: boolean = true): void {
     if (this.initialFailureReason != null) return;
-    const gl = this.gl;
-    const fx = s.x;
-    const fy = 1.0 - s.y; // flip Y to GL convention
-    const dx = s.dx * this.config.SPLAT_FORCE;
-    const dy = -s.dy * this.config.SPLAT_FORCE; // flip dy with y
-
-    // Stroke direction (unit vector in vUv space). Y is flipped to match the
-    // shader's coordinate system where the splat point was also Y-flipped.
-    // Zero direction (taps) → shader falls back to circular stamp.
-    const segLen = Math.hypot(s.dx, s.dy);
-    const dirX = segLen > 1e-6 ? s.dx / segLen : 0;
-    const dirY = segLen > 1e-6 ? -s.dy / segLen : 0;
-
-    // Velocity: additive splat — forces stack naturally, gated by yield stress.
-    // Both brush and knife inject velocity; only the dye step is gated by addDye.
-    // Knife mode (addDye=false): velocity splat uses anisotropic blade shape AND
-    // is gated by dye alpha so the knife can only push existing paint.
-    const knifeMode = addDye ? 0.0 : 1.0;
-    this.splatProgram.bind();
-    gl.uniform1i(this.splatProgram.uniforms.uTarget, this.velocity.read.attach(0));
-    gl.uniform1i(this.splatProgram.uniforms.uDye, this.dye.read.attach(1));
-    gl.uniform1f(this.splatProgram.uniforms.aspectRatio, this.aspectRatio);
-    gl.uniform2f(this.splatProgram.uniforms.point, fx, fy);
-    gl.uniform3f(this.splatProgram.uniforms.color, dx, dy, 0.0);
-    gl.uniform1f(
-      this.splatProgram.uniforms.radius,
-      correctRadius(this.config.SPLAT_RADIUS / 100.0, this.aspectRatio),
-    );
-    gl.uniform1f(this.splatProgram.uniforms.uYieldStress, this.config.YIELD_STRESS);
-    gl.uniform1f(this.splatProgram.uniforms.uKnifeMode, knifeMode);
-    gl.uniform2f(this.splatProgram.uniforms.uStrokeDir, dirX, dirY);
-    this.blit(this.velocity.write);
-    this.velocity.swap();
-
-    if (!addDye) return;
-
-    // Dye: wet-on-wet paint splat — covers and mixes, never accumulates to white.
-    this.paintProgram.bind();
-    gl.uniform1i(this.paintProgram.uniforms.uTarget, this.dye.read.attach(0));
-    gl.uniform1f(this.paintProgram.uniforms.aspectRatio, this.aspectRatio);
-    gl.uniform2f(this.paintProgram.uniforms.point, fx, fy);
-    gl.uniform3f(this.paintProgram.uniforms.color, s.color.r, s.color.g, s.color.b);
-    gl.uniform1f(
-      this.paintProgram.uniforms.radius,
-      correctRadius(this.config.SPLAT_RADIUS / 100.0, this.aspectRatio),
-    );
-    gl.uniform1f(this.paintProgram.uniforms.uMixStrength, this.config.MIX_STRENGTH);
-    gl.uniform2f(this.paintProgram.uniforms.uStrokeDir, dirX, dirY);
-    gl.uniform1f(this.paintProgram.uniforms.uBrushShape, this.config.BRUSH_SHAPE);
-    this.blit(this.dye.write);
-    this.dye.swap();
+    this.injectVelocity(s, /*isKnife*/ !addDye);
+    if (!addDye) {
+      this.knifeSmearPending = true;
+      return;
+    }
+    const pigmentId = this.resolvePigmentForColor(s.color);
+    this.emitParticlesAt(s, pigmentId, /*isKnife*/ false);
   }
 
-  /** Wipe the velocity field to zero. Called on pointer-up so paint stops dead. */
+  /**
+   * Direct pigment-ID splat. Caller has already registered the pigment via
+   * `registerPigment()`. Faster than `splat({color})` for hot paths.
+   *
+   * @param addDye  When false, knife mode (no emission, canvas advects).
+   */
+  splatPigment(s: SplatPigmentInput, addDye: boolean = true): void {
+    if (this.initialFailureReason != null) return;
+    const synthetic: SplatInput = {
+      x: s.x,
+      y: s.y,
+      dx: s.dx,
+      dy: s.dy,
+      // Velocity splat shader doesn't read this — only dx/dy via the `color` uniform.
+      color: { r: 0, g: 0, b: 0 },
+    };
+    this.injectVelocity(synthetic, /*isKnife*/ !addDye);
+    if (!addDye) {
+      this.knifeSmearPending = true;
+      return;
+    }
+    const count = s.count ?? this.config.PARTICLES_PER_SPLAT;
+    this.emitParticlesAt(synthetic, s.pigmentId, /*isKnife*/ false, count);
+  }
+
+  /** Wipe the velocity field to zero. Call on pointer-up so paint stops dead. */
   clearVelocity(): void {
     if (this.initialFailureReason != null) return;
     const gl = this.gl;
@@ -291,26 +327,28 @@ export class FluidSimulation {
     this.velocity.swap();
   }
 
-  /** Wipe both dye and velocity to zero. Equivalent to a fresh canvas. */
+  /** Wipe paint canvas + particle mass + velocity. Equivalent to a fresh canvas. */
   clear(): void {
     if (this.initialFailureReason != null) return;
     const gl = this.gl;
-    this.clearProgram.bind();
-    gl.uniform1f(this.clearProgram.uniforms.value, 0);
-    gl.uniform1i(this.clearProgram.uniforms.uTexture, this.dye.read.attach(0));
-    this.blit(this.dye.write);
-    this.dye.swap();
-    gl.uniform1i(this.clearProgram.uniforms.uTexture, this.velocity.read.attach(0));
-    this.blit(this.velocity.write);
-    this.velocity.swap();
+
+    // Paint canvas: clear both sides of the DoubleFBO so a subsequent
+    // knife-smear advection doesn't sample stale data through swap.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.paint.read.fbo);
+    gl.viewport(0, 0, this.paint.read.width, this.paint.read.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.paint.write.fbo);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    this.particles.clear();
+    this.clearVelocity();
   }
 
   /**
-   * Line-segment splat (the "knife smear"). Given previous and current
-   * pointer positions, splat N samples evenly along the segment. This is what
-   * makes fast strokes look like continuous smears instead of pearled dots.
-   *
-   * @param addDye  When false, only injects velocity (palette-knife mode).
+   * Line-segment splat — N sub-samples between (prevX,prevY) and (x,y) so a
+   * fast drag doesn't pearl. Velocity is injected at each sub-sample; pigment
+   * particles emit only when `addDye=true` (brush mode).
    */
   splatSegment(
     prevX: number,
@@ -320,34 +358,39 @@ export class FluidSimulation {
     color: { r: number; g: number; b: number },
     addDye: boolean = true,
   ): void {
-    const dx = x - prevX;
-    const dy = y - prevY;
-    const dist = Math.hypot(dx, dy);
-    // Splat density: roughly one splat per 0.5% of screen distance.
-    // Hard cap to keep frame budget bounded on giant gestures.
-    const count = Math.min(32, Math.max(1, Math.ceil(dist / 0.005)));
-    for (let i = 0; i < count; i++) {
-      const t = (i + 1) / count;
-      const sx = prevX + dx * t;
-      const sy = prevY + dy * t;
-      this.splat({ x: sx, y: sy, dx, dy, color }, addDye);
-    }
+    const pigmentId = addDye ? this.resolvePigmentForColor(color) : -1;
+    this.splatSegmentInternal(prevX, prevY, x, y, color, pigmentId, addDye);
   }
 
+  /** Pigment-ID segment splat. Pair with `splatPigment` for hot paths. */
+  splatPigmentSegment(
+    prevX: number,
+    prevY: number,
+    x: number,
+    y: number,
+    pigmentId: number,
+    addDye: boolean = true,
+  ): void {
+    this.splatSegmentInternal(prevX, prevY, x, y, { r: 0, g: 0, b: 0 }, pigmentId, addDye);
+  }
+
+  // ---- Frame loop -------------------------------------------------------
+
   /**
-   * Advance the simulation by `dt` seconds. Mirrors Dobryakov's step():
-   * curl → vorticity → divergence → clear → pressure (Jacobi) → grad-subtract
-   * → advect velocity → advect dye → diffuse dye.
+   * Advance the simulation by `dt` seconds.
    *
-   * Diffusion is the engine's added step: a per-frame forward-Euler heat
-   * pass on the dye field so two pigments at adjacent pixels chemically
-   * homogenize when stirred, instead of just being transported along
-   * velocity streamlines forever.
+   * Pipeline:
+   *   1-7. Stam stable-fluids velocity solver (unchanged from the original).
+   *   8.   Flush particle emission queue (CPU→GPU writes via texSubImage2D).
+   *   9.   Advect particle state textures (positions, mass decay).
+   *   10.  Deposit live particles into the persistent paint canvas (additive).
+   *   11.  IF knifeSmearPending: advect the paint canvas by velocity (smear).
+   *        Then clear the flag.
    */
   step(dt: number): void {
     if (this.initialFailureReason != null) return;
     const gl = this.gl;
-    const { velocity, divergence, curl, pressure, dye, config } = this;
+    const { velocity, divergence, curl, pressure, config } = this;
 
     gl.disable(gl.BLEND);
 
@@ -381,7 +424,7 @@ export class FluidSimulation {
     gl.uniform1i(this.divergenceProgram.uniforms.uVelocity, velocity.read.attach(0));
     this.blit(divergence);
 
-    // 4. Clear pressure to (PRESSURE * previous pressure) — partial decay
+    // 4. Clear pressure (partial decay).
     this.clearProgram.bind();
     gl.uniform1i(this.clearProgram.uniforms.uTexture, pressure.read.attach(0));
     gl.uniform1f(this.clearProgram.uniforms.value, config.PRESSURE);
@@ -410,9 +453,7 @@ export class FluidSimulation {
     this.blit(velocity.write);
     velocity.swap();
 
-    // 7. Advect velocity. Standard semi-Lagrangian advection (uStickyAlpha=0).
-    // dyeTexelSize is now always needed: the shader does manual alpha-weighted
-    // bilinear sampling regardless of hardware filter support.
+    // 7. Velocity self-advection
     this.advectionProgram.bind();
     gl.uniform2f(
       this.advectionProgram.uniforms.texelSize,
@@ -429,39 +470,52 @@ export class FluidSimulation {
     gl.uniform1i(this.advectionProgram.uniforms.uSource, velocityId);
     gl.uniform1f(this.advectionProgram.uniforms.dt, dt);
     gl.uniform1f(this.advectionProgram.uniforms.dissipation, config.VELOCITY_DISSIPATION);
-    // Shear-thin ONLY on velocity advection. Applying it to dye would
-    // dissolve color when motion slows. See README for the rationale.
     gl.uniform1f(this.advectionProgram.uniforms.uShearThin, config.SHEAR_THIN);
     gl.uniform1f(this.advectionProgram.uniforms.uStickyAlpha, 0.0);
     this.blit(velocity.write);
     velocity.swap();
 
-    // 8. Advect dye. Sticky alpha (uStickyAlpha=1) so paint covers canvas:
-    // alpha can only grow via advection, never shrink; bare canvas can never
-    // displace paint. Dragged paint smears over previously-bare pixels.
-    gl.uniform2f(this.advectionProgram.uniforms.dyeTexelSize, dye.texelSizeX, dye.texelSizeY);
-    gl.uniform1i(this.advectionProgram.uniforms.uVelocity, velocity.read.attach(0));
-    gl.uniform1i(this.advectionProgram.uniforms.uSource, dye.read.attach(1));
-    gl.uniform1f(this.advectionProgram.uniforms.dissipation, config.DENSITY_DISSIPATION);
-    gl.uniform1f(this.advectionProgram.uniforms.uShearThin, 0.0);
-    gl.uniform1f(this.advectionProgram.uniforms.uStickyAlpha, 1.0);
-    this.blit(dye.write);
-    dye.swap();
+    // 8. Flush particle emission queue (CPU→GPU writes).
+    this.particles.flushEmissionQueue();
 
-    // 9. Diffuse dye. Skip when rate is 0 so consumers can opt out cheaply.
-    if (config.DIFFUSION_RATE > 0) {
-      this.diffusionProgram.bind();
-      gl.uniform2f(this.diffusionProgram.uniforms.texelSize, dye.texelSizeX, dye.texelSizeY);
-      gl.uniform1i(this.diffusionProgram.uniforms.uSource, dye.read.attach(0));
-      gl.uniform1f(this.diffusionProgram.uniforms.uRate, config.DIFFUSION_RATE);
-      this.blit(dye.write);
-      dye.swap();
+    // 9. Advect particle state.
+    this.particles.advect(velocity.read, velocity.texelSizeX, velocity.texelSizeY, dt, this.blit);
+
+    // 10. Deposit live particles into the persistent paint canvas (additive).
+    if (this.quadVbo == null) throw new Error('quadVbo not initialized');
+    this.particles.deposit(this.paint.read, this.quadVbo);
+
+    // 11. Knife smear: advect the paint canvas by velocity ONE extra time when
+    // the most recent splat was knife (addDye=false). Brush strokes skip this
+    // → paint stays where deposited (no "pushing erases" for brush users).
+    if (this.knifeSmearPending && this.config.KNIFE_SMEAR_GAIN > 0) {
+      this.advectionProgram.bind();
+      gl.uniform2f(
+        this.advectionProgram.uniforms.texelSize,
+        velocity.texelSizeX,
+        velocity.texelSizeY,
+      );
+      gl.uniform2f(
+        this.advectionProgram.uniforms.dyeTexelSize,
+        this.paint.texelSizeX,
+        this.paint.texelSizeY,
+      );
+      gl.uniform1i(this.advectionProgram.uniforms.uVelocity, velocity.read.attach(0));
+      gl.uniform1i(this.advectionProgram.uniforms.uSource, this.paint.read.attach(1));
+      gl.uniform1f(this.advectionProgram.uniforms.dt, dt * this.config.KNIFE_SMEAR_GAIN);
+      gl.uniform1f(this.advectionProgram.uniforms.dissipation, 0.0);
+      gl.uniform1f(this.advectionProgram.uniforms.uShearThin, 0.0);
+      gl.uniform1f(this.advectionProgram.uniforms.uStickyAlpha, 0.0);
+      this.blit(this.paint.write);
+      this.paint.swap();
     }
+    this.knifeSmearPending = false;
   }
 
   /**
-   * Render the dye field to the default framebuffer (the on-screen GLView).
-   * Uses shading derived from dye-density gradients for a wet-paint look.
+   * Render the paint canvas to the default framebuffer via Beer-Lambert resolve.
+   * Color is thickness-independent: same pigment reads the same color
+   * regardless of how thick the deposit is. Thickness drives opacity.
    */
   render(): void {
     if (this.initialFailureReason != null) return;
@@ -470,15 +524,144 @@ export class FluidSimulation {
     this.displayProgram.bind();
     gl.uniform2f(
       this.displayProgram.uniforms.texelSize,
-      1.0 / gl.drawingBufferWidth,
-      1.0 / gl.drawingBufferHeight,
+      this.paint.texelSizeX,
+      this.paint.texelSizeY,
     );
     gl.uniform1f(this.displayProgram.uniforms.uShading, this.config.SHADING_STRENGTH);
-    gl.uniform1f(this.displayProgram.uniforms.uClarity, this.config.EDGE_CLARITY);
     gl.uniform1f(this.displayProgram.uniforms.uSheen, this.config.WET_SHEEN);
-    gl.uniform1i(this.displayProgram.uniforms.uTexture, this.dye.read.attach(0));
+    gl.uniform1f(this.displayProgram.uniforms.uAbsorbScale, this.config.ABSORB_SCALE);
+    gl.uniform1f(this.displayProgram.uniforms.uOpacityK, this.config.OPACITY_K);
+    gl.uniform1i(this.displayProgram.uniforms.uTexture, this.paint.read.attach(0));
     this.blit(null);
   }
+
+  // ---- Internals --------------------------------------------------------
+
+  /** Velocity injection at (s.x, s.y). Pure shader pass; doesn't touch paint. */
+  private injectVelocity(s: SplatInput, isKnife: boolean): void {
+    const gl = this.gl;
+    const fx = s.x;
+    const fy = 1.0 - s.y; // flip Y to GL convention
+    const dx = s.dx * this.config.SPLAT_FORCE;
+    const dy = -s.dy * this.config.SPLAT_FORCE;
+
+    const segLen = Math.hypot(s.dx, s.dy);
+    const dirX = segLen > 1e-6 ? s.dx / segLen : 0;
+    const dirY = segLen > 1e-6 ? -s.dy / segLen : 0;
+
+    this.splatProgram.bind();
+    gl.uniform1i(this.splatProgram.uniforms.uTarget, this.velocity.read.attach(0));
+    // splatShader gates knife-mode velocity injection by the dye/paint alpha
+    // (knife can only push existing paint). Bind the paint canvas's alpha
+    // channel for that check — for brush mode (uKnifeMode=0) the gate is 1
+    // regardless, so this binding is a no-op semantically.
+    gl.uniform1i(this.splatProgram.uniforms.uDye, this.paint.read.attach(1));
+    gl.uniform1f(this.splatProgram.uniforms.aspectRatio, this.aspectRatio);
+    gl.uniform2f(this.splatProgram.uniforms.point, fx, fy);
+    gl.uniform3f(this.splatProgram.uniforms.color, dx, dy, 0.0);
+    gl.uniform1f(
+      this.splatProgram.uniforms.radius,
+      correctRadius(this.config.SPLAT_RADIUS / 100.0, this.aspectRatio),
+    );
+    gl.uniform1f(this.splatProgram.uniforms.uYieldStress, this.config.YIELD_STRESS);
+    gl.uniform1f(this.splatProgram.uniforms.uKnifeMode, isKnife ? 1.0 : 0.0);
+    gl.uniform2f(this.splatProgram.uniforms.uStrokeDir, dirX, dirY);
+    this.blit(this.velocity.write);
+    this.velocity.swap();
+  }
+
+  /** Emit a disk of particles at the splat point with stroke-aware shape. */
+  private emitParticlesAt(
+    s: SplatInput,
+    pigmentId: number,
+    isKnife: boolean,
+    count: number = this.config.PARTICLES_PER_SPLAT,
+  ): void {
+    const segLen = Math.hypot(s.dx, s.dy);
+    const dirX = segLen > 1e-6 ? s.dx / segLen : 0;
+    const dirY = segLen > 1e-6 ? s.dy / segLen : 0;
+    this.particles.emitDisk(s.x, s.y, pigmentId, count, dirX, dirY, isKnife, this.aspectRatio);
+  }
+
+  private splatSegmentInternal(
+    prevX: number,
+    prevY: number,
+    x: number,
+    y: number,
+    velocityColor: { r: number; g: number; b: number },
+    pigmentId: number,
+    addDye: boolean,
+  ): void {
+    const dx = x - prevX;
+    const dy = y - prevY;
+    const dist = Math.hypot(dx, dy);
+    // Splat density: roughly one splat per 0.5% of screen distance.
+    // Hard cap to keep frame budget bounded on giant gestures.
+    const count = Math.min(32, Math.max(1, Math.ceil(dist / 0.005)));
+    const countPerSub = this.config.SEGMENT_PARTICLES_PER_SUBSAMPLE;
+    for (let i = 0; i < count; i++) {
+      const t = (i + 1) / count;
+      const sx = prevX + dx * t;
+      const sy = prevY + dy * t;
+      const sub: SplatInput = { x: sx, y: sy, dx, dy, color: velocityColor };
+      this.injectVelocity(sub, /*isKnife*/ !addDye);
+      if (addDye) {
+        this.emitParticlesAt(sub, pigmentId, /*isKnife*/ false, countPerSub);
+      }
+    }
+    if (!addDye) this.knifeSmearPending = true;
+  }
+
+  private resolvePigmentForColor(color: { r: number; g: number; b: number }): number {
+    const key = `${color.r.toFixed(4)},${color.g.toFixed(4)},${color.b.toFixed(4)}`;
+    const cached = this.colorToId.get(key);
+    if (cached != null) return cached;
+    const id = this.registry.register(color);
+    this.particles?.markLUTDirty();
+    this.colorToId.set(key, id);
+    return id;
+  }
+}
+
+/**
+ * Variant of `createBlitter` from webgl.ts that also returns the quad VBO it
+ * created, so the particle deposit pass can re-bind it to attribute 0 after
+ * temporarily swapping in the per-particle slot VBO.
+ *
+ * Implementation mirrors createBlitter; the only difference is exposing the
+ * vbo handle. Kept here (rather than refactoring webgl.ts) to keep this
+ * change additive and localized.
+ */
+function createBlitterWithBuffer(gl: GL): {
+  blit: (target: FBO | null, clear?: boolean) => void;
+  quadVbo: WebGLBuffer;
+} {
+  const vbo = gl.createBuffer();
+  const ibo = gl.createBuffer();
+  if (vbo == null || ibo == null) throw new Error('createBuffer returned null');
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, -1, 1, 1, 1, 1, -1]), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0, 1, 2, 0, 2, 3]), gl.STATIC_DRAW);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(0);
+
+  const blit = (target: FBO | null, clear = false): void => {
+    if (target == null) {
+      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    } else {
+      gl.viewport(0, 0, target.width, target.height);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+    }
+    if (clear) {
+      gl.clearColor(0.0, 0.0, 0.0, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+  };
+
+  return { blit, quadVbo: vbo };
 }
 
 function correctRadius(radius: number, aspectRatio: number): number {

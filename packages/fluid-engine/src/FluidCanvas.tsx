@@ -27,7 +27,7 @@ import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { PAINT_CONFIG, type FluidConfig } from './config';
 import { FluidSimulation } from './simulation';
-import type { DiagnosticReport, FluidEngineHandle, SplatInput } from './types';
+import type { DiagnosticReport, FluidEngineHandle, SplatInput, SplatPigmentInput } from './types';
 
 export type FluidCanvasProps = {
   /** Partial override on PAINT_CONFIG. Anything not provided uses the default. */
@@ -59,6 +59,9 @@ const DEFAULT_DIAG: DiagnosticReport = {
   simHeight: 0,
   dyeWidth: 0,
   dyeHeight: 0,
+  particleCount: 0,
+  approxLiveParticles: 0,
+  pigmentsRegistered: 0,
 };
 
 export const FluidCanvas = forwardRef(function FluidCanvas(
@@ -89,12 +92,23 @@ export const FluidCanvas = forwardRef(function FluidCanvas(
   useImperativeHandle(
     ref,
     () => ({
+      registerPigment(rgb) {
+        return simRef.current?.registerPigment(rgb) ?? 0;
+      },
       splat(input: SplatInput, addDye: boolean = true) {
         simRef.current?.splat(input, addDye);
         lastInputTimeRef.current = Date.now();
       },
+      splatPigment(input: SplatPigmentInput, addDye: boolean = true) {
+        simRef.current?.splatPigment(input, addDye);
+        lastInputTimeRef.current = Date.now();
+      },
       splatSegment(prevX, prevY, x, y, color, addDye = true) {
         simRef.current?.splatSegment(prevX, prevY, x, y, color, addDye);
+        lastInputTimeRef.current = Date.now();
+      },
+      splatPigmentSegment(prevX, prevY, x, y, pigmentId, addDye = true) {
+        simRef.current?.splatPigmentSegment(prevX, prevY, x, y, pigmentId, addDye);
         lastInputTimeRef.current = Date.now();
       },
       clear() {

@@ -1,0 +1,221 @@
+/*
+ * GLSL shaders for the GPU pigment-particle system.
+ *
+ * GLSL ES 1.00 throughout (matches the rest of the engine). WebGL2 contexts
+ * still support `texture2D` and `attribute` syntax — we don't escalate to
+ * #version 300 es because the existing velocity solver doesn't, and mixing
+ * versions in one engine adds risk. `texelFetch` is intentionally avoided
+ * (some expo-gl iOS builds drop it in vertex stages); UVs are computed by
+ * hand from the slot index.
+ *
+ * Shader set:
+ *   - particleVertexShader        full-screen quad used by advect A/B passes
+ *   - particleAdvectAShader       RK2 position integration (stateA = pos,age,id)
+ *   - particleAdvectBShader       mass decay + velocity snapshot (stateB)
+ *   - particleDepositVertexShader per-particle POINT vertex; reads state by slot
+ *   - particleDepositFragmentShader writes (K*w, w) additively at the sprite
+ *   - depositionDisplayShader     Beer-Lambert resolve (R = exp(-K*scale))
+ *
+ * State texture layout (RGBA16F):
+ *   stateA: (pos.x, pos.y, age, pigmentID)
+ *   stateB: (vel.x, vel.y, mass, slot_seed)
+ *
+ * Position is in [0,1] (normalized texture coords); velocity uniform is in
+ * pixels-per-second to match the existing advection shader's convention.
+ */
+
+export const particleVertexShader = `
+precision highp float;
+attribute vec2 aPosition;
+varying vec2 vUv;
+void main () {
+  vUv = aPosition * 0.5 + 0.5;
+  gl_Position = vec4(aPosition, 0.0, 1.0);
+}
+`;
+
+/**
+ * Advect stateA: integrate position via RK2 sample of velocity field, bump age.
+ * Position clamps to [0,1] — particles don't die at borders; pressure projection
+ * pushes them back inward (matches the original dye-clamp behavior).
+ *
+ * uVelocityGain scales how strongly particles follow velocity. 1.0 = full
+ * coupling (matches the dye engine); 0.15 (default) = barely-perceptible drift
+ * so paint stays roughly where placed even during a fast stroke.
+ */
+export const particleAdvectAShader = `
+precision highp float;
+precision highp sampler2D;
+varying vec2 vUv;
+uniform sampler2D uStateA;
+uniform sampler2D uVelocity;
+uniform vec2 uVelocityTexelSize;
+uniform float uDt;
+uniform float uVelocityGain;
+void main () {
+  vec4 a = texture2D(uStateA, vUv);
+  vec2 pos = a.xy;
+  vec2 v0 = texture2D(uVelocity, pos).xy * uVelocityGain;
+  vec2 mid = pos + 0.5 * uDt * v0 * uVelocityTexelSize;
+  vec2 v1 = texture2D(uVelocity, clamp(mid, 0.0, 1.0)).xy * uVelocityGain;
+  vec2 newPos = clamp(pos + uDt * v1 * uVelocityTexelSize, 0.0, 1.0);
+  gl_FragColor = vec4(newPos, a.z + uDt, a.w);
+}
+`;
+
+/**
+ * Advect stateB: snapshot latest sampled velocity (kept for sheen/diagnostics
+ * and any future work that needs per-particle velocity); decay mass
+ * exponentially so the per-frame deposit is bounded over the particle's
+ * lifetime. slot_seed passes through unchanged.
+ */
+export const particleAdvectBShader = `
+precision highp float;
+precision highp sampler2D;
+varying vec2 vUv;
+uniform sampler2D uStateA;
+uniform sampler2D uStateB;
+uniform sampler2D uVelocity;
+uniform float uDt;
+uniform float uMassDecay;
+void main () {
+  vec4 a = texture2D(uStateA, vUv);
+  vec4 b = texture2D(uStateB, vUv);
+  vec2 newVel = texture2D(uVelocity, a.xy).xy;
+  float newMass = b.z * exp(-uMassDecay * uDt);
+  gl_FragColor = vec4(newVel, newMass, b.w);
+}
+`;
+
+/**
+ * Vertex shader for the deposit pass. Drawn as POINTS with aSlot in [0..N-1].
+ * Reads state textures by computing the slot's UV from uStateDim (= sqrt(N)).
+ *
+ * gl_PointSize is clamped to [1, 64] — some mobile GPUs cap point sprites at
+ * 64 silently. Visually-bigger deposits should be expressed as multiple
+ * overlapping half-size particles, not raised here.
+ *
+ * Particles with mass below uDeadThreshold are pushed off-screen via
+ * gl_Position.w=0 so the rasterizer culls them for free.
+ */
+export const particleDepositVertexShader = `
+precision highp float;
+precision highp sampler2D;
+attribute float aSlot;
+uniform sampler2D uStateA;
+uniform sampler2D uStateB;
+uniform float uStateDim;
+uniform float uSpritePx;
+uniform float uDeadThreshold;
+varying float vPigmentID;
+varying float vMass;
+void main () {
+  float row = floor(aSlot / uStateDim);
+  float col = aSlot - row * uStateDim;
+  vec2 stateUv = vec2((col + 0.5) / uStateDim, (row + 0.5) / uStateDim);
+  vec4 a = texture2D(uStateA, stateUv);
+  vec4 b = texture2D(uStateB, stateUv);
+  vPigmentID = a.w;
+  vMass = b.z;
+  if (b.z < uDeadThreshold) {
+    gl_Position = vec4(0.0, 0.0, 0.0, 0.0);
+    gl_PointSize = 0.0;
+    return;
+  }
+  gl_Position = vec4(a.xy * 2.0 - 1.0, 0.0, 1.0);
+  gl_PointSize = clamp(uSpritePx * sqrt(b.z), 1.0, 64.0);
+}
+`;
+
+/**
+ * Deposit fragment: each sprite pixel writes (K*w, w) where K is the pigment
+ * absorption coefficient (looked up from a 1D LUT texture by pigmentID) and
+ * w = mass * kernel. Drawn with gl.blendFunc(ONE, ONE) so the persistent
+ * paint canvas additively accumulates Σ K_i*w_i in RGB and Σ w_i in alpha.
+ *
+ * Absorption lives in a LUT texture (rather than a `uniform vec3[64]` array)
+ * because GLSL ES 1.00 fragment shaders forbid dynamic indexing of non-sampler
+ * uniform arrays — some WebGL2 drivers refuse to compile the array form.
+ * Texture sampling with a computed UV is unambiguous and portable.
+ *
+ * Soft Gaussian kernel (exp(-r²·0.5)) — wider than the natural sprite radius,
+ * so adjacent particles' tails overlap and bridge into a continuous field.
+ */
+export const particleDepositFragmentShader = `
+precision highp float;
+precision highp sampler2D;
+uniform sampler2D uAbsorptionLUT;
+varying float vPigmentID;
+varying float vMass;
+void main () {
+  vec2 c = gl_PointCoord - vec2(0.5);
+  float r2 = dot(c, c) * 4.0;
+  float kernel = exp(-r2 * 0.5);
+  if (kernel < 0.01) discard;
+  float u = (vPigmentID + 0.5) / 64.0;
+  vec3 K = texture2D(uAbsorptionLUT, vec2(u, 0.5)).rgb;
+  float w = vMass * kernel;
+  gl_FragColor = vec4(K * w, w);
+}
+`;
+
+/**
+ * Display pass for the persistent paint canvas.
+ *
+ * Reads (absR, absG, absB, thickness) and computes:
+ *   - K_avg = dep.rgb / dep.a (mass-weighted mean absorption per channel)
+ *   - reflectance R = exp(-K_avg * ABSORB_SCALE) — Beer-Lambert, thickness-
+ *     independent so the same pigment reads as the same color regardless of
+ *     how thick the deposit is; subtractive mixing falls out for free since
+ *     K_avg is the per-channel weighted average across pigments
+ *   - alpha = 1 - exp(-T * OPACITY_K) — thickness-driven opacity, saturates
+ *   - sheen = Blinn-Phong on the thickness gradient, gated by alpha so the
+ *     bare-canvas regions stay matte
+ *
+ * Hard-discards (alpha=0) below a small threshold to avoid the premultiplied-
+ * compositing halo where T=ε would yield R≈1 with α≈0.
+ */
+export const depositionDisplayShader = `
+precision highp float;
+precision highp sampler2D;
+varying vec2 vUv;
+varying vec2 vL;
+varying vec2 vR;
+varying vec2 vT;
+varying vec2 vB;
+uniform sampler2D uTexture;
+uniform vec2 texelSize;
+uniform float uShading;
+uniform float uSheen;
+uniform float uAbsorbScale;
+uniform float uOpacityK;
+vec3 linearToSrgb (vec3 c) {
+  vec3 cutoff = step(vec3(0.0031308), c);
+  vec3 lo = c * 12.92;
+  vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0/2.4)) - 0.055;
+  return mix(lo, hi, cutoff);
+}
+void main () {
+  vec4 dep = texture2D(uTexture, vUv);
+  if (dep.a < 1e-4) { gl_FragColor = vec4(0.0); return; }
+  float T = dep.a;
+  vec3 K = dep.rgb / T;
+  vec3 R = exp(-K * uAbsorbScale);
+  float a = 1.0 - exp(-T * uOpacityK);
+
+  float lT = texture2D(uTexture, vL).a;
+  float rT = texture2D(uTexture, vR).a;
+  float tT = texture2D(uTexture, vT).a;
+  float bT = texture2D(uTexture, vB).a;
+  vec3 n = normalize(vec3(rT - lT, tT - bT, length(texelSize)));
+  float diffuse = clamp(dot(n, vec3(0.0, 0.0, 1.0)) + 0.7, 0.7, 1.0);
+  vec3 col = R * mix(1.0, diffuse, uShading);
+
+  vec3 lightDir = normalize(vec3(0.4, -0.4, 1.0));
+  vec3 hVec = normalize(lightDir + vec3(0.0, 0.0, 1.0));
+  float spec = pow(max(dot(n, hVec), 0.0), 60.0);
+  col += vec3(spec) * uSheen * a;
+
+  gl_FragColor = vec4(linearToSrgb(col), a);
+}
+`;
