@@ -1,9 +1,9 @@
 /*
- * Paint palette for the fluid demo. Pulls a handful of pigments from
+ * Paint palette for Ultramarine. Pulls a handful of pigments from
  * @afa/paint-data and converts their hex masstone to linear-RGB vec3 floats
  * suitable for use as the splat-color uniform.
  *
- * Boundary note: this module is the *only* place inside fluid-demo that
+ * Boundary note: this module is the *only* place inside ultramarine that
  * imports from @afa/color-engine or @afa/paint-data. The simulator stays
  * colorless — splat colors arrive as plain numeric triples.
  */

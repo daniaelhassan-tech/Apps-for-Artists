@@ -1,4 +1,4 @@
-# Fluid Demo — Stable Fluids tuned for paint
+# Ultramarine
 
 This module is the Phase 1 thin-slice exploration of moving from procedural Skia paint rendering to a real GPU-driven fluid simulation. Drag a finger on the screen and paint smears with viscous flow.
 
@@ -56,15 +56,15 @@ All paint-feel constants live in `simulation.ts` as `PAINT_CONFIG`. The ones tha
 ## Architectural shape
 
 ```
-apps/mobile/app/fluid-demo/
+apps/mobile/app/ultramarine/
   README.md          — this file
   perf-test-plan.md  — how to measure fps + when to re-run
   shaders.ts         — all GLSL as TS template strings
   webgl.ts           — context probe, FBO/DoubleFBO, shader compile/link, blit
   simulation.ts      — FluidSimulation class: step() and render() and splat()
   paint.ts           — paint palette (PIGMENTS → linear-RGB swatches)
-  FluidDemo.tsx      — React component: GLView + Gesture.Pan + UI overlays
-  index.tsx          — re-exports FluidDemo
+  Ultramarine.tsx      — React component: GLView + Gesture.Pan + UI overlays
+  index.tsx          — re-exports Ultramarine
 ```
 
 The simulator imports only from `./shaders` and `./webgl`. It never reaches into `@afa/color-engine` or `@afa/paint-data` — those are consumed only by `paint.ts`, which produces a plain `{r, g, b}` triple. The boundary is intentional: the simulator is colorless, the React layer is the only platform-coupled code, and the shaders are bundler-agnostic strings.

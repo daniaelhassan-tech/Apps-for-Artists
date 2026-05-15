@@ -49,7 +49,7 @@ graph is in the bundle:
 - `@afa/color-engine` — `SubtractiveMixer`, `pickRandomAchievableTarget`, `nameForHex`, hint logic
 - `@afa/paint-data` — pigment palette, reflectance curves
 - `@afa/game-shell` — `GameMode` contract (used by future modes)
-- `apps/mobile/app/fluid-demo` — gesture handling, palette UI
+- `apps/mobile/app/ultramarine` — gesture handling, palette UI
 
 If you edit any of those, the dev loop picks it up.
 

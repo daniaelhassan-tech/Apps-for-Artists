@@ -53,9 +53,9 @@ Optional re-run on:
 ## Common failure modes and what they tell you
 
 - **Format path says `unsupported`** → device lacks half-float color buffer. The styled error screen renders. Note device model; we may need a 16F fallback path or to drop sim resolution.
-- **fps drops to 30 idle** → something other than the sim is stealing cycles (a Reanimated animation in App.tsx, Skia rerender). Check that the fluid demo screen has actually unmounted `<Screen />` (FluidDemo replaces it, doesn't overlay).
+- **fps drops to 30 idle** → something other than the sim is stealing cycles. App.tsx is now a 30-line provider shell — there should be nothing else animating. If this fires, look at any new screen mounted alongside Ultramarine.
 - **fps drops to 15-20 on heavy drag** → splat-per-frame budget is the bottleneck. The line-segment splat is currently capped at 32 splats per gesture update; raising or lowering this knob in `simulation.ts:splatSegment` is the lever.
-- **fps holds at 60 but visual is choppy** → likely RAF cadence vs sim-step cadence mismatch. Reanimated v4 + Hermes should run RAF at 60Hz; if not, check `react-native-worklets/plugin` is the last babel plugin (it is in our config).
+- **fps holds at 60 but visual is choppy** → likely RAF cadence vs sim-step cadence mismatch. Hermes should run RAF at 60Hz on its own; if not, suspect the engine's internal step loop in `packages/fluid-engine`.
 
 ## Run log
 
