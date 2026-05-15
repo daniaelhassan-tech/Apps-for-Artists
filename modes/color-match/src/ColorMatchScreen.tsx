@@ -61,12 +61,11 @@ import {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { COOL_ROW, NEUTRAL_ROW, PALETTE, WARM_ROW, type Swatch } from './palette';
-// The palette-knife icon lives at apps/mobile/assets/ alongside the
-// app-level icons (favicon, splash, adaptive-icon). Cross-package
-// require is fine here — Metro resolves the asset URL and the staging
-// build inlines it as a data URI.
+// Shared UI assets live in packages/UI-assets/. Modes reach across via
+// relative require; Metro resolves and staging's build.mjs inlines the
+// asset as a data URI in website.html. Transparent-background PNG.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const KnifeImage = require('../../../apps/mobile/assets/PaletteKnife.jpg');
+const KnifeImage = require('../../../packages/UI-assets/PaletteKnife.png');
 
 // ─── Tuning knobs ──────────────────────────────────────────────────────────
 
