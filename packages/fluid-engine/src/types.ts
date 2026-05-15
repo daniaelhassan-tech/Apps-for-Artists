@@ -1,9 +1,9 @@
 /*
  * Public types for the fluid engine.
  *
- * The engine knows nothing about pigments, target colors, scoring, or game
- * state. It accepts plain RGB triples (linear-RGB) and normalized 0..1
- * coordinates. Consumers map their own pigment palette / game logic to these.
+ * The engine speaks normalized 0..1 coordinates plus either a linear-RGB color
+ * (back-compat) or a pigment ID (preferred for hot paths after registration).
+ * It knows nothing about palettes, target colors, scoring, or game state.
  */
 
 export type SplatInput = {
@@ -19,29 +19,70 @@ export type SplatInput = {
   color: { r: number; g: number; b: number };
 };
 
+/**
+ * Splat input keyed by pigmentId (returned from `registerPigment`).
+ * Avoids the per-splat color-hash lookup that the back-compat `splat()` path
+ * incurs. Prefer this for hot input handlers (e.g., pointermove).
+ */
+export type SplatPigmentInput = {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  pigmentId: number;
+  /** Override particle emission count. Defaults to config.PARTICLES_PER_SPLAT. */
+  count?: number;
+};
+
 export type DiagnosticReport = {
   isWebGL2: boolean;
   formatRGBA: string;
   supportLinearFiltering: boolean;
   simWidth: number;
   simHeight: number;
+  /** Persistent paint canvas width (named dye* for back-compat with old consumers). */
   dyeWidth: number;
+  /** Persistent paint canvas height (named dye* for back-compat with old consumers). */
   dyeHeight: number;
+  /** Ring-buffer pool capacity. */
+  particleCount: number;
+  /** CPU-tracked approximate count of mass-bearing particles. Lossy. */
+  approxLiveParticles: number;
+  /** How many pigments have been registered (cap: PigmentRegistry.MAX_PIGMENTS). */
+  pigmentsRegistered: number;
 };
 
 /**
  * Imperative ref API exposed by `<FluidCanvas ref={...} />`.
  *
  * Consumers call these methods to interact with the running simulation.
- * The engine maintains its own RAF loop; consumers do not drive frames.
+ * The canvas owns the RAF loop; consumers do not drive frames.
  */
 export interface FluidEngineHandle {
-  /** Apply a single Gaussian splat (velocity + optional dye). */
+  /**
+   * Register a pigment by its linear-RGB color. Returns a stable integer ID
+   * to pass to subsequent `splatPigment` calls. Idempotent: re-registering
+   * the same color (to 4 decimal places) returns the existing ID.
+   *
+   * Register your palette once at mount, not per-splat — the registry caps
+   * at 64 entries.
+   */
+  registerPigment(rgb: { r: number; g: number; b: number }): number;
+
+  /** Apply a single splat (velocity + optional pigment emission). Back-compat color form. */
   splat(input: SplatInput, addDye?: boolean): void;
+
+  /**
+   * Direct pigment splat — caller has already registered the pigment.
+   * Faster than `splat({color})` for hot pointer-event handlers.
+   */
+  splatPigment(input: SplatPigmentInput, addDye?: boolean): void;
+
   /**
    * Apply a line-segment splat between (prevX, prevY) and (x, y).
    * Internally lays N sub-splats along the segment so fast strokes don't pearl.
-   * @param addDye  When false, only injects velocity (palette-knife mode).
+   * @param addDye  When false, knife mode: velocity-only + the next step()
+   *                advects the persistent canvas (smear).
    */
   splatSegment(
     prevX: number,
@@ -51,10 +92,23 @@ export interface FluidEngineHandle {
     color: { r: number; g: number; b: number },
     addDye?: boolean,
   ): void;
-  /** Wipe both dye and velocity fields. Equivalent to clearing the canvas. */
+
+  /** Pigment-ID segment splat. Pair with `splatPigment` for new code paths. */
+  splatPigmentSegment(
+    prevX: number,
+    prevY: number,
+    x: number,
+    y: number,
+    pigmentId: number,
+    addDye?: boolean,
+  ): void;
+
+  /** Wipe paint canvas + particle mass + velocity. Equivalent to clearing the canvas. */
   clear(): void;
+
   /** Zero the velocity field. Call on pointer-up so paint stops dead. */
   clearVelocity(): void;
+
   /** Snapshot of WebGL caps + framebuffer sizes for diagnostics overlays. */
   diagnostics(): DiagnosticReport;
 }

@@ -5,60 +5,140 @@
  * `config` prop is provided. Consumers can pass a partial override or a
  * fully custom `FluidConfig` if they want different behavior.
  *
- * Knob reference (see web-demo/README.md for live tuning):
- *   - VELOCITY_DISSIPATION  high  → paint decelerates fast (sticky)
- *   - DENSITY_DISSIPATION   low   → paint stays where you put it (no fade)
- *   - CURL                  low   → no spontaneous swirling
- *   - MIX_STRENGTH          0..1  → 1 = strict layer, 0.5 = 50-50 wet mix
- *   - DIFFUSION_RATE        0..0.1 → physical pigment-mingling rate per frame
- *   - BRUSH_SHAPE           0..1  → 0 = round Gaussian, 1 = rounded rectangle
- *   - SHEAR_THIN, YIELD_STRESS   → non-Newtonian features (default 0 = off)
+ * Knob reference:
+ *
+ *   Velocity solver (unchanged from pre-hybrid pipeline)
+ *   - VELOCITY_DISSIPATION     high → paint decelerates fast (sticky)
+ *   - CURL                     low  → no spontaneous swirling (paint, not smoke)
+ *   - PRESSURE_ITERATIONS      ~20  → incompressibility / smear feel
+ *   - SPLAT_FORCE              velocity push per pointer event
+ *   - SHEAR_THIN, YIELD_STRESS non-Newtonian features (default 0)
+ *
+ *   Particle pigment (hybrid pipeline)
+ *   - MAX_PARTICLES            ring-buffer pool size (must be a perfect square)
+ *   - PARTICLES_PER_SPLAT      emission count per tap (point splat)
+ *   - SEGMENT_PARTICLES_PER_SUBSAMPLE  emission per sub-sample in a drag segment
+ *   - MASS_DECAY               particle deposit fade rate (per-particle, NOT canvas)
+ *   - SPRITE_PX                base point-sprite size in deposit pass
+ *   - PARTICLE_VELOCITY_GAIN   0 = paint static, 1 = full fluid coupling
+ *   - SPLAT_INTENSITY          initial mass per emitted particle
+ *
+ *   Display (Beer-Lambert resolve)
+ *   - ABSORB_SCALE             Beer-Lambert exponent multiplier (saturation)
+ *   - OPACITY_K                thickness → alpha curve (1 - exp(-T * OPACITY_K))
+ *   - SHADING_STRENGTH         0 = flat, 1 = full wet-look diffuse highlight
+ *   - WET_SHEEN                Blinn-Phong specular on thickness gradient
+ *
+ *   Knife mode
+ *   - KNIFE_SMEAR_GAIN         when splat(addDye=false) fires, the next step()
+ *                              advects the persistent paint canvas by velocity
+ *                              with this multiplier on dt. 0 disables.
+ *
+ *   Legacy knobs preserved for type compatibility with prior consumers; they
+ *   no longer affect the hybrid pipeline. Marked below.
  */
 
 export type FluidConfig = {
+  // ─── Velocity solver ───
   SIM_RESOLUTION: number;
+  /** Persistent paint-canvas resolution (named DYE_* for backward type compat). */
   DYE_RESOLUTION: number;
-  DENSITY_DISSIPATION: number;
   VELOCITY_DISSIPATION: number;
   PRESSURE: number;
   PRESSURE_ITERATIONS: number;
   CURL: number;
   SPLAT_RADIUS: number;
   SPLAT_FORCE: number;
-  // Paint-mixing knobs
-  SPLAT_INTENSITY: number; // global multiplier on paint linear-RGB values
-  MIX_STRENGTH: number; // 1.0 = strict layer, 0.5 = wet 50-50 mix, near 0 = barely tints
-  DIFFUSION_RATE: number; // 0 = no diffusion (pure advection), ~0.04 = paint homogenizes in ~0.5-1s of stirring
-  BRUSH_SHAPE: number; // 0 = round Gaussian stamp, 1 = elongated brush/knife stamp
-  // Visual knobs
-  SHADING_STRENGTH: number; // 0 = flat paint, 1 = full wet-look diffuse highlight
-  EDGE_CLARITY: number; // 0 = soft Gaussian/advected edges, 1 = crisp anti-aliased
-  WET_SHEEN: number; // 0 = matte, ~1 = glossy specular highlight
   // Non-Newtonian rheology (default 0 = pure Newtonian)
-  SHEAR_THIN: number; // bonus dissipation at rest (heavy-body acrylic feel)
-  YIELD_STRESS: number; // Bingham plastic: min force to inject velocity
-  // Lifecycle
-  IDLE_FREEZE_MS: number; // ms of no input before sim auto-pauses ("paint settles")
+  SHEAR_THIN: number;
+  YIELD_STRESS: number;
+
+  // ─── Particle pigment system ───
+  /** Initial mass deposited per emitted particle. */
+  SPLAT_INTENSITY: number;
+  /** Ring-buffer pool size (perfect square required: state texture is sqrt × sqrt). */
+  MAX_PARTICLES: number;
+  /** Particles emitted per single splat (tap). */
+  PARTICLES_PER_SPLAT: number;
+  /** Particles emitted per sub-sample inside a drag segment. */
+  SEGMENT_PARTICLES_PER_SUBSAMPLE: number;
+  /**
+   * Per-particle mass decay (`mass *= exp(-MASS_DECAY * dt)`). Must be > 0
+   * so per-particle total deposit is bounded over its lifetime; the canvas
+   * is persistent regardless — visible paint never fades.
+   */
+  MASS_DECAY: number;
+  /** Base point-sprite size in the deposit pass; vertex shader clamps to [1,64]. */
+  SPRITE_PX: number;
+  /** 0 = particles ignore velocity (pure stamping); 1 = full coupling. */
+  PARTICLE_VELOCITY_GAIN: number;
+
+  // ─── Display (Beer-Lambert resolve) ───
+  /** Beer-Lambert absorption multiplier at display. 1.0 recovers the masstone. */
+  ABSORB_SCALE: number;
+  /** Thickness → alpha curve. Higher = thin paint reads as opaque sooner. */
+  OPACITY_K: number;
+  SHADING_STRENGTH: number;
+  WET_SHEEN: number;
+
+  // ─── Knife smear ───
+  /** Multiplier on dt for the paint-canvas advection during knife strokes. 0 = no smear. */
+  KNIFE_SMEAR_GAIN: number;
+
+  // ─── Lifecycle ───
+  IDLE_FREEZE_MS: number;
+
+  // ─── Legacy knobs (preserved for type compat; no effect on hybrid pipeline) ───
+  /** @deprecated The persistent paint canvas doesn't fade. Per-particle decay is `MASS_DECAY`. */
+  DENSITY_DISSIPATION: number;
+  /** @deprecated Mixing happens via additive K accumulation; no per-splat mix knob. */
+  MIX_STRENGTH: number;
+  /** @deprecated Pigment homogenization is implicit in additive K averaging on the canvas. */
+  DIFFUSION_RATE: number;
+  /** @deprecated Brush stamp shape now comes from particle disk + knife anisotropy. */
+  BRUSH_SHAPE: number;
+  /** @deprecated Alpha clarity is now part of the Beer-Lambert resolve. */
+  EDGE_CLARITY: number;
 };
 
 export const PAINT_CONFIG: FluidConfig = {
+  // Velocity solver
   SIM_RESOLUTION: 512,
   DYE_RESOLUTION: 1024,
-  DENSITY_DISSIPATION: 0,
   VELOCITY_DISSIPATION: 2.5,
   PRESSURE: 0.8,
   PRESSURE_ITERATIONS: 20,
   CURL: 0,
   SPLAT_RADIUS: 0.18,
   SPLAT_FORCE: 2300,
-  SPLAT_INTENSITY: 1.0,
-  MIX_STRENGTH: 0.15,
-  DIFFUSION_RATE: 0.04,
-  BRUSH_SHAPE: 1.0,
-  SHADING_STRENGTH: 1.0,
-  EDGE_CLARITY: 1.0,
-  WET_SHEEN: 0.2,
   SHEAR_THIN: 0,
   YIELD_STRESS: 0,
+
+  // Particle pigment — "loaded brush" defaults (lots of paint per stroke).
+  SPLAT_INTENSITY: 1.6,
+  MAX_PARTICLES: 262144, // 512×512
+  PARTICLES_PER_SPLAT: 256,
+  SEGMENT_PARTICLES_PER_SUBSAMPLE: 72,
+  MASS_DECAY: 1.0,
+  SPRITE_PX: 6,
+  PARTICLE_VELOCITY_GAIN: 0.15,
+
+  // Display
+  ABSORB_SCALE: 1.0,
+  OPACITY_K: 1.5,
+  SHADING_STRENGTH: 1.0,
+  WET_SHEEN: 0.2,
+
+  // Knife smear
+  KNIFE_SMEAR_GAIN: 1.0,
+
+  // Lifecycle
   IDLE_FREEZE_MS: 200,
+
+  // Legacy knobs — kept for type compat with consumers that still set them.
+  DENSITY_DISSIPATION: 0,
+  MIX_STRENGTH: 0.15,
+  DIFFUSION_RATE: 0,
+  BRUSH_SHAPE: 1.0,
+  EDGE_CLARITY: 1.0,
 };

@@ -9,4 +9,4 @@ export { FluidCanvas } from './FluidCanvas';
 export type { FluidCanvasProps } from './FluidCanvas';
 export { PAINT_CONFIG } from './config';
 export type { FluidConfig } from './config';
-export type { DiagnosticReport, FluidEngineHandle, SplatInput } from './types';
+export type { DiagnosticReport, FluidEngineHandle, SplatInput, SplatPigmentInput } from './types';
