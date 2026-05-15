@@ -283,32 +283,29 @@ export function ColorMatchScreen({
           </View>
         </GestureDetector>
 
-        {/* Top-left: target card + new-target pill directly below it. */}
+        {/* Top-left: target card + [new target] [clear|try-again] pills
+            directly below. Reveal overlay still spans the top region, but
+            since both action pills now live here they don't get covered
+            by the reveal — when revealed, the topLeftStack hides and the
+            reveal overlay owns the top region (with its own new-target
+            and try-again controls). */}
         {state.phase !== 'revealed' && (
           <View pointerEvents="box-none" style={styles.topLeftStack}>
             <TargetCard state={state} score={score} />
-            <Pressable style={styles.dockedPill} onPress={onNewTarget}>
-              <Text style={styles.dockedPillText}>new target</Text>
-            </Pressable>
+            <View style={styles.dockedRow}>
+              <Pressable style={styles.dockedPill} onPress={onNewTarget}>
+                <Text style={styles.dockedPillText}>new target</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.dockedPill, state.dollops.length === 0 && styles.dim]}
+                onPress={onClear}
+                disabled={state.dollops.length === 0}
+              >
+                <Text style={styles.dockedPillText}>clear</Text>
+              </Pressable>
+            </View>
           </View>
         )}
-
-        {/* Top-right: clear (placing) / try again (revealed) — one slot. */}
-        <View pointerEvents="box-none" style={styles.topRight}>
-          {state.phase === 'revealed' ? (
-            <Pressable style={styles.cornerPill} onPress={onTryAgain}>
-              <Text style={styles.cornerPillText}>try again</Text>
-            </Pressable>
-          ) : (
-            <Pressable
-              style={[styles.cornerPill, state.dollops.length === 0 && styles.dim]}
-              onPress={onClear}
-              disabled={state.dollops.length === 0}
-            >
-              <Text style={styles.cornerPillText}>clear</Text>
-            </Pressable>
-          )}
-        </View>
 
         {/* Reveal overlay (replaces target stack when phase === 'revealed'). */}
         {state.phase === 'revealed' && (
@@ -317,6 +314,7 @@ export function ColorMatchScreen({
             score={score}
             onToggleRecipe={onToggleRecipe}
             onNewTarget={onNewTarget}
+            onTryAgain={onTryAgain}
           />
         )}
 
@@ -330,7 +328,7 @@ export function ColorMatchScreen({
         {/* Zen toast: large semi-transparent text in canvas center. */}
         {toastMounted && state.phase === 'placing' && (
           <Animated.View pointerEvents="none" style={[styles.toastWrap, { opacity: toastOpacity }]}>
-            <Text style={styles.toastText}>Mix this color.</Text>
+            <Text style={styles.toastText}>Today's color.</Text>
           </Animated.View>
         )}
       </View>
@@ -339,27 +337,11 @@ export function ColorMatchScreen({
         selectedIdx={selectedIdx}
         tool={tool}
         disabled={state.phase !== 'placing'}
+        canFullyMix={state.dollops.length > 0 && state.phase === 'placing'}
         onPickPigment={onPickPigment}
         onToggleKnife={onToggleKnife}
+        onFullyMix={onFullyMix}
       />
-
-      {/* Bottom row: only "fully mix" during placing. Revealed phase shows
-          no bottom action (try again lives top-right; new target inside reveal). */}
-      {state.phase === 'placing' && (
-        <View style={styles.actions}>
-          <Pressable
-            style={[
-              styles.actionBtn,
-              styles.actionBtnPrimary,
-              state.dollops.length === 0 && styles.dim,
-            ]}
-            onPress={onFullyMix}
-            disabled={state.dollops.length === 0}
-          >
-            <Text style={styles.actionText}>fully mix</Text>
-          </Pressable>
-        </View>
-      )}
     </View>
   );
 }
@@ -371,7 +353,7 @@ function TargetCard({ state, score }: { state: ColorMatchState; score: ColorMatc
   return (
     <View style={styles.targetCard}>
       <View style={styles.targetLeft}>
-        <Text style={styles.targetLabel}>mix paints to achieve this color</Text>
+        <Text style={styles.targetLabel}>target color</Text>
         <View style={[styles.targetSwatch, { backgroundColor: state.target.hex }]} />
       </View>
       <View style={styles.targetRight}>
@@ -391,11 +373,13 @@ function RevealOverlay({
   score,
   onToggleRecipe,
   onNewTarget,
+  onTryAgain,
 }: {
   state: ColorMatchState;
   score: ColorMatchScore;
   onToggleRecipe: () => void;
   onNewTarget: () => void;
+  onTryAgain: () => void;
 }) {
   const yourInputs = mixInputsFromDollops(state.dollops);
   const yourParts = recipePartsString(yourInputs);
@@ -427,9 +411,14 @@ function RevealOverlay({
             {state.showRecipe ? 'hide recipes' : 'compare recipes'}
           </Text>
         </Pressable>
-        <Pressable style={styles.dockedPill} onPress={onNewTarget}>
-          <Text style={styles.dockedPillText}>new target</Text>
-        </Pressable>
+        <View style={styles.dockedRow}>
+          <Pressable style={styles.dockedPill} onPress={onNewTarget}>
+            <Text style={styles.dockedPillText}>new target</Text>
+          </Pressable>
+          <Pressable style={styles.dockedPill} onPress={onTryAgain}>
+            <Text style={styles.dockedPillText}>try again</Text>
+          </Pressable>
+        </View>
       </View>
       {state.showRecipe && (
         <View style={styles.recipeCompare}>
@@ -472,14 +461,18 @@ function PaletteBlock({
   selectedIdx,
   tool,
   disabled,
+  canFullyMix,
   onPickPigment,
   onToggleKnife,
+  onFullyMix,
 }: {
   selectedIdx: number;
   tool: ColorMatchTool;
   disabled: boolean;
+  canFullyMix: boolean;
   onPickPigment: (idx: number) => void;
   onToggleKnife: () => void;
+  onFullyMix: () => void;
 }) {
   return (
     <View style={styles.paletteBlock}>
@@ -524,6 +517,13 @@ function PaletteBlock({
           ]}
         />
         {tool === 'knife' && <View style={styles.knifeAccent} />}
+      </Pressable>
+      <Pressable
+        onPress={onFullyMix}
+        disabled={!canFullyMix}
+        style={[styles.fullyMixPill, !canFullyMix && styles.dim]}
+      >
+        <Text style={styles.fullyMixText}>fully mix</Text>
       </Pressable>
     </View>
   );
@@ -583,9 +583,11 @@ const styles = StyleSheet.create({
   canvasFull: { flex: 1, position: 'relative', overflow: 'hidden' },
   canvasFill: { ...StyleSheet.absoluteFillObject },
 
-  // Top-left stack: target card + docked new-target pill directly below.
+  // Top-left stack: target card + a row of action pills directly below.
+  // Reveal overlay also sits in this top region; pills stay tucked inside
+  // the stack so they don't get visually covered.
   topLeftStack: { position: 'absolute', top: 14, left: 14, maxWidth: '70%', gap: 8 },
-  topRight: { position: 'absolute', top: 14, right: 14 },
+  dockedRow: { flexDirection: 'row', gap: 8 },
 
   targetCard: {
     flexDirection: 'row',
@@ -620,13 +622,6 @@ const styles = StyleSheet.create({
   },
   dockedPillText: { color: '#FCFBF7', fontSize: 12, fontWeight: '500' },
 
-  cornerPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    backgroundColor: INK,
-    borderRadius: 14,
-  },
-  cornerPillText: { color: '#FCFBF7', fontSize: 12, fontWeight: '500' },
   dim: { opacity: 0.35 },
 
   // Zen toast — semi-transparent watermark text, centered.
@@ -735,7 +730,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  knifeImage: { width: 50, height: PALETTE_COLUMN_HEIGHT - 8 },
+  // The source PNG is horizontal (567×163, blade-to-handle landscape). We
+  // rotate it -90° so it stands vertical as a real palette knife would.
+  // If a vertical source asset replaces it later, remove the transform.
+  knifeImage: {
+    width: PALETTE_COLUMN_HEIGHT - 8,
+    height: 50,
+    transform: [{ rotate: '-90deg' }],
+  },
   knifeImageIdle: { opacity: 0.45 },
   knifeImageActive: { opacity: 1 },
   knifeAccent: {
@@ -747,15 +749,14 @@ const styles = StyleSheet.create({
     borderRadius: 1,
   },
 
-  actions: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 16,
+  // "fully mix" sits to the right of the knife column, same vertical
+  // extent so the bottom block reads as one row.
+  fullyMixPill: {
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    backgroundColor: '#2a4d6e',
+    borderRadius: 18,
+    alignSelf: 'center',
   },
-  actionBtn: { paddingHorizontal: 18, paddingVertical: 10, backgroundColor: INK, borderRadius: 18 },
-  actionBtnPrimary: { backgroundColor: '#2a4d6e', paddingHorizontal: 22, paddingVertical: 11 },
-  actionText: { color: '#FCFBF7', fontSize: 14, fontWeight: '500' },
+  fullyMixText: { color: '#FCFBF7', fontSize: 14, fontWeight: '600' },
 });
