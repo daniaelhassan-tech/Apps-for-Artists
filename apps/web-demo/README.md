@@ -1,6 +1,6 @@
 # Paint Fluid — web tuning harness
 
-A single self-contained HTML file (`index.html`) that runs the same fluid simulation as the React Native demo in [`apps/mobile/app/fluid-demo/`](../mobile/app/fluid-demo/), but in any browser. **Purpose: a fast iteration loop for tuning shader parameters without rebuilding native.**
+A single self-contained HTML file (`index.html`) that runs the same fluid simulation as the React Native demo in [`apps/mobile/app/ultramarine/`](../mobile/app/ultramarine/), but in any browser. **Purpose: a fast iteration loop for tuning shader parameters without rebuilding native.**
 
 ## How to use
 
@@ -27,11 +27,11 @@ Plus tools:
 - **clear** (bottom-right) — wipes the canvas and the recipe
 - **recipe tracker** (above palette) — live readout of the predicted mix color from what's been deposited
 
-When you find a tuning you like, hit **copy values**. The values are formatted to paste back into `PAINT_CONFIG` in [simulation.ts](../mobile/app/fluid-demo/simulation.ts).
+When you find a tuning you like, hit **copy values**. The values are formatted to paste back into `PAINT_CONFIG` in [simulation.ts](../mobile/app/ultramarine/simulation.ts).
 
 ## Architectural status
 
-This is a **tuning harness**, not the production renderer. The mobile build runs the same shaders, the same simulation logic, and reads the same constants from `PAINT_CONFIG`. When the two diverge (typically because a feature was added here first), the mobile shaders + simulation should be re-synced before shipping. The latest known-good sync state is recorded in the most recent `apps/web-demo/index.html ↔ apps/mobile/app/fluid-demo/` commit.
+This is a **tuning harness**, not the production renderer. The mobile build runs the same shaders, the same simulation logic, and reads the same constants from `PAINT_CONFIG`. When the two diverge (typically because a feature was added here first), the mobile shaders + simulation should be re-synced before shipping. The latest known-good sync state is recorded in the most recent `apps/web-demo/index.html ↔ apps/mobile/app/ultramarine/` commit.
 
 ## Features still in code but hidden from the panel
 

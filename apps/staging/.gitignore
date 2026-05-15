@@ -1,3 +1,4 @@
 dist/
 website.html
 node_modules/
+.demo-pid

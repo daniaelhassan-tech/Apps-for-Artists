@@ -1,15 +1,15 @@
 /*
- * FluidDemo — a thin consumer of @afa/fluid-engine.
+ * Ultramarine — the paint app. Thin consumer of @afa/fluid-engine.
  *
- * Owns: the testbed UI (swatch palette, diagnostics overlay, optional back
- * button), the pan-gesture handler, and the per-swatch state.
+ * Owns: the swatch palette, diagnostics overlay, optional back button, the
+ * pan-gesture handler, and per-swatch state.
  *
  * Delegates: all GL context lifecycle, shader compilation, render loop,
  * idle-freeze, and the simulation passes to <FluidCanvas /> from the engine
  * package via its imperative ref API.
  *
  * If you're touching paint physics, do it in packages/fluid-engine. If you're
- * touching testbed UI, this is the right file.
+ * touching the app UI, this is the right file.
  */
 
 import { FluidCanvas, type DiagnosticReport, type FluidEngineHandle } from '@afa/fluid-engine';
@@ -36,7 +36,7 @@ type Props = {
   onExit?: () => void;
 };
 
-export function FluidDemo({ onExit }: Props) {
+export function Ultramarine({ onExit }: Props) {
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [diagnostics, setDiagnostics] = useState<DiagnosticReport | null>(null);
   const [failure, setFailure] = useState<string | null>(null);

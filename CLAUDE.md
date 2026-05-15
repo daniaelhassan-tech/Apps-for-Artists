@@ -104,5 +104,11 @@ pnpm verify               # typecheck + lint + test (use this constantly)
 pnpm -F @afa/color-engine test       # Run tests in one package
 pnpm -F mobile start                  # Start Expo dev server
 pnpm -F mobile android                # Build + run on connected Android device
-eas build --platform android --profile preview     # Cloud Android build
 ```
+
+## Build scripts (use these — don't re-derive)
+
+- **`pnpm demo`** (`scripts/build-demo.mjs`) — "build a demo off main." Produces `apps/staging/website.html` and starts the Expo Go dev server tagged to `forebuilder/ultramarine`. Re-invoking `pnpm demo` kills the prior dev server and replaces it. Trigger when the user says any of: "build a demo," "build a preview off main," "run the staging demo," "show me main," "what does main look like right now," "rebuild the demo."
+- **`pnpm staging`** (`scripts/build-staging.mjs`) — "build the app to staging." Triggers `eas build --platform android --profile preview` against the `forebuilder/ultramarine` project, producing the APK for Play Store internal-track review. Trigger when the user says any of: "build to staging," "build the APK," "build for Play Store internal," "ship to internal track," "build the production candidate."
+
+Always run `pnpm demo` first and confirm the verification checklist passes before running `pnpm staging`.
