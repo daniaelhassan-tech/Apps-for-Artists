@@ -2,7 +2,7 @@
   "name": "@afa/mode-color-match",
   "version": "0.0.0",
   "private": true,
-  "description": "Color-match game mode. Generate a target color, paint to match it, live ΔE2000 scoring. Composed from @afa/color-engine, @afa/paint-data, @afa/fluid-engine, @afa/game-shell.",
+  "description": "Color-match game mode — thin React UI wiring. The pure game engine (state machine, mixing, scoring, target generation) lives in @afa/game-shell/color-match. This package owns: the 12-pigment palette choice, the FluidCanvas wiring, and the GameMode export. No game logic.",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",

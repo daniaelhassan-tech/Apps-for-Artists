@@ -21,11 +21,6 @@
  */
 
 import { FluidCanvas, type FluidEngineHandle } from '@afa/fluid-engine';
-import type { GameModeProps } from '@afa/game-shell';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
-
-import { COOL_ROW, NEUTRAL_ROW, PALETTE, WARM_ROW, type Swatch } from './palette';
 import {
   addDollopStamp,
   beginMix,
@@ -34,11 +29,17 @@ import {
   mixInputsFromDollops,
   newTarget,
   recipePartsString,
+  scoreColorMatchState,
   toggleShowRecipe,
   tryAgain,
   type ColorMatchScore,
   type ColorMatchState,
-} from './state';
+  type GameModeProps,
+} from '@afa/game-shell';
+import { useCallback, useEffect, useRef } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { COOL_ROW, NEUTRAL_ROW, PALETTE, WARM_ROW, type Swatch } from './palette';
 
 const STIR_DURATION_MS = 1300;
 /** Velocity-only swirl emissions during stir, evenly spaced over duration. */
@@ -162,19 +163,13 @@ export function ColorMatchScreen({
     onStateChange(toggleShowRecipe(stateRef.current));
   }, [onStateChange]);
 
-  // Avoid a layout flash by tracking the canvas-area size; not used for
-  // anything else right now, but reserved for the spiral overlay later.
-  const [, setCanvasDims] = useState({ width: 1, height: 1 });
-  const onCanvasLayout = useCallback((e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout;
-    if (width > 0 && height > 0) setCanvasDims({ width, height });
-  }, []);
+  const score = scoreColorMatchState(state);
 
   return (
     <View style={styles.root}>
-      <Header state={state} />
+      <Header state={state} score={score} />
 
-      <View style={styles.canvasArea} onLayout={onCanvasLayout}>
+      <View style={styles.canvasArea}>
         <FluidCanvas ref={engineRef} onReady={onEngineReady} style={styles.canvasFill} />
         {state.phase === 'mixing' && (
           <View pointerEvents="none" style={styles.canvasOverlay}>
@@ -205,7 +200,7 @@ export function ColorMatchScreen({
 
 // ─── Header ───────────────────────────────────────────────────────────────
 
-function Header({ state }: { state: ColorMatchState }) {
+function Header({ state, score }: { state: ColorMatchState; score: ColorMatchScore }) {
   const targetParts = recipePartsString(state.target.recipe);
   const scoreReady = state.phase === 'revealed' && state.swatchedScore != null;
   return (
@@ -217,23 +212,13 @@ function Header({ state }: { state: ColorMatchState }) {
       </View>
       <View style={styles.scoreCard}>
         <Text style={styles.cardLabel}>score</Text>
-        <Text style={styles.scoreValue}>
-          {scoreReady ? Math.round(state.swatchedScore as number) : '—'}
-        </Text>
+        <Text style={styles.scoreValue}>{scoreReady ? Math.round(score.score) : '—'}</Text>
         <Text style={styles.deltaE}>
-          {scoreReady ? `ΔE ${perceptualDistance(state).toFixed(1)}` : 'paint to score'}
+          {scoreReady ? `ΔE ${score.deltaE.toFixed(1)}` : 'paint to score'}
         </Text>
       </View>
     </View>
   );
-}
-
-function perceptualDistance(state: ColorMatchState): number {
-  if (state.swatchedHex == null) return 0;
-  // Imported inline to keep header rendering self-contained.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { hexToLab, deltaE2000 } = require('@afa/color-engine');
-  return deltaE2000(hexToLab(state.swatchedHex), hexToLab(state.target.hex));
 }
 
 // ─── Reveal panel (post-mix) ──────────────────────────────────────────────

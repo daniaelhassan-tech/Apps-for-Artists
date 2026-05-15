@@ -148,6 +148,9 @@ importers:
 
   packages/game-shell:
     dependencies:
+      '@afa/color-engine':
+        specifier: workspace:*
+        version: link:../color-engine
       react:
         specifier: '>=18'
         version: 19.2.6

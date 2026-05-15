@@ -1,16 +1,26 @@
 /*
- * Color-match game state machine, ported from apps/mobile/App.tsx@33d7ead
- * (the deleted Skia Screen()). Only the *logic* is ported — Skia visual
- * primitives are replaced by FluidCanvas in ColorMatchScreen.tsx.
+ * Color-match game engine — pure TypeScript, no React, no rendering.
+ *
+ * Owns: the state machine (phase, dollops, swatched, hint, showRecipe),
+ * pure reducers, target generation, analytical scoring (deltaE2000 +
+ * scoreFromDeltaE via @afa/color-engine), hint generation. The mode
+ * package (modes/color-match) wires this engine to a renderer
+ * (@afa/fluid-engine via <FluidCanvas>) and the UI surface.
  *
  * Phases:
- *   placing  — player taps pigments to add dollops; no score visible.
- *   mixing   — knife committed; brief stir transition.
+ *   placing  — player adds dollops; no score visible.
+ *   mixing   — knife committed; brief stir transition. The renderer
+ *              chooses how long; the engine doesn't time-step itself.
  *   revealed — final mix laid down, score + hint shown, recipe-compare
  *              toggle available. Pigments + knife disabled until reset.
  *
- * Score is intentionally NOT computed during `placing`. The user explicitly
- * commits by tapping the knife, the canvas stirs, and the score reveals.
+ * Score is intentionally NOT computed during `placing`. The user
+ * explicitly commits by tapping the knife → renderer animates the stir
+ * → renderer calls finalizeMix → score reveals.
+ *
+ * This module is renderer-agnostic. The mode package decides how to
+ * deposit pigment visually (FluidCanvas, Skia, 2D canvas, …); this
+ * engine only cares about the *recipe* the player accumulates.
  */
 
 import {
@@ -27,25 +37,24 @@ import {
 
 const MIXER = new SubtractiveMixer();
 
-export type Phase = 'placing' | 'mixing' | 'revealed';
+export type ColorMatchPhase = 'placing' | 'mixing' | 'revealed';
 
 /**
  * A pigment dollop. Each dollop is one pigment with N stamps; the stamp
- * count IS the gram count the mixer consumes. Each tap on a pigment swatch
- * appends a stamp.
+ * count IS the gram count the mixer consumes.
  */
-export interface Dollop {
+export interface ColorMatchDollop {
   readonly pigmentId: string;
   readonly stamps: number;
 }
 
 export interface ColorMatchState {
   readonly target: RandomTarget;
-  readonly phase: Phase;
-  readonly dollops: ReadonlyArray<Dollop>;
-  /** Final mix hex, set after stir completes (phase==='revealed'). */
+  readonly phase: ColorMatchPhase;
+  readonly dollops: ReadonlyArray<ColorMatchDollop>;
+  /** Final mix hex, set after finalizeMix (phase==='revealed'). */
   readonly swatchedHex: string | null;
-  /** 0..100 closeness score, set after stir completes. */
+  /** 0..100 closeness score, set after finalizeMix. */
   readonly swatchedScore: number | null;
   /** Contextual coaching hint from suggestHintForMix; nullable. */
   readonly hint: string | null;
@@ -69,16 +78,27 @@ function makeRng(seed: number): () => number {
   };
 }
 
-/** Derive (pigmentId, grams) inputs from dollops — the engine's truth view. */
-export function mixInputsFromDollops(dollops: ReadonlyArray<Dollop>): MixInput[] {
+/** Derive (pigmentId, grams) inputs from dollops — the mixer's truth view. */
+export function mixInputsFromDollops(dollops: ReadonlyArray<ColorMatchDollop>): MixInput[] {
   return dollops
     .filter((d) => d.stamps > 0)
     .map((d) => ({ pigmentId: d.pigmentId, grams: d.stamps }));
 }
 
+/** Render the dollops as a "PB15:0 60% · PR112 40%" parts string. */
+export function recipePartsString(inputs: ReadonlyArray<MixInput>): string {
+  const total = inputs.reduce((s, m) => s + m.grams, 0);
+  if (total <= 0) return '';
+  return inputs
+    .slice()
+    .sort((a, b) => b.grams - a.grams)
+    .map((m) => `${m.pigmentId} ${Math.round((100 * m.grams) / total)}%`)
+    .join(' · ');
+}
+
 // ─── lifecycle ──────────────────────────────────────────────────────────────
 
-export function initialState(seed: number): ColorMatchState {
+export function initialColorMatchState(seed: number): ColorMatchState {
   const target = pickRandomAchievableTarget(MIXER, { rng: makeRng(seed) });
   return {
     target,
@@ -91,8 +111,8 @@ export function initialState(seed: number): ColorMatchState {
   };
 }
 
-/** GameMode.score: only meaningful after phase==='revealed'. */
-export function scoreState(state: ColorMatchState): ColorMatchScore {
+/** Implements GameMode.score: meaningful only after phase==='revealed'. */
+export function scoreColorMatchState(state: ColorMatchState): ColorMatchScore {
   if (state.phase !== 'revealed' || state.swatchedHex == null || state.swatchedScore == null) {
     return { mixedHex: '#000000', deltaE: 100, score: 0 };
   }
@@ -105,7 +125,7 @@ export function scoreState(state: ColorMatchState): ColorMatchScore {
   };
 }
 
-// ─── actions (pure reducers) ────────────────────────────────────────────────
+// ─── reducers (pure) ────────────────────────────────────────────────────────
 
 /** Append a stamp to the named pigment's dollop. No-op outside placing. */
 export function addDollopStamp(state: ColorMatchState, pigmentId: string): ColorMatchState {
@@ -122,7 +142,7 @@ export function addDollopStamp(state: ColorMatchState, pigmentId: string): Color
   return { ...state, dollops: [...state.dollops, { pigmentId, stamps: 1 }] };
 }
 
-/** Begin the mix commit: phase→'mixing'. Caller schedules the reveal. */
+/** Begin the mix commit: phase→'mixing'. Renderer schedules the reveal. */
 export function beginMix(state: ColorMatchState): ColorMatchState {
   if (state.phase !== 'placing') return state;
   const inputs = mixInputsFromDollops(state.dollops);
@@ -191,15 +211,4 @@ export function clearDollops(state: ColorMatchState): ColorMatchState {
 export function toggleShowRecipe(state: ColorMatchState): ColorMatchState {
   if (state.phase !== 'revealed') return state;
   return { ...state, showRecipe: !state.showRecipe };
-}
-
-/** Render the dollops as a "PB15:0 60% · PR112 40%" parts string. */
-export function recipePartsString(inputs: ReadonlyArray<MixInput>): string {
-  const total = inputs.reduce((s, m) => s + m.grams, 0);
-  if (total <= 0) return '';
-  return inputs
-    .slice()
-    .sort((a, b) => b.grams - a.grams)
-    .map((m) => `${m.pigmentId} ${Math.round((100 * m.grams) / total)}%`)
-    .join(' · ');
 }
