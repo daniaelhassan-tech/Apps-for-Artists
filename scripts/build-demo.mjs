@@ -17,7 +17,8 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MOBILE_DIR = join(REPO_ROOT, 'apps/mobile');
 const STAGING_DIR = join(REPO_ROOT, 'apps/staging');
-const ULTRAMARINE_DIR = join(MOBILE_DIR, 'app/ultramarine');
+const COLOR_MATCH_ENGINE = join(REPO_ROOT, 'packages/game-shell/src/color-match/index.ts');
+const COLOR_MATCH_MODE = join(REPO_ROOT, 'modes/color-match/src/ColorMatchScreen.tsx');
 const HTML_OUT = join(STAGING_DIR, 'website.html');
 const PID_FILE = join(STAGING_DIR, '.demo-pid');
 
@@ -156,7 +157,8 @@ function printVerificationChecklist() {
 }
 
 async function main() {
-  if (!existsSync(ULTRAMARINE_DIR)) fail(`${ULTRAMARINE_DIR} not found — has Step 0b landed?`);
+  if (!existsSync(COLOR_MATCH_ENGINE)) fail(`${COLOR_MATCH_ENGINE} missing — engine not in @afa/game-shell`);
+  if (!existsSync(COLOR_MATCH_MODE)) fail(`${COLOR_MATCH_MODE} missing — color-match mode not present`);
   if (!gitStatusClean()) log('warning: working tree is dirty — building from current state, not clean main');
   const head = gitCurrentSha();
   const originMain = gitOriginMainSha();
