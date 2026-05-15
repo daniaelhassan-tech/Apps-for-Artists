@@ -100,8 +100,13 @@ function openHtml() {
 }
 
 function startExpo() {
-  log('starting expo --tunnel (Expo Go preview) …');
-  const child = spawn('pnpm', ['-F', '@afa/mobile', 'exec', 'expo', 'start', '--tunnel'], {
+  // Plain `expo start` (LAN). When logged into the same Expo account on
+  // both CLI and the Expo Go phone app, the dev server appears in Expo
+  // Go's "Development servers" list automatically — no QR scan needed.
+  // Tunnel mode (--tunnel) requires @expo/ngrok and only matters when the
+  // phone and laptop are on different networks; we skip it by default.
+  log('starting expo (Expo Go preview, via Expo account login) …');
+  const child = spawn('pnpm', ['-F', '@afa/mobile', 'exec', 'expo', 'start'], {
     cwd: REPO_ROOT,
     stdio: ['ignore', 'inherit', 'inherit'],
     detached: false,
