@@ -11,12 +11,16 @@ You are working in a pnpm monorepo that ships a calm, ASMR-style modular color-m
 
 ## Hard rules (do not violate)
 
-1. **No brand names in user-facing strings or in-code constants.** Use generic pigment names + Color Index codes only ("Phthalo Blue (PB15)", not any manufacturer's brand name). The trademark hygiene matters for the Play Store listing.
-2. **Use pnpm, never npm or yarn.** This is a pnpm workspace; mixing package managers corrupts the lockfile.
-3. **Run `pnpm verify` before declaring a task complete.** That runs typecheck + lint + tests. If anything fails, the task is not done.
-4. **Never commit secrets or credentials.** Keystores, `.env`, Google service files are gitignored. If you generate one, do not stage it.
-5. **Don't modify `apps/mobile` or `packages/game-shell` when adding a new game mode.** Modes register themselves — see Architecture.
-6. **Conventional Commits.** Format: `feat:`, `fix:`, `chore:`, `refactor:`, `test:`, `docs:`, `ci:`. Optional scope: `feat(color-engine): ...`.
+1. **Use pnpm, never npm or yarn.** This is a pnpm workspace; mixing package managers corrupts the lockfile.
+2. **Run `pnpm verify` before declaring a task complete.** That runs typecheck + lint + tests. If anything fails, the task is not done.
+3. **Never commit secrets or credentials.** Keystores, `.env`, Google service files are gitignored. If you generate one, do not stage it.
+4. **Don't modify `apps/mobile` or `packages/game-shell` when adding a new game mode.** Modes register themselves — see Architecture.
+5. **Conventional Commits.** Format: `feat:`, `fix:`, `chore:`, `refactor:`, `test:`, `docs:`, `ci:`. Optional scope: `feat(color-engine): ...`.
+
+(Brand-name trademark hygiene is enforced by the `forbidden-strings` CI
+job at `.github/workflows/ci.yml` against `docs/forbidden-brand-strings.txt`.
+You don't need to police this in prose — the build fails closed if a
+forbidden term lands in shipped code.)
 
 ## Architecture — the one decision that matters
 
