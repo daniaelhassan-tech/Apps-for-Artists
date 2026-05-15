@@ -61,8 +61,12 @@ import {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { COOL_ROW, NEUTRAL_ROW, PALETTE, WARM_ROW, type Swatch } from './palette';
+// The palette-knife icon lives at apps/mobile/assets/ alongside the
+// app-level icons (favicon, splash, adaptive-icon). Cross-package
+// require is fine here — Metro resolves the asset URL and the staging
+// build inlines it as a data URI.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const KnifeImage = require('../assets/PaletteKnife.png');
+const KnifeImage = require('../../../apps/mobile/assets/PaletteKnife.jpg');
 
 // ─── Tuning knobs ──────────────────────────────────────────────────────────
 
@@ -730,13 +734,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // The source PNG is horizontal (567×163, blade-to-handle landscape). We
-  // rotate it -90° so it stands vertical as a real palette knife would.
-  // If a vertical source asset replaces it later, remove the transform.
+  // Asset is a vertical palette knife (handle bottom, blade up). Width
+  // narrow, height tall — no rotation needed.
   knifeImage: {
-    width: PALETTE_COLUMN_HEIGHT - 8,
-    height: 50,
-    transform: [{ rotate: '-90deg' }],
+    width: 50,
+    height: PALETTE_COLUMN_HEIGHT - 8,
   },
   knifeImageIdle: { opacity: 0.45 },
   knifeImageActive: { opacity: 1 },
