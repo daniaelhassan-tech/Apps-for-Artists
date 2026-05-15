@@ -7,6 +7,7 @@ export type {
   ColorMatchPhase,
   ColorMatchScore,
   ColorMatchState,
+  ColorMatchTool,
 } from './color-match';
 export {
   addDollopStamp,

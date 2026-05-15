@@ -40,6 +40,14 @@ const MIXER = new SubtractiveMixer();
 export type ColorMatchPhase = 'placing' | 'mixing' | 'revealed';
 
 /**
+ * Active tool. `brush` deposits the selected pigment as the player drags.
+ * `knife` injects velocity into the fluid sim without depositing dye —
+ * existing paint advects with the velocity field, which the player feels
+ * as smearing/mixing. The renderer wires this to the engine's splat path.
+ */
+export type ColorMatchTool = 'brush' | 'knife';
+
+/**
  * A pigment dollop. Each dollop is one pigment with N stamps; the stamp
  * count IS the gram count the mixer consumes.
  */

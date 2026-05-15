@@ -8,9 +8,27 @@
 
 import { spawn } from 'node:child_process';
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+function require_node_fs() {
+  return { readFileSync };
+}
+
+function mimeFor(filename) {
+  const ext = extname(filename).toLowerCase();
+  return (
+    {
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.gif': 'image/gif',
+      '.svg': 'image/svg+xml',
+      '.webp': 'image/webp',
+    }[ext] ?? 'application/octet-stream'
+  );
+}
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const STAGING_DIR = resolve(__dirname, '..');
@@ -59,9 +77,27 @@ async function inlineToWebsiteHtml() {
   const scriptPath = join(DIST_DIR, scriptHref);
   if (!existsSync(scriptPath)) fail(`expected JS bundle at ${scriptPath}`);
 
-  const js = await readFile(scriptPath, 'utf8');
+  let js = await readFile(scriptPath, 'utf8');
+
+  // Inline PNG/JPEG/SVG/GIF/WEBP assets referenced by URL paths inside the
+  // bundle as data URIs. Without this, website.html is not self-contained:
+  // the bundle has paths like "/assets/__modes/.../foo.png" that 404 when
+  // the html is opened directly or served from a host that doesn't ship
+  // the dist/assets/ folder alongside.
+  const assetUrlRe = /(["'`])(\/?assets\/[^"'` ]+\.(?:png|jpe?g|gif|svg|webp))\1/gi;
+  const inlinedAssets = new Set();
+  js = js.replace(assetUrlRe, (full, quote, urlPath) => {
+    const rel = urlPath.replace(/^\//, '');
+    const onDisk = join(DIST_DIR, rel);
+    if (!existsSync(onDisk)) return full; // leave untouched if not found
+    const buf = require_node_fs().readFileSync(onDisk);
+    const mime = mimeFor(rel);
+    const dataUri = `data:${mime};base64,${buf.toString('base64')}`;
+    inlinedAssets.add(rel);
+    return `${quote}${dataUri}${quote}`;
+  });
   const sizeMb = (Buffer.byteLength(js, 'utf8') / 1024 / 1024).toFixed(2);
-  log(`inlining ${scriptHref} (${sizeMb} MB)`);
+  log(`inlining ${scriptHref} (${sizeMb} MB; +${inlinedAssets.size} assets as data URIs)`);
 
   // Drop the favicon <link> too (we're not shipping the favicon alongside).
   html = html.replace(/<link rel="icon"[^>]*>/g, '');

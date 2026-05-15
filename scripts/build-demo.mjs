@@ -51,12 +51,26 @@ function isProcessAlive(pid) {
   }
 }
 
+function safeUnlink(path) {
+  try {
+    unlinkSync(path);
+  } catch (e) {
+    if (e.code !== 'ENOENT') log(`unlink ${path} failed: ${e.message}`);
+  }
+}
+
 async function killPriorDevServer() {
   if (!existsSync(PID_FILE)) return;
-  const raw = readFileSync(PID_FILE, 'utf8').trim();
+  let raw = '';
+  try {
+    raw = readFileSync(PID_FILE, 'utf8').trim();
+  } catch {
+    safeUnlink(PID_FILE);
+    return;
+  }
   const pid = Number.parseInt(raw, 10);
   if (!Number.isFinite(pid) || !isProcessAlive(pid)) {
-    unlinkSync(PID_FILE);
+    safeUnlink(PID_FILE);
     return;
   }
   log(`killing prior demo dev server (pid ${pid}) …`);
@@ -65,7 +79,6 @@ async function killPriorDevServer() {
   } catch (e) {
     log(`SIGTERM failed: ${e.message}`);
   }
-  // Wait up to 5s for it to exit.
   for (let i = 0; i < 50; i++) {
     if (!isProcessAlive(pid)) break;
     await new Promise((r) => setTimeout(r, 100));
@@ -78,7 +91,7 @@ async function killPriorDevServer() {
       /* ignore */
     }
   }
-  unlinkSync(PID_FILE);
+  safeUnlink(PID_FILE);
 }
 
 function runStagingBuild() {
