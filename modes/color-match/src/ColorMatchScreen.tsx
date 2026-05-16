@@ -1,36 +1,59 @@
 /*
  * Color-match mode UI. Thin React wiring on top of the engine in
- * @afa/game-shell/color-match. Renderer: @afa/fluid-engine <FluidCanvas>.
+ * ./engine. Renderer: @afa/fluid-engine <FluidCanvas>.
  *
- * Layout:
- *   ┌──────────────────────────────────────────────────────────┐
- *   │  [target card]              [clear / try again]          │
- *   │  [new target]                                            │
- *   │                                                          │
- *   │              "Mix this color."                           │
- *   │              (zen toast, fades on first drag)            │
- *   │                                                          │
- *   │              <FluidCanvas>                               │
- *   │                                                          │
- *   ├──────────────────────────────────────────────────────────┤
- *   │  [3-row palette]   [knife (transparent, tall)]           │
- *   ├──────────────────────────────────────────────────────────┤
- *   │  [   fully mix   ]                                       │
- *   └──────────────────────────────────────────────────────────┘
+ * Layout (after the PR 2 polish pass):
  *
- * Mechanic:
- *   - Pigment tap selects active pigment (radio).
- *   - Touch-and-drag on canvas continuously deposits the active pigment
- *     (engine.splatPigmentSegment).
- *   - Knife tool toggle: drags become velocity-only (engine.splat(_,false))
+ *   ┌──────────────────────────────────────────────────────────────┐
+ *   │                                                       ↺      │ persistent reset (top-right)
+ *   │              ╭──────────────╮                                │
+ *   │              │ target swatch │                               │ centered, ~3× the dock
+ *   │              ╰──────────────╯                                │ swatch size
+ *   │                Burnt Umber                                   │ color name
+ *   │                [ new color ]                                 │ pill directly below
+ *   │                                                              │
+ *   │                "Today's color."  (zen toast, fades on drag)  │
+ *   │                                                              │
+ *   │                  <FluidCanvas>                               │
+ *   │                                                              │
+ *   ├──────────────────────────────────────────────────────────────┤
+ *   │  [palette grid]                       │ knife │    🌀         │ palette uses chunkIntoRows();
+ *   │  ●●●●  PY154 PG36 PB15:0 …            │ image │  swirl mix    │ captions show name + CI code
+ *   └──────────────────────────────────────────────────────────────┘
+ *
+ * Behavior:
+ *   - Pigment tap selects the active pigment (radio).
+ *   - Pan-and-drag deposits the active pigment (engine.splatPigmentSegment).
+ *     Allowed in BOTH `placing` and `revealed` — the player can keep
+ *     painting after a reveal and re-press the swirl to re-score.
+ *   - Knife tool toggle: drags become velocity-only (engine.splat(_, false))
  *     so existing paint advects via KNIFE_SMEAR_GAIN. No new dye added.
- *   - "fully mix" runs a stir animation, then reveals the score + hint.
+ *   - Swirl ("fully mix") runs a stir animation, then reveals score + hint.
+ *     Visible in placing AND revealed (re-mix path).
+ *   - Reset (top-right) is persistent. Tap clears canvas; long-press
+ *     clears + picks a new target.
+ *   - "New color" pill (under target) picks a new target preserving any
+ *     player progression in persisted state.
  *
  * Score source of truth: the analytical SubtractiveMixer over the recipe
  * accumulated in state.dollops. The fluid sim is the visual surface.
  */
 
-import { FluidCanvas, type FluidEngineHandle } from '@afa/fluid-engine';
+import { FluidCanvas, type FluidConfig, type FluidEngineHandle } from '@afa/fluid-engine';
+import type { GameModeProps } from '@afa/game-shell';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Image,
+  LayoutChangeEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+
 import {
   addDollopStamp,
   beginMix,
@@ -45,22 +68,8 @@ import {
   type ColorMatchScore,
   type ColorMatchState,
   type ColorMatchTool,
-  type GameModeProps,
-} from '@afa/game-shell';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Image,
-  LayoutChangeEvent,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-
-import { COOL_ROW, NEUTRAL_ROW, PALETTE, WARM_ROW, type Swatch } from './palette';
+} from './engine';
+import { chunkIntoRows, PALETTE, SWATCHES_PER_ROW, type Swatch } from './palette';
 // Shared UI assets live in packages/UI-assets/. Modes reach across via
 // relative require; Metro resolves and staging's build.mjs inlines the
 // asset as a data URI in website.html. Transparent-background PNG.
@@ -69,10 +78,10 @@ const KnifeImage = require('../../../packages/UI-assets/PaletteKnife.png');
 
 // ─── Tuning knobs ──────────────────────────────────────────────────────────
 
-const STIR_DURATION_MS = 1000; // bumped from 1300 — feels snappier
+const STIR_DURATION_MS = 1000;
 const STIR_TICKS = 26;
 const STIR_TICK_MS = Math.round(STIR_DURATION_MS / STIR_TICKS);
-const STIR_VELOCITY = 0.08; // bumped from 0.02 — 4× per-tick injection
+const STIR_VELOCITY = 0.08;
 
 // Per-pointer-event deltas in normalized space are tiny (~0.005-0.02).
 // We multiply them when the user is in knife mode so the smear feels
@@ -82,6 +91,28 @@ const KNIFE_SMEAR_GAIN_UI = 5;
 // Safety: if the user never interacts, the toast fades on its own.
 const TOAST_AUTO_FADE_MS = 9000;
 const TOAST_FADE_DURATION_MS = 600;
+
+// Long-press window for reset → clear + new target.
+const RESET_LONG_PRESS_MS = 500;
+
+// Heavy-body paint preset — Fix #7 in the plan. Overlay on the default
+// PAINT_CONFIG <FluidCanvas> uses. Tuned so deposits read as glossy
+// glob-from-a-tube rather than thin spray paint. Calibration numbers —
+// expect tuning on-device.
+const GAME_PAINT_CONFIG: Partial<FluidConfig> = {
+  SPRITE_PX: 14,
+  WET_SHEEN: 0.7,
+  OPACITY_K: 3.0,
+  YIELD_STRESS: 0.35,
+  SHEAR_THIN: 0.3,
+  VELOCITY_DISSIPATION: 5.5,
+  SPLAT_RADIUS: 0.22,
+  MASS_DECAY: 0.6,
+  KNIFE_SMEAR_GAIN: 1.2,
+};
+
+// Palette rows precomputed — palette is a module-level constant.
+const PALETTE_ROWS = chunkIntoRows(PALETTE, SWATCHES_PER_ROW);
 
 export function ColorMatchScreen({
   state,
@@ -109,6 +140,9 @@ export function ColorMatchScreen({
   const [toastMounted, setToastMounted] = useState(true);
   const toastFadedRef = useRef(false);
 
+  // Swirl rotation while mixing.
+  const swirlSpin = useRef(new Animated.Value(0)).current;
+
   const fadeToast = useCallback(() => {
     if (toastFadedRef.current) return;
     toastFadedRef.current = true;
@@ -124,6 +158,27 @@ export function ColorMatchScreen({
     const t = setTimeout(fadeToast, TOAST_AUTO_FADE_MS);
     return () => clearTimeout(t);
   }, [fadeToast]);
+
+  // Spin the swirl icon while phase === 'mixing'.
+  useEffect(() => {
+    if (state.phase !== 'mixing') {
+      swirlSpin.stopAnimation();
+      swirlSpin.setValue(0);
+      return undefined;
+    }
+    swirlSpin.setValue(0);
+    Animated.loop(
+      Animated.timing(swirlSpin, {
+        toValue: 1,
+        duration: 900,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }),
+    ).start();
+    return () => {
+      swirlSpin.stopAnimation();
+    };
+  }, [state.phase, swirlSpin]);
 
   const onEngineReady = useCallback(() => {
     const engine = engineRef.current;
@@ -156,8 +211,6 @@ export function ColorMatchScreen({
       const engine = engineRef.current;
       if (engine == null) return;
       if (toolRef.current === 'knife') {
-        // Velocity-only smear with amplified delta — engine flips into
-        // knife mode and advects the paint canvas next step().
         const prev = prevRef.current;
         const dx = hasPrev ? (xN - prev.x) * KNIFE_SMEAR_GAIN_UI : 0;
         const dy = hasPrev ? (yN - prev.y) * KNIFE_SMEAR_GAIN_UI : 0;
@@ -184,7 +237,9 @@ export function ColorMatchScreen({
         .runOnJS(true)
         .minDistance(0)
         .onBegin((e) => {
-          if (stateRef.current.phase !== 'placing') return;
+          // Gate only the mixing animation. `placing` AND `revealed` accept
+          // input — `revealed` is the re-mix path.
+          if (stateRef.current.phase === 'mixing') return;
           fadeToast();
           const { width, height } = canvasDimsRef.current;
           const xN = e.x / width;
@@ -193,7 +248,7 @@ export function ColorMatchScreen({
           handleDeposit(xN, yN, false);
         })
         .onUpdate((e) => {
-          if (stateRef.current.phase !== 'placing') return;
+          if (stateRef.current.phase === 'mixing') return;
           const { width, height } = canvasDimsRef.current;
           const xN = e.x / width;
           const yN = e.y / height;
@@ -216,7 +271,7 @@ export function ColorMatchScreen({
   }, []);
 
   const onFullyMix = useCallback(() => {
-    if (stateRef.current.phase !== 'placing') return;
+    if (stateRef.current.phase === 'mixing') return;
     if (stateRef.current.dollops.length === 0) return;
 
     onStateChange(beginMix(stateRef.current));
@@ -257,18 +312,18 @@ export function ColorMatchScreen({
     onStateChange(newTarget(stateRef.current, Math.floor(Math.random() * 0x7fff_ffff)));
   }, [onStateChange]);
 
-  const onTryAgain = useCallback(() => {
+  const onResetTap = useCallback(() => {
+    // Tap behavior depends on phase. Either way the canvas wipes and the
+    // tool resets to brush.
     stirTimersRef.current.forEach((t) => clearTimeout(t));
     stirTimersRef.current = [];
     engineRef.current?.clear();
     setTool('brush');
-    onStateChange(tryAgain(stateRef.current));
-  }, [onStateChange]);
-
-  const onClear = useCallback(() => {
-    engineRef.current?.clear();
-    setTool('brush');
-    onStateChange(clearDollops(stateRef.current));
+    if (stateRef.current.phase === 'revealed') {
+      onStateChange(tryAgain(stateRef.current));
+    } else {
+      onStateChange(clearDollops(stateRef.current));
+    }
   }, [onStateChange]);
 
   const onToggleRecipe = useCallback(() => {
@@ -276,62 +331,54 @@ export function ColorMatchScreen({
   }, [onStateChange]);
 
   const score = scoreColorMatchState(state);
+  const targetSwatch = useMemo(
+    () => PALETTE.find((s) => s.hex.toLowerCase() === state.target.hex.toLowerCase()),
+    [state.target.hex],
+  );
+  const targetName = targetSwatch?.name ?? 'Today’s color';
+  const canFullyMix = state.dollops.length > 0 && state.phase !== 'mixing';
 
   return (
     <View style={styles.root}>
       <View style={styles.canvasFull} onLayout={onCanvasLayout}>
         <GestureDetector gesture={pan}>
           <View style={styles.canvasFill}>
-            <FluidCanvas ref={engineRef} onReady={onEngineReady} style={styles.canvasFill} />
+            <FluidCanvas
+              ref={engineRef}
+              config={GAME_PAINT_CONFIG}
+              onReady={onEngineReady}
+              style={styles.canvasFill}
+            />
           </View>
         </GestureDetector>
 
-        {/* Top-left: target card + [new target] [clear|try-again] pills
-            directly below. Reveal overlay still spans the top region, but
-            since both action pills now live here they don't get covered
-            by the reveal — when revealed, the topLeftStack hides and the
-            reveal overlay owns the top region (with its own new-target
-            and try-again controls). */}
-        {state.phase !== 'revealed' && (
-          <View pointerEvents="box-none" style={styles.topLeftStack}>
-            <TargetCard state={state} score={score} />
-            <View style={styles.dockedRow}>
-              <Pressable style={styles.dockedPill} onPress={onNewTarget}>
-                <Text style={styles.dockedPillText}>new target</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.dockedPill, state.dollops.length === 0 && styles.dim]}
-                onPress={onClear}
-                disabled={state.dollops.length === 0}
-              >
-                <Text style={styles.dockedPillText}>clear</Text>
-              </Pressable>
-            </View>
-          </View>
-        )}
+        {/* Persistent target display: centered swatch + name + new-color pill.
+            Visible in all phases. Score/hint live in a separate overlay. */}
+        <View pointerEvents="box-none" style={styles.targetStack}>
+          <View style={[styles.targetSwatchLarge, { backgroundColor: state.target.hex }]} />
+          <Text style={styles.targetName} numberOfLines={1}>
+            {targetName}
+          </Text>
+          <Pressable onPress={onNewTarget} style={styles.newColorPill} hitSlop={6}>
+            <Text style={styles.newColorPillText}>new color</Text>
+          </Pressable>
+        </View>
 
-        {/* Reveal overlay (replaces target stack when phase === 'revealed'). */}
+        {/* Persistent reset (top-right). Tap = clear / try-again depending
+            on phase. Long-press = clear + new target. */}
+        <ResetButton onTap={onResetTap} onLongPress={onNewTarget} />
+
+        {/* Reveal card: shows score + hint + recipe-compare. Sits below the
+            target stack so the target stays visible. */}
         {state.phase === 'revealed' && (
-          <RevealOverlay
-            state={state}
-            score={score}
-            onToggleRecipe={onToggleRecipe}
-            onNewTarget={onNewTarget}
-            onTryAgain={onTryAgain}
-          />
+          <RevealCard state={state} score={score} onToggleRecipe={onToggleRecipe} />
         )}
 
-        {/* Mixing animation indicator. */}
-        {state.phase === 'mixing' && (
-          <View pointerEvents="none" style={styles.mixingOverlay}>
-            <Text style={styles.mixingText}>mixing…</Text>
-          </View>
-        )}
-
-        {/* Zen toast: large semi-transparent text in canvas center. */}
-        {toastMounted && state.phase === 'placing' && (
+        {/* Zen toast: large semi-transparent text in canvas center, only
+            while placing and before the first dollop is placed. */}
+        {toastMounted && state.phase === 'placing' && state.dollops.length === 0 && (
           <Animated.View pointerEvents="none" style={[styles.toastWrap, { opacity: toastOpacity }]}>
-            <Text style={styles.toastText}>Today's color.</Text>
+            <Text style={styles.toastText}>Today&rsquo;s color.</Text>
           </Animated.View>
         )}
       </View>
@@ -339,8 +386,9 @@ export function ColorMatchScreen({
       <PaletteBlock
         selectedIdx={selectedIdx}
         tool={tool}
-        disabled={state.phase !== 'placing'}
-        canFullyMix={state.dollops.length > 0 && state.phase === 'placing'}
+        disabled={state.phase === 'mixing'}
+        canFullyMix={canFullyMix}
+        swirlSpin={swirlSpin}
         onPickPigment={onPickPigment}
         onToggleKnife={onToggleKnife}
         onFullyMix={onFullyMix}
@@ -349,53 +397,48 @@ export function ColorMatchScreen({
   );
 }
 
-// ─── Target card (top-left of canvas) ─────────────────────────────────────
+// ─── Reset button (top-right, persistent) ─────────────────────────────────
 
-function TargetCard({ state, score }: { state: ColorMatchState; score: ColorMatchScore }) {
-  const scoreReady = state.phase === 'revealed' && state.swatchedScore != null;
+function ResetButton({ onTap, onLongPress }: { onTap: () => void; onLongPress: () => void }) {
   return (
-    <View style={styles.targetCard}>
-      <View style={styles.targetLeft}>
-        <Text style={styles.targetLabel}>target color</Text>
-        <View style={[styles.targetSwatch, { backgroundColor: state.target.hex }]} />
-      </View>
-      <View style={styles.targetRight}>
-        <Text style={styles.scoreValue}>{scoreReady ? Math.round(score.score) : '—'}</Text>
-        <Text style={styles.scoreLabel}>
-          {scoreReady ? `ΔE ${score.deltaE.toFixed(1)}` : 'paint to score'}
-        </Text>
-      </View>
-    </View>
+    <Pressable
+      onPress={onTap}
+      onLongPress={onLongPress}
+      delayLongPress={RESET_LONG_PRESS_MS}
+      hitSlop={8}
+      style={styles.resetButton}
+      accessibilityLabel="reset — tap to clear, long-press for a new target"
+    >
+      <Text style={styles.resetIcon}>{'↺'}</Text>
+    </Pressable>
   );
 }
 
-// ─── Reveal overlay ────────────────────────────────────────────────────────
+// ─── Reveal card (score + hint + compare-recipes) ──────────────────────────
 
-function RevealOverlay({
+function RevealCard({
   state,
   score,
   onToggleRecipe,
-  onNewTarget,
-  onTryAgain,
 }: {
   state: ColorMatchState;
   score: ColorMatchScore;
   onToggleRecipe: () => void;
-  onNewTarget: () => void;
-  onTryAgain: () => void;
 }) {
   const yourInputs = mixInputsFromDollops(state.dollops);
   const yourParts = recipePartsString(yourInputs);
   const targetParts = recipePartsString(state.target.recipe);
   return (
-    <View style={styles.revealOverlay}>
+    <View style={styles.revealCard} pointerEvents="box-none">
       <View style={styles.revealHeaderRow}>
-        <View>
+        <View style={styles.revealMixBlock}>
           <Text style={styles.revealLabel}>your mix</Text>
           <View style={styles.revealRow}>
-            <View style={[styles.targetSwatch, { backgroundColor: state.swatchedHex ?? '#000' }]} />
             <View
-              style={[styles.targetSwatch, { backgroundColor: state.target.hex, marginLeft: 6 }]}
+              style={[styles.compareSwatch, { backgroundColor: state.swatchedHex ?? '#000' }]}
+            />
+            <View
+              style={[styles.compareSwatch, { backgroundColor: state.target.hex, marginLeft: 6 }]}
             />
           </View>
           <Text style={styles.revealHex}>
@@ -408,21 +451,11 @@ function RevealOverlay({
         </View>
       </View>
       {state.hint != null && <Text style={styles.hintText}>{state.hint}</Text>}
-      <View style={styles.revealActionsRow}>
-        <Pressable onPress={onToggleRecipe} style={styles.recipeToggle}>
-          <Text style={styles.recipeToggleText}>
-            {state.showRecipe ? 'hide recipes' : 'compare recipes'}
-          </Text>
-        </Pressable>
-        <View style={styles.dockedRow}>
-          <Pressable style={styles.dockedPill} onPress={onNewTarget}>
-            <Text style={styles.dockedPillText}>new target</Text>
-          </Pressable>
-          <Pressable style={styles.dockedPill} onPress={onTryAgain}>
-            <Text style={styles.dockedPillText}>try again</Text>
-          </Pressable>
-        </View>
-      </View>
+      <Pressable onPress={onToggleRecipe} style={styles.recipeToggle} hitSlop={6}>
+        <Text style={styles.recipeToggleText}>
+          {state.showRecipe ? 'hide recipes' : 'compare recipes'}
+        </Text>
+      </Pressable>
       {state.showRecipe && (
         <View style={styles.recipeCompare}>
           <View style={styles.recipeCol}>
@@ -458,13 +491,14 @@ function NamedPigments({ inputs }: { inputs: ReadonlyArray<{ pigmentId: string }
   );
 }
 
-// ─── Palette block: 3-row column + transparent knife column ───────────────
+// ─── Palette block: extensible grid + knife column + swirl ────────────────
 
 function PaletteBlock({
   selectedIdx,
   tool,
   disabled,
   canFullyMix,
+  swirlSpin,
   onPickPigment,
   onToggleKnife,
   onFullyMix,
@@ -473,37 +507,40 @@ function PaletteBlock({
   tool: ColorMatchTool;
   disabled: boolean;
   canFullyMix: boolean;
+  swirlSpin: Animated.Value;
   onPickPigment: (idx: number) => void;
   onToggleKnife: () => void;
   onFullyMix: () => void;
 }) {
+  const swirlRotation = swirlSpin.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
   return (
     <View style={styles.paletteBlock}>
       <View style={styles.swatchColumn}>
-        <PaletteRow
-          rowOffset={0}
-          row={COOL_ROW}
-          selectedIdx={selectedIdx}
-          tool={tool}
-          disabled={disabled}
-          onPick={onPickPigment}
-        />
-        <PaletteRow
-          rowOffset={COOL_ROW.length}
-          row={WARM_ROW}
-          selectedIdx={selectedIdx}
-          tool={tool}
-          disabled={disabled}
-          onPick={onPickPigment}
-        />
-        <PaletteRow
-          rowOffset={COOL_ROW.length + WARM_ROW.length}
-          row={NEUTRAL_ROW}
-          selectedIdx={selectedIdx}
-          tool={tool}
-          disabled={disabled}
-          onPick={onPickPigment}
-        />
+        {PALETTE_ROWS.map((row, rowIdx) => (
+          <View key={rowIdx} style={styles.paletteRow}>
+            {row.map((swatch, colIdx) => {
+              const idx = rowIdx * SWATCHES_PER_ROW + colIdx;
+              const selected = idx === selectedIdx && tool === 'brush';
+              return (
+                <SwatchCell
+                  key={swatch.id}
+                  swatch={swatch}
+                  idx={idx}
+                  selected={selected}
+                  disabled={disabled}
+                  onPick={onPickPigment}
+                />
+              );
+            })}
+            {row.length < SWATCHES_PER_ROW &&
+              Array.from({ length: SWATCHES_PER_ROW - row.length }).map((_, padIdx) => (
+                <View key={`pad-${padIdx}`} style={styles.swatchCellPad} />
+              ))}
+          </View>
+        ))}
       </View>
       <Pressable
         onPress={onToggleKnife}
@@ -524,51 +561,55 @@ function PaletteBlock({
       <Pressable
         onPress={onFullyMix}
         disabled={!canFullyMix}
-        style={[styles.fullyMixPill, !canFullyMix && styles.dim]}
+        style={[styles.swirlButton, !canFullyMix && styles.dim]}
+        accessibilityLabel="fully mix — stir the canvas and score the mix"
       >
-        <Text style={styles.fullyMixText}>fully mix</Text>
+        <Animated.Text style={[styles.swirlIcon, { transform: [{ rotate: swirlRotation }] }]}>
+          {'\u{1F300}'}
+        </Animated.Text>
       </Pressable>
     </View>
   );
 }
 
-function PaletteRow({
-  rowOffset,
-  row,
-  selectedIdx,
-  tool,
+function SwatchCell({
+  swatch,
+  idx,
+  selected,
   disabled,
   onPick,
 }: {
-  rowOffset: number;
-  row: ReadonlyArray<Swatch>;
-  selectedIdx: number;
-  tool: ColorMatchTool;
+  swatch: Swatch;
+  idx: number;
+  selected: boolean;
   disabled: boolean;
   onPick: (idx: number) => void;
 }) {
   return (
-    <View style={styles.paletteRow}>
-      {row.map((swatch, i) => {
-        const idx = rowOffset + i;
-        const selected = idx === selectedIdx && tool === 'brush';
-        return (
-          <Pressable
-            key={swatch.id}
-            onPress={() => onPick(idx)}
-            disabled={disabled}
-            style={[
-              styles.swatchButton,
-              { backgroundColor: swatch.hex },
-              selected && styles.swatchButtonSelected,
-              disabled && styles.dim,
-            ]}
-            accessibilityLabel={`pigment ${swatch.name}`}
-          />
-        );
-      })}
+    <View style={styles.swatchCell}>
+      <Pressable
+        onPress={() => onPick(idx)}
+        disabled={disabled}
+        style={[
+          styles.swatchButton,
+          { backgroundColor: swatch.hex },
+          selected && styles.swatchButtonSelected,
+          disabled && styles.dim,
+        ]}
+        accessibilityLabel={`pigment ${swatch.name} ${swatch.id}`}
+      />
+      <Text style={styles.swatchCaptionName} numberOfLines={1}>
+        {shortName(swatch.name)}
+      </Text>
+      <Text style={styles.swatchCaptionCode}>{swatch.id}</Text>
     </View>
   );
+}
+
+// "Phthalo Blue Red Shade" → "Phthalo Blue" for caption use. Keeps the
+// surface readable; the full name still appears in the recipe overlay.
+function shortName(name: string): string {
+  return name.replace(/\s+(Red|Green|Blue)\s+Shade\s*$/i, '').trim();
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────
@@ -576,9 +617,12 @@ function PaletteRow({
 const PAPER_BG = 'rgb(243, 229, 211)';
 const INK = '#1c1c1a';
 
-const PALETTE_ROW_HEIGHT = 44;
-const PALETTE_ROW_GAP = 8;
-const PALETTE_COLUMN_HEIGHT = PALETTE_ROW_HEIGHT * 3 + PALETTE_ROW_GAP * 2; // 148
+const TARGET_SWATCH_SIZE = 130;
+const SWATCH_BUTTON = 44;
+const SWATCH_CELL_WIDTH = 64;
+const SWATCH_CELL_HEIGHT = 78;
+const PALETTE_ROW_GAP = 10;
+const PALETTE_COLUMN_HEIGHT = SWATCH_CELL_HEIGHT * 3 + PALETTE_ROW_GAP * 2;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: PAPER_BG },
@@ -586,44 +630,58 @@ const styles = StyleSheet.create({
   canvasFull: { flex: 1, position: 'relative', overflow: 'hidden' },
   canvasFill: { ...StyleSheet.absoluteFillObject },
 
-  // Top-left stack: target card + a row of action pills directly below.
-  // Reveal overlay also sits in this top region; pills stay tucked inside
-  // the stack so they don't get visually covered.
-  topLeftStack: { position: 'absolute', top: 14, left: 14, maxWidth: '70%', gap: 8 },
-  dockedRow: { flexDirection: 'row', gap: 8 },
-
-  targetCard: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(252,251,247,0.94)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 12,
+  // Centered target display: swatch + name + new-color pill. Persistent.
+  targetStack: {
+    position: 'absolute',
+    top: 24,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    gap: 6,
+  },
+  targetSwatchLarge: {
+    width: TARGET_SWATCH_SIZE,
+    height: TARGET_SWATCH_SIZE,
+    borderRadius: 18,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    elevation: 4,
   },
-  targetLeft: { flex: 1, minWidth: 0 },
-  targetRight: { alignItems: 'flex-end', minWidth: 60, justifyContent: 'space-between' },
-  targetLabel: {
-    fontSize: 11,
-    color: 'rgba(28,28,26,0.55)',
-    marginBottom: 8,
+  targetName: {
+    fontSize: 16,
+    color: INK,
     fontStyle: 'italic',
+    fontWeight: '500',
+    marginTop: 6,
   },
-  targetSwatch: { width: 40, height: 40, borderRadius: 8 },
-  scoreValue: { fontSize: 28, fontWeight: '700', color: INK, fontVariant: ['tabular-nums'] },
-  scoreLabel: { fontSize: 10, color: 'rgba(28,28,26,0.5)', fontVariant: ['tabular-nums'] },
-
-  dockedPill: {
-    alignSelf: 'flex-start',
+  newColorPill: {
     paddingHorizontal: 14,
     paddingVertical: 7,
     backgroundColor: INK,
     borderRadius: 14,
   },
-  dockedPillText: { color: '#FCFBF7', fontSize: 12, fontWeight: '500' },
+  newColorPillText: { color: '#FCFBF7', fontSize: 12, fontWeight: '500' },
+
+  // Persistent reset (top-right).
+  resetButton: {
+    position: 'absolute',
+    top: 18,
+    right: 14,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(252,251,247,0.94)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  resetIcon: { fontSize: 22, color: INK, fontWeight: '600' },
 
   dim: { opacity: 0.35 },
 
@@ -632,49 +690,35 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    top: '40%',
+    top: '50%',
     alignItems: 'center',
   },
   toastText: {
-    fontSize: 32,
-    color: 'rgba(28,28,26,0.45)',
+    fontSize: 30,
+    color: 'rgba(28,28,26,0.4)',
     fontStyle: 'italic',
     letterSpacing: 0.3,
   },
 
-  mixingOverlay: {
+  // Reveal card — appears below the target stack when phase === 'revealed'.
+  revealCard: {
     position: 'absolute',
-    top: 100,
     left: 14,
     right: 14,
-    alignItems: 'center',
-  },
-  mixingText: {
-    fontSize: 18,
-    color: 'rgba(28,28,26,0.7)',
-    fontStyle: 'italic',
-    backgroundColor: 'rgba(252,251,247,0.85)',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-
-  revealOverlay: {
-    position: 'absolute',
-    top: 14,
-    left: 14,
-    right: 14,
+    top: TARGET_SWATCH_SIZE + 110, // below swatch + name + pill
     backgroundColor: 'rgba(252,251,247,0.97)',
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    gap: 10,
+    gap: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
+    elevation: 3,
   },
   revealHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  revealMixBlock: { flex: 1, minWidth: 0 },
   revealLabel: {
     fontSize: 10,
     textTransform: 'uppercase',
@@ -683,6 +727,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   revealRow: { flexDirection: 'row', alignItems: 'center' },
+  compareSwatch: { width: 28, height: 28, borderRadius: 6 },
   revealHex: {
     fontSize: 10,
     color: 'rgba(28,28,26,0.6)',
@@ -690,8 +735,9 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   revealScoreBlock: { alignItems: 'flex-end' },
+  scoreValue: { fontSize: 32, fontWeight: '700', color: INK, fontVariant: ['tabular-nums'] },
+  scoreLabel: { fontSize: 10, color: 'rgba(28,28,26,0.5)', fontVariant: ['tabular-nums'] },
   hintText: { fontSize: 13, color: 'rgba(28,28,26,0.8)', fontStyle: 'italic' },
-  revealActionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   recipeToggle: { paddingVertical: 4 },
   recipeToggleText: { fontSize: 12, color: '#3a5a8a', textDecorationLine: 'underline' },
   recipeCompare: { flexDirection: 'row', gap: 16 },
@@ -707,34 +753,53 @@ const styles = StyleSheet.create({
   namedDot: { width: 10, height: 10, borderRadius: 5 },
   namedText: { fontSize: 11, color: 'rgba(28,28,26,0.8)' },
 
-  // Palette: 3-row swatch column on the left + tall transparent knife on the right.
+  // Palette: hue-sorted grid + tall transparent knife + swirl button.
   paletteBlock: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: 12,
-    gap: 16,
+    paddingTop: 10,
+    paddingBottom: 4,
+    gap: 12,
   },
   swatchColumn: { gap: PALETTE_ROW_GAP, alignItems: 'center' },
-  paletteRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  paletteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
+  swatchCell: {
+    width: SWATCH_CELL_WIDTH,
+    height: SWATCH_CELL_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+  },
+  swatchCellPad: { width: SWATCH_CELL_WIDTH, height: SWATCH_CELL_HEIGHT },
   swatchButton: {
-    width: PALETTE_ROW_HEIGHT,
-    height: PALETTE_ROW_HEIGHT,
-    borderRadius: PALETTE_ROW_HEIGHT / 2,
+    width: SWATCH_BUTTON,
+    height: SWATCH_BUTTON,
+    borderRadius: SWATCH_BUTTON / 2,
     borderWidth: 2,
     borderColor: 'rgba(0,0,0,0.12)',
   },
   swatchButtonSelected: { borderColor: INK, borderWidth: 3 },
+  swatchCaptionName: {
+    fontSize: 9,
+    color: 'rgba(28,28,26,0.78)',
+    marginTop: 4,
+    maxWidth: SWATCH_CELL_WIDTH,
+    textAlign: 'center',
+  },
+  swatchCaptionCode: {
+    fontSize: 8,
+    color: 'rgba(28,28,26,0.45)',
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+  },
 
-  // Knife: transparent column the height of the whole palette stack.
+  // Knife column: transparent the full palette stack height.
   knifeColumn: {
     width: 56,
     height: PALETTE_COLUMN_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Asset is a vertical palette knife (handle bottom, blade up). Width
-  // narrow, height tall — no rotation needed.
   knifeImage: {
     width: 50,
     height: PALETTE_COLUMN_HEIGHT - 8,
@@ -750,14 +815,20 @@ const styles = StyleSheet.create({
     borderRadius: 1,
   },
 
-  // "fully mix" sits to the right of the knife column, same vertical
-  // extent so the bottom block reads as one row.
-  fullyMixPill: {
-    paddingHorizontal: 18,
-    paddingVertical: 12,
+  // Swirl ("fully mix") button — replaces the text pill.
+  swirlButton: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     backgroundColor: '#2a4d6e',
-    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
     alignSelf: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.18,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  fullyMixText: { color: '#FCFBF7', fontSize: 14, fontWeight: '600' },
+  swirlIcon: { fontSize: 32, color: '#FCFBF7' },
 });

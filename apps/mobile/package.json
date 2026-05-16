@@ -15,6 +15,7 @@
     "@afa/fluid-engine": "workspace:*",
     "@afa/game-shell": "workspace:*",
     "@afa/mode-color-match": "workspace:*",
+    "@afa/modes": "workspace:*",
     "@afa/paint-data": "workspace:*",
     "@expo/metro-runtime": "~6.1.2",
     "expo": "~54.0.33",
@@ -24,6 +25,7 @@
     "react-dom": "19.1.0",
     "react-native": "0.81.5",
     "react-native-gesture-handler": "~2.28.0",
+    "react-native-mmkv": "^3.1.0",
     "react-native-safe-area-context": "~5.6.0",
     "react-native-web": "~0.21.0"
   },

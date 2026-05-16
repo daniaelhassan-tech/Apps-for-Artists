@@ -1,24 +1,8 @@
-export type { GameMode, GameModeManifest, GameModeProps } from './GameMode';
+// GameMode contract + mode-host runtime. Mode-agnostic; specific game
+// engines (color-match, future modes) live inside their own modes/<id>/
+// package and never re-export through here. Persistence and host wiring
+// are the shared concerns this package owns.
 
-// Color-match game engine — pure logic, renderer-agnostic. The mode
-// package (modes/color-match) wires this to FluidCanvas + UI.
-export type {
-  ColorMatchDollop,
-  ColorMatchPhase,
-  ColorMatchScore,
-  ColorMatchState,
-  ColorMatchTool,
-} from './color-match';
-export {
-  addDollopStamp,
-  beginMix,
-  clearDollops,
-  finalizeMix,
-  initialColorMatchState,
-  mixInputsFromDollops,
-  newTarget,
-  recipePartsString,
-  scoreColorMatchState,
-  toggleShowRecipe,
-  tryAgain,
-} from './color-match';
+export type { GameMode, GameModeManifest, GameModeProps } from './GameMode';
+export { ModeHost } from './ModeHost';
+export { loadState, saveState, clearState } from './persistence';

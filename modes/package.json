@@ -1,0 +1,22 @@
+{
+  "name": "@afa/modes",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Registry of installed game modes. apps/mobile imports ALL_MODES from here; never imports a specific mode directly. Adding a new mode is one line in index.ts.",
+  "type": "module",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@afa/game-shell": "workspace:*",
+    "@afa/mode-color-match": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}
