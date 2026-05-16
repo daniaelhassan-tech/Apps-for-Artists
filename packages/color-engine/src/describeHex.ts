@@ -31,15 +31,21 @@ export function describeHex(hex: string): string {
     return 'near-black';
   }
 
-  // Hue family + nominal center hue for tilt math
+  // Hue family + nominal center hue for tilt math.
+  //
+  // Hue-band boundaries are calibrated to colloquial English color names.
+  // Red is intentionally wide (≈45° span 345..30°) because dark crimson
+  // (h≈25°) and burgundy (h≈8°) both read as "red" to humans, not orange.
+  // The classic 22° cutoff felt too narrow — it sent visibly-red dark
+  // mixes into the "orange" family.
   let family: string;
   let center: number;
-  if (h >= 350 || h < 22) {
+  if (h >= 345 || h < 30) {
     family = 'red';
     center = 12;
-  } else if (h < 55) {
+  } else if (h < 60) {
     family = 'orange';
-    center = 38;
+    center = 42;
   } else if (h < 95) {
     family = 'yellow';
     center = 80;
@@ -61,10 +67,13 @@ export function describeHex(hex: string): string {
   }
 
   // Lower-chroma warm hues read as brown/olive, not red/orange/yellow.
-  // The L<50 cap is deliberate: above that the color is light enough to
-  // still read as its hue family (e.g. dusty rose stays a pale red, not a
-  // brown). The previous L<60 cap was eating dusty-rose / mauve hexes.
-  if (C < 48 && L < 50) {
+  // Chroma cap is deliberately tight (C < 30): real browns are very
+  // desaturated (Raw Umber's masstone C ≈ 22, Sepia mixes around C 15-25).
+  // The previous C < 48 threshold caught saturated dark reds (maroon,
+  // burgundy, dark crimson — typical C 32-46) and called them brown,
+  // which is just wrong. L < 50 stays: above that the color is light
+  // enough to still read as its hue family (dusty rose isn't brown).
+  if (C < 30 && L < 50) {
     if (family === 'red' || family === 'orange') {
       family = 'brown';
       center = 35;

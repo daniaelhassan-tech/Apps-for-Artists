@@ -404,9 +404,9 @@ export function ColorMatchScreen({
   }, [onStateChange]);
 
   const score = scoreColorMatchState(state);
-  const targetDisplayName = useMemo(() => deriveColorName(state.target.hex), [state.target.hex]);
-  const yourMixDisplayName = useMemo(
-    () => (state.swatchedHex != null ? deriveColorName(state.swatchedHex) : 'mixing…'),
+  const targetDisplayName = useMemo(() => deriveTargetName(state.target.hex), [state.target.hex]);
+  const yourMixDisplayName = useMemo<string | null>(
+    () => (state.swatchedHex != null ? deriveMixName(state.swatchedHex) : null),
     [state.swatchedHex],
   );
   const targetRecipe = useMemo(() => recipeLines(state.target.recipe), [state.target.recipe]);
@@ -532,7 +532,10 @@ function PaintChip({
 }: {
   hex: string;
   label: string;
-  name: string;
+  /** Display name. When null, the slot renders a faint em-dash to
+   *  preserve layout — used by the "your mix" chip when the mix isn't
+   *  close enough to any catalog entry to deserve a paint name. */
+  name: string | null;
   recipe: ReadonlyArray<RecipeLine>;
   /** Optional italic hint shown in the recipe slot when `recipe` is empty.
    *  E.g. "mix to reveal" for the target chip pre-reveal. */
@@ -546,9 +549,13 @@ function PaintChip({
         <Text style={styles.chipKicker} numberOfLines={1}>
           {label}
         </Text>
-        <Text style={styles.chipName} numberOfLines={2}>
-          {name}
-        </Text>
+        {name != null ? (
+          <Text style={styles.chipName} numberOfLines={2}>
+            {name}
+          </Text>
+        ) : (
+          <Text style={styles.chipNameAbsent}>—</Text>
+        )}
         <View style={styles.chipRecipe}>
           {recipe.length === 0 ? (
             <Text style={styles.chipRecipeHint}>{recipePlaceholder ?? '—'}</Text>
@@ -707,47 +714,93 @@ function shortName(name: string): string {
   return name.replace(/\s+(Red|Green|Blue)\s+Shade\s*$/i, '').trim();
 }
 
-// Name lookup order:
-//   1. nameForHex — curated catalog (NAMED_RECIPES + ARCHIVED_REFERENCE_COLORS
-//      from @afa/paint-data). 20 art-historical recipes mixable from our 12
-//      pigments ("Burnt Sienna", "Cerulean", "Payne's Grey", ...) plus 128
-//      generic tube-color names with CI codes ("Cadmium Yellow Medium",
-//      "Phthalo Blue Red Shade", "Quinacridone Magenta", ...).
-//   2. describeHex — procedural fallback ("deep cool blue", "olive",
-//      "off-white") when nothing in the catalog is close enough.
+// Name lookup. The TARGET chip always gets some label — falls back to
+// describeHex when no catalog match. The YOUR-MIX chip gets a label
+// ONLY when there's a catalog match — no procedural fallback. Rationale:
+// labeling a target the player has to match gives them a hook to think
+// about ("am I close to Burnt Sienna?"); labeling their in-progress
+// mix with a procedural "deep cool blue" tells them what they already
+// see and clutters the chip. If their mix happens to land on a real
+// paint name, surfacing it is a small reward. Otherwise — silence.
 //
-// Threshold: ΔE ≤ 2.5 (≈ score 90+ on our scale: 100·exp(-ΔE/25)).
-// Tighter than nameForHex's default (ΔE 6) on purpose — at ΔE 4–6 the
-// catalog name is recognizably DIFFERENT from the rendered hex, which
-// felt like the game was renaming the actual target. We only apply the
-// catalog label when the player would call them the same color.
+// Threshold: ΔE ≤ 2.5 (≈ score 90+ on our 100·exp(-ΔE/25) scale).
+// Tighter than nameForHex's default (ΔE 6) — we only apply a catalog
+// label when the player would call them the same color.
 const CATALOG_NAME_THRESHOLD_DELTA_E = 2.5;
 
-function deriveColorName(hex: string): string {
+/** Target name: catalog or describeHex fallback. Always returns a string. */
+function deriveTargetName(hex: string): string {
   return nameForHex(hex, { maxDeltaE: CATALOG_NAME_THRESHOLD_DELTA_E }) ?? describeHex(hex);
 }
 
+/** Your-mix name: catalog match only, or null. No fallback. */
+function deriveMixName(hex: string): string | null {
+  return nameForHex(hex, { maxDeltaE: CATALOG_NAME_THRESHOLD_DELTA_E });
+}
+
 // Reduce a raw recipe (pigmentId + grams) into the lines we render on the
-// paint chip: every contributor, each shown as "N% PIGMENT-ID". Sorted
-// by weight descending. With maxPigments=4 in target generation we show
-// up to 4 lines; the chip body height is sized for that worst case.
+// paint chip. Each line reads like a real paint recipe: "3× Raw Umber"
+// instead of "33% PBr7". Steps:
+//   1. Sort by weight descending so the dominant pigment leads.
+//   2. Round each gram value to the nearest integer (they may be floats
+//      from the SubtractiveMixer's recipe persistence).
+//   3. Reduce by the GCD so the parts are minimal small integers
+//      (4 + 2 → 2 parts + 1 part, not "4 parts" + "2 parts").
+//   4. Cap any single part at 9 — beyond that the ratio is hard to read;
+//      we re-scale and round if needed.
+//   5. Render the pigment NAME from paint-data, not the CI code.
 function recipeLines(
   inputs: ReadonlyArray<{ pigmentId: string; grams: number }>,
 ): ReadonlyArray<RecipeLine> {
-  const total = inputs.reduce((s, m) => s + m.grams, 0);
-  if (total <= 0) return [];
-  return inputs
-    .slice()
-    .sort((a, b) => b.grams - a.grams)
-    .map((m) => {
-      const swatch = swatchFor(m.pigmentId);
-      const pct = Math.round((100 * m.grams) / total);
-      return {
-        pigmentId: m.pigmentId,
-        hex: swatch?.hex ?? '#888888',
-        text: `${pct}% ${m.pigmentId}`,
-      };
-    });
+  if (inputs.length === 0) return [];
+  const sorted = inputs.slice().sort((a, b) => b.grams - a.grams);
+  const intGrams = sorted.map((m) => Math.max(1, Math.round(m.grams)));
+  const g = intGrams.reduce((acc, n) => gcd(acc, n), intGrams[0]!);
+  let parts = intGrams.map((n) => Math.max(1, Math.round(n / g)));
+  const maxPart = Math.max(...parts);
+  if (maxPart > 9) {
+    const scale = 9 / maxPart;
+    parts = parts.map((p) => Math.max(1, Math.round(p * scale)));
+  }
+  return sorted.map((m, i) => {
+    const swatch = swatchFor(m.pigmentId);
+    return {
+      pigmentId: m.pigmentId,
+      hex: swatch?.hex ?? '#888888',
+      text: `${parts[i]}× ${pigmentDisplayName(swatch)}`,
+    };
+  });
+}
+
+function gcd(a: number, b: number): number {
+  let x = Math.abs(Math.round(a));
+  let y = Math.abs(Math.round(b));
+  while (y > 0) {
+    [x, y] = [y, x % y];
+  }
+  return x || 1;
+}
+
+// Paint-shop-friendly display name for a pigment in a recipe line.
+// Falls back to swatch.name. The mapping shortens technical names that
+// don't fit ("Benzimidazolone Yellow Light" → "Yellow Light") and
+// disambiguates same-family pigments by bias ("Phthalo Green Blue
+// Shade" → "Phthalo Green (cool)", "Phthalo Green Yellow Shade" →
+// "Phthalo Green (warm)") so the recipe text reads at chip width.
+const RECIPE_DISPLAY_NAMES: Record<string, string> = {
+  PY175: 'Yellow Light',
+  PY154: 'Yellow Medium',
+  PR112: 'Naphthol Red',
+  PR122: 'Quinacridone Magenta',
+  'PB15:0': 'Phthalo Blue (warm)',
+  'PB15:3': 'Phthalo Blue (cool)',
+  PG7: 'Phthalo Green (cool)',
+  PG36: 'Phthalo Green (warm)',
+};
+
+function pigmentDisplayName(swatch: Swatch | undefined): string {
+  if (!swatch) return '—';
+  return RECIPE_DISPLAY_NAMES[swatch.id] ?? swatch.name;
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────
@@ -829,6 +882,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: INK,
     marginTop: 2,
+  },
+  chipNameAbsent: {
+    fontSize: 15,
+    color: 'rgba(28,28,26,0.25)',
+    marginTop: 2,
+    fontWeight: '500',
   },
   chipRecipe: { marginTop: 4, gap: 2 },
   chipRecipeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },

@@ -128,6 +128,27 @@ describe('describeHex', () => {
       expect(d.length).toBeGreaterThan(0);
     }
   });
+
+  test('saturated dark reds and magentas are NOT classified as brown', () => {
+    // Quinacridone Magenta darkened (visually fuchsia-toward-maroon, NOT brown).
+    // Chroma is around 40 here — the old C<48 brown rule used to swallow these.
+    expect(describeHex('#7A1E3F')).not.toContain('brown');
+    // Dark crimson — should read as a red, not brown.
+    expect(describeHex('#5C1414')).not.toContain('brown');
+    // Burgundy-toned wine — magenta-tinged, definitely not brown.
+    expect(describeHex('#6E1933')).not.toContain('brown');
+  });
+
+  test('real low-chroma warm earths classify as a warm-earth label', () => {
+    // Raw Umber masstone — should read as a warm earth descriptor.
+    // "brown" or "olive" are both acceptable; the algorithm splits by
+    // hue family (red/orange → brown, yellow → olive). What matters is
+    // it does NOT come out as "red" or "magenta" or "yellow".
+    for (const hex of ['#6B4423', '#5A3A20']) {
+      const desc = describeHex(hex);
+      expect(/\b(brown|olive)\b/.test(desc)).toBe(true);
+    }
+  });
 });
 
 describe('suggestHint (legacy heuristic — kept as fallback)', () => {
