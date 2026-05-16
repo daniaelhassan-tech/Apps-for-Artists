@@ -404,9 +404,9 @@ export function ColorMatchScreen({
   }, [onStateChange]);
 
   const score = scoreColorMatchState(state);
-  const targetDisplayName = useMemo(() => deriveTargetName(state.target.hex), [state.target.hex]);
-  const yourMixDisplayName = useMemo<string | null>(
-    () => (state.swatchedHex != null ? deriveMixName(state.swatchedHex) : null),
+  const targetDisplayName = useMemo(() => deriveColorName(state.target.hex), [state.target.hex]);
+  const yourMixDisplayName = useMemo(
+    () => (state.swatchedHex != null ? deriveColorName(state.swatchedHex) : 'mixing…'),
     [state.swatchedHex],
   );
   const targetRecipe = useMemo(() => recipeLines(state.target.recipe), [state.target.recipe]);
@@ -532,10 +532,7 @@ function PaintChip({
 }: {
   hex: string;
   label: string;
-  /** Display name. When null, the slot renders a faint em-dash to
-   *  preserve layout — used by the "your mix" chip when the mix isn't
-   *  close enough to any catalog entry to deserve a paint name. */
-  name: string | null;
+  name: string;
   recipe: ReadonlyArray<RecipeLine>;
   /** Optional italic hint shown in the recipe slot when `recipe` is empty.
    *  E.g. "mix to reveal" for the target chip pre-reveal. */
@@ -549,13 +546,9 @@ function PaintChip({
         <Text style={styles.chipKicker} numberOfLines={1}>
           {label}
         </Text>
-        {name != null ? (
-          <Text style={styles.chipName} numberOfLines={2}>
-            {name}
-          </Text>
-        ) : (
-          <Text style={styles.chipNameAbsent}>—</Text>
-        )}
+        <Text style={styles.chipName} numberOfLines={2}>
+          {name}
+        </Text>
         <View style={styles.chipRecipe}>
           {recipe.length === 0 ? (
             <Text style={styles.chipRecipeHint}>{recipePlaceholder ?? '—'}</Text>
@@ -714,28 +707,22 @@ function shortName(name: string): string {
   return name.replace(/\s+(Red|Green|Blue)\s+Shade\s*$/i, '').trim();
 }
 
-// Name lookup. The TARGET chip always gets some label — falls back to
-// describeHex when no catalog match. The YOUR-MIX chip gets a label
-// ONLY when there's a catalog match — no procedural fallback. Rationale:
-// labeling a target the player has to match gives them a hook to think
-// about ("am I close to Burnt Sienna?"); labeling their in-progress
-// mix with a procedural "deep cool blue" tells them what they already
-// see and clutters the chip. If their mix happens to land on a real
-// paint name, surfacing it is a small reward. Otherwise — silence.
+// Name lookup. Two-layer:
+//   1. nameForHex against the curated catalog within ΔE ≤ 2.5
+//      (≈ score 90+ on our 100·exp(-ΔE/25) scale). Tighter than
+//      nameForHex's default (ΔE 6) — we only attach a paint-tradition
+//      label when the player would call them the same color.
+//   2. describeHex procedural fallback ("deep cool red", "olive",
+//      "off-white") when nothing in the catalog is close enough.
 //
-// Threshold: ΔE ≤ 2.5 (≈ score 90+ on our 100·exp(-ΔE/25) scale).
-// Tighter than nameForHex's default (ΔE 6) — we only apply a catalog
-// label when the player would call them the same color.
+// Both chips (target AND your mix) use this lookup. describeHex's
+// hue-family bins and brown threshold were tightened so saturated
+// dark reds no longer come back as "brown" — at that point it reads
+// well enough to be a useful fallback on the in-progress mix too.
 const CATALOG_NAME_THRESHOLD_DELTA_E = 2.5;
 
-/** Target name: catalog or describeHex fallback. Always returns a string. */
-function deriveTargetName(hex: string): string {
+function deriveColorName(hex: string): string {
   return nameForHex(hex, { maxDeltaE: CATALOG_NAME_THRESHOLD_DELTA_E }) ?? describeHex(hex);
-}
-
-/** Your-mix name: catalog match only, or null. No fallback. */
-function deriveMixName(hex: string): string | null {
-  return nameForHex(hex, { maxDeltaE: CATALOG_NAME_THRESHOLD_DELTA_E });
 }
 
 // Reduce a raw recipe (pigmentId + grams) into the lines we render on the
@@ -882,12 +869,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: INK,
     marginTop: 2,
-  },
-  chipNameAbsent: {
-    fontSize: 15,
-    color: 'rgba(28,28,26,0.25)',
-    marginTop: 2,
-    fontWeight: '500',
   },
   chipRecipe: { marginTop: 4, gap: 2 },
   chipRecipeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
