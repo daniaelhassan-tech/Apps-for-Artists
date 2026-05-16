@@ -18,6 +18,8 @@
     },
     "android": {
       "package": "com.appsforartists.ultramarine",
+      "compileSdkVersion": 35,
+      "targetSdkVersion": 35,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -27,6 +29,11 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "d173d9d8-449a-4051-8197-8e342e882b27"
+      }
     }
   }
 }

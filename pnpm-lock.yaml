@@ -41,6 +41,9 @@ importers:
       '@afa/game-shell':
         specifier: workspace:*
         version: link:../../packages/game-shell
+      '@afa/mode-color-match':
+        specifier: workspace:*
+        version: link:../../modes/color-match
       '@afa/paint-data':
         specifier: workspace:*
         version: link:../../packages/paint-data
@@ -84,6 +87,34 @@ importers:
 
   apps/staging: {}
 
+  modes/color-match:
+    dependencies:
+      '@afa/color-engine':
+        specifier: workspace:*
+        version: link:../../packages/color-engine
+      '@afa/fluid-engine':
+        specifier: workspace:*
+        version: link:../../packages/fluid-engine
+      '@afa/game-shell':
+        specifier: workspace:*
+        version: link:../../packages/game-shell
+      '@afa/paint-data':
+        specifier: workspace:*
+        version: link:../../packages/paint-data
+    devDependencies:
+      '@types/react':
+        specifier: 19.1.17
+        version: 19.1.17
+      react:
+        specifier: 19.1.0
+        version: 19.1.0
+      react-native:
+        specifier: 0.81.5
+        version: 0.81.5(@babel/core@7.29.0)(@react-native/metro-config@0.85.3(@babel/core@7.29.0))(@types/react@19.1.17)(react@19.1.0)
+      typescript:
+        specifier: ^5.6.3
+        version: 5.9.3
+
   packages/color-engine:
     dependencies:
       '@afa/paint-data':
@@ -117,6 +148,9 @@ importers:
 
   packages/game-shell:
     dependencies:
+      '@afa/color-engine':
+        specifier: workspace:*
+        version: link:../color-engine
       react:
         specifier: '>=18'
         version: 19.2.6

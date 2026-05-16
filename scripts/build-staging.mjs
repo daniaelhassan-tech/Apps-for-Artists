@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // "build the app to staging" — triggers an EAS cloud build of an Android APK
-// (preview profile, internal distribution) against the existing
+// (production profile, app-bundle / AAB output) against the existing
 // forebuilder/ultramarine EAS project. The resulting APK is what gets
 // uploaded to the Play Store internal testing track for staging review.
 //
@@ -57,11 +57,20 @@ function checkEasAuth() {
 }
 
 function triggerBuild() {
-  log('triggering eas build --platform android --profile preview …');
-  log('(cloud build typically takes 10–20 minutes)');
+  log('triggering eas build --platform android --profile production …');
+  log('(cloud build typically takes 10–20 minutes; AAB output for Play Store)');
   const build = spawnSync(
     'pnpm',
-    ['exec', 'eas', 'build', '--platform', 'android', '--profile', 'preview', '--non-interactive'],
+    [
+      'exec',
+      'eas',
+      'build',
+      '--platform',
+      'android',
+      '--profile',
+      'production',
+      '--non-interactive',
+    ],
     { cwd: MOBILE_DIR, stdio: 'inherit' },
   );
   if (build.status !== 0) fail('eas build failed');

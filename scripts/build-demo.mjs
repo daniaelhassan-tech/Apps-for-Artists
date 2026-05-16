@@ -17,7 +17,8 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MOBILE_DIR = join(REPO_ROOT, 'apps/mobile');
 const STAGING_DIR = join(REPO_ROOT, 'apps/staging');
-const ULTRAMARINE_DIR = join(MOBILE_DIR, 'app/ultramarine');
+const COLOR_MATCH_ENGINE = join(REPO_ROOT, 'packages/game-shell/src/color-match/index.ts');
+const COLOR_MATCH_MODE = join(REPO_ROOT, 'modes/color-match/src/ColorMatchScreen.tsx');
 const HTML_OUT = join(STAGING_DIR, 'website.html');
 const PID_FILE = join(STAGING_DIR, '.demo-pid');
 
@@ -50,12 +51,26 @@ function isProcessAlive(pid) {
   }
 }
 
+function safeUnlink(path) {
+  try {
+    unlinkSync(path);
+  } catch (e) {
+    if (e.code !== 'ENOENT') log(`unlink ${path} failed: ${e.message}`);
+  }
+}
+
 async function killPriorDevServer() {
   if (!existsSync(PID_FILE)) return;
-  const raw = readFileSync(PID_FILE, 'utf8').trim();
+  let raw = '';
+  try {
+    raw = readFileSync(PID_FILE, 'utf8').trim();
+  } catch {
+    safeUnlink(PID_FILE);
+    return;
+  }
   const pid = Number.parseInt(raw, 10);
   if (!Number.isFinite(pid) || !isProcessAlive(pid)) {
-    unlinkSync(PID_FILE);
+    safeUnlink(PID_FILE);
     return;
   }
   log(`killing prior demo dev server (pid ${pid}) …`);
@@ -64,7 +79,6 @@ async function killPriorDevServer() {
   } catch (e) {
     log(`SIGTERM failed: ${e.message}`);
   }
-  // Wait up to 5s for it to exit.
   for (let i = 0; i < 50; i++) {
     if (!isProcessAlive(pid)) break;
     await new Promise((r) => setTimeout(r, 100));
@@ -77,7 +91,7 @@ async function killPriorDevServer() {
       /* ignore */
     }
   }
-  unlinkSync(PID_FILE);
+  safeUnlink(PID_FILE);
 }
 
 function runStagingBuild() {
@@ -100,8 +114,13 @@ function openHtml() {
 }
 
 function startExpo() {
-  log('starting expo --tunnel (Expo Go preview) …');
-  const child = spawn('pnpm', ['-F', '@afa/mobile', 'exec', 'expo', 'start', '--tunnel'], {
+  // Plain `expo start` (LAN). When logged into the same Expo account on
+  // both CLI and the Expo Go phone app, the dev server appears in Expo
+  // Go's "Development servers" list automatically — no QR scan needed.
+  // Tunnel mode (--tunnel) requires @expo/ngrok and only matters when the
+  // phone and laptop are on different networks; we skip it by default.
+  log('starting expo (Expo Go preview, via Expo account login) …');
+  const child = spawn('pnpm', ['-F', '@afa/mobile', 'exec', 'expo', 'start'], {
     cwd: REPO_ROOT,
     stdio: ['ignore', 'inherit', 'inherit'],
     detached: false,
@@ -151,7 +170,8 @@ function printVerificationChecklist() {
 }
 
 async function main() {
-  if (!existsSync(ULTRAMARINE_DIR)) fail(`${ULTRAMARINE_DIR} not found — has Step 0b landed?`);
+  if (!existsSync(COLOR_MATCH_ENGINE)) fail(`${COLOR_MATCH_ENGINE} missing — engine not in @afa/game-shell`);
+  if (!existsSync(COLOR_MATCH_MODE)) fail(`${COLOR_MATCH_MODE} missing — color-match mode not present`);
   if (!gitStatusClean()) log('warning: working tree is dirty — building from current state, not clean main');
   const head = gitCurrentSha();
   const originMain = gitOriginMainSha();
