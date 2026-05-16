@@ -2,43 +2,42 @@
  * Color-match mode UI. Thin React wiring on top of the engine in
  * ./engine. Renderer: @afa/fluid-engine <FluidCanvas>.
  *
- * Layout (after the PR 2 polish pass):
+ * Layout — paint-chip cards on top, score floats over the canvas:
  *
  *   ┌──────────────────────────────────────────────────────────────┐
  *   │                                                       ↺      │ persistent reset (top-right)
- *   │              ╭──────────────╮                                │
- *   │              │ target swatch │                               │ centered, ~3× the dock
- *   │              ╰──────────────╯                                │ swatch size
- *   │                Burnt Umber                                   │ color name
- *   │                [ new color ]                                 │ pill directly below
+ *   │       ┌────────────┐     ┌────────────┐                      │
+ *   │       │ TARGET COL │     │ YOUR MIX   │                      │ paint-chip cards
+ *   │       │            │     │ ←dealt in  │                      │ side-by-side; the
+ *   │       ├────────────┤     ├────────────┤                      │ "your mix" chip
+ *   │       │  name      │     │  name      │                      │ animates in like
+ *   │       │  recipe…   │     │  recipe…   │                      │ dealing a card
+ *   │       └────────────┘     └────────────┘                      │
  *   │                                                              │
- *   │                "Today's color."  (zen toast, fades on drag)  │
+ *   │                    [ new color ]                             │ pill below cards
+ *   │                                                              │
+ *   │              ─ 87  match ─                                   │ score+hint float
+ *   │              "Lighten it."                                   │ over the canvas
  *   │                                                              │
  *   │                  <FluidCanvas>                               │
  *   │                                                              │
  *   ├──────────────────────────────────────────────────────────────┤
- *   │  [palette grid]                       │ knife │    🌀         │ palette uses chunkIntoRows();
- *   │  ●●●●  PY154 PG36 PB15:0 …            │ image │  swirl mix    │ captions show name + CI code
+ *   │  [palette grid]                       │ knife │    🌀         │
  *   └──────────────────────────────────────────────────────────────┘
  *
- * Behavior:
- *   - Pigment tap selects the active pigment (radio).
- *   - Pan-and-drag deposits the active pigment (engine.splatPigmentSegment).
- *     Allowed in BOTH `placing` and `revealed` — the player can keep
- *     painting after a reveal and re-press the swirl to re-score.
- *   - Knife tool toggle: drags become velocity-only (engine.splat(_, false))
- *     so existing paint advects via KNIFE_SMEAR_GAIN. No new dye added.
- *   - Swirl ("fully mix") runs a stir animation, then reveals score + hint.
- *     Visible in placing AND revealed (re-mix path).
- *   - Reset (top-right) is persistent. Tap clears canvas; long-press
- *     clears + picks a new target.
- *   - "New color" pill (under target) picks a new target preserving any
- *     player progression in persisted state.
+ * Reveal flow:
+ *   - Pre-reveal: only the target chip exists, centered.
+ *   - On `finalizeMix`: target chip slides left into its 2-card position;
+ *     "your mix" chip enters from below with a tilt + spring (dealt-card
+ *     feel); score badge fades in over the canvas with a small delay.
+ *   - Re-mix: tapping the swirl while revealed runs the stir again and
+ *     updates the "your mix" chip + score in place.
  *
  * Score source of truth: the analytical SubtractiveMixer over the recipe
  * accumulated in state.dollops. The fluid sim is the visual surface.
  */
 
+import { describeHex } from '@afa/color-engine';
 import { FluidCanvas, type FluidConfig, type FluidEngineHandle } from '@afa/fluid-engine';
 import type { GameModeProps } from '@afa/game-shell';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -61,15 +60,13 @@ import {
   finalizeMix,
   mixInputsFromDollops,
   newTarget,
-  recipePartsString,
   scoreColorMatchState,
-  toggleShowRecipe,
   tryAgain,
   type ColorMatchScore,
   type ColorMatchState,
   type ColorMatchTool,
 } from './engine';
-import { chunkIntoRows, PALETTE, SWATCHES_PER_ROW, type Swatch } from './palette';
+import { chunkIntoRows, PALETTE, SWATCHES_PER_ROW, swatchFor, type Swatch } from './palette';
 // Shared UI assets live in packages/UI-assets/. Modes reach across via
 // relative require; Metro resolves and staging's build.mjs inlines the
 // asset as a data URI in website.html. Transparent-background PNG.
@@ -83,22 +80,28 @@ const STIR_TICKS = 26;
 const STIR_TICK_MS = Math.round(STIR_DURATION_MS / STIR_TICKS);
 const STIR_VELOCITY = 0.08;
 
-// Per-pointer-event deltas in normalized space are tiny (~0.005-0.02).
-// We multiply them when the user is in knife mode so the smear feels
-// like an intentional push, not a nudge.
 const KNIFE_SMEAR_GAIN_UI = 5;
 
-// Safety: if the user never interacts, the toast fades on its own.
 const TOAST_AUTO_FADE_MS = 9000;
 const TOAST_FADE_DURATION_MS = 600;
 
-// Long-press window for reset → clear + new target.
 const RESET_LONG_PRESS_MS = 500;
 
-// Heavy-body paint preset — Fix #7 in the plan. Overlay on the default
-// PAINT_CONFIG <FluidCanvas> uses. Tuned so deposits read as glossy
-// glob-from-a-tube rather than thin spray paint. Calibration numbers —
-// expect tuning on-device.
+// Card geometry. Two chips fit comfortably on a 360pt screen with margin.
+const CHIP_WIDTH = 130;
+const CHIP_COLOR_HEIGHT = 100;
+const CHIP_BODY_HEIGHT = 72;
+const CHIPS_GAP = 16;
+// Pre-reveal we shift the whole 2-chip row RIGHT by half a chip's worth
+// so the (left) target chip appears visually centered. On reveal the row
+// shifts back to 0, so both chips fall on either side of center.
+const ROW_OFFSET_CENTERED = (CHIP_WIDTH + CHIPS_GAP) / 2;
+// "Your mix" chip starts below the canvas, tilted, and translates up.
+const DEAL_START_TRANSLATE_Y = 220;
+const DEAL_START_ROTATE_DEG = 18;
+
+// Heavy-body paint preset — Fix #7 in the plan. Tuned so deposits read
+// as glossy globs from a tube rather than thin spray paint.
 const GAME_PAINT_CONFIG: Partial<FluidConfig> = {
   SPRITE_PX: 14,
   WET_SHEEN: 0.7,
@@ -135,13 +138,26 @@ export function ColorMatchScreen({
   const toolRef = useRef(tool);
   toolRef.current = tool;
 
-  // Toast: opacity 1 on mount, fades to 0 on first pan or after safety timeout.
+  // Zen toast: fades on first interaction or after a safety timeout.
   const toastOpacity = useRef(new Animated.Value(1)).current;
   const [toastMounted, setToastMounted] = useState(true);
   const toastFadedRef = useRef(false);
 
-  // Swirl rotation while mixing.
+  // Spin the swirl icon while mixing.
   const swirlSpin = useRef(new Animated.Value(0)).current;
+
+  // Card reveal animation.
+  //   - rowOffset: translateX on the whole 2-chip row. Pre-reveal = +half-chip
+  //     (so the target chip appears centered with the right slot empty);
+  //     post-reveal = 0 (both chips sit symmetrically around center).
+  //   - mixY / mixRotateValue / mixOpacity: the dealt-card entry on the
+  //     right chip — slides up from below with a small rotation.
+  //   - scoreOpacity: floating score badge fades in after the cards land.
+  const rowOffset = useRef(new Animated.Value(ROW_OFFSET_CENTERED)).current;
+  const mixY = useRef(new Animated.Value(DEAL_START_TRANSLATE_Y)).current;
+  const mixRotateValue = useRef(new Animated.Value(DEAL_START_ROTATE_DEG)).current;
+  const mixOpacity = useRef(new Animated.Value(0)).current;
+  const scoreOpacity = useRef(new Animated.Value(0)).current;
 
   const fadeToast = useCallback(() => {
     if (toastFadedRef.current) return;
@@ -179,6 +195,69 @@ export function ColorMatchScreen({
       swirlSpin.stopAnimation();
     };
   }, [state.phase, swirlSpin]);
+
+  // Card reveal / un-reveal animation, gated on phase. We treat both
+  // 'mixing' and 'revealed' as "show the dual-card layout" — the deal
+  // animation runs once the user commits, so the second chip is already
+  // sliding in during the stir. The chip's color updates when finalizeMix
+  // lands swatchedHex (a few hundred ms later).
+  useEffect(() => {
+    const isRevealed = state.phase === 'revealed' || state.phase === 'mixing';
+    if (isRevealed) {
+      Animated.parallel([
+        Animated.spring(rowOffset, {
+          toValue: 0,
+          useNativeDriver: true,
+          friction: 8,
+          tension: 60,
+        }),
+        Animated.spring(mixY, {
+          toValue: 0,
+          useNativeDriver: true,
+          friction: 6,
+          tension: 40,
+        }),
+        Animated.spring(mixRotateValue, {
+          toValue: 0,
+          useNativeDriver: true,
+          friction: 7,
+          tension: 50,
+        }),
+        Animated.timing(mixOpacity, {
+          toValue: 1,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scoreOpacity, {
+          toValue: state.phase === 'revealed' ? 1 : 0,
+          duration: 280,
+          delay: state.phase === 'revealed' ? 220 : 0,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      // Back to placing — collapse to single centered target chip.
+      Animated.parallel([
+        Animated.timing(rowOffset, {
+          toValue: ROW_OFFSET_CENTERED,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+        Animated.timing(mixY, {
+          toValue: DEAL_START_TRANSLATE_Y,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+        Animated.timing(mixRotateValue, {
+          toValue: DEAL_START_ROTATE_DEG,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+        Animated.timing(mixOpacity, { toValue: 0, duration: 180, useNativeDriver: true }),
+        Animated.timing(scoreOpacity, { toValue: 0, duration: 180, useNativeDriver: true }),
+      ]).start();
+    }
+  }, [state.phase, rowOffset, mixY, mixRotateValue, mixOpacity, scoreOpacity]);
 
   const onEngineReady = useCallback(() => {
     const engine = engineRef.current;
@@ -237,8 +316,6 @@ export function ColorMatchScreen({
         .runOnJS(true)
         .minDistance(0)
         .onBegin((e) => {
-          // Gate only the mixing animation. `placing` AND `revealed` accept
-          // input — `revealed` is the re-mix path.
           if (stateRef.current.phase === 'mixing') return;
           fadeToast();
           const { width, height } = canvasDimsRef.current;
@@ -313,8 +390,6 @@ export function ColorMatchScreen({
   }, [onStateChange]);
 
   const onResetTap = useCallback(() => {
-    // Tap behavior depends on phase. Either way the canvas wipes and the
-    // tool resets to brush.
     stirTimersRef.current.forEach((t) => clearTimeout(t));
     stirTimersRef.current = [];
     engineRef.current?.clear();
@@ -326,17 +401,22 @@ export function ColorMatchScreen({
     }
   }, [onStateChange]);
 
-  const onToggleRecipe = useCallback(() => {
-    onStateChange(toggleShowRecipe(stateRef.current));
-  }, [onStateChange]);
-
   const score = scoreColorMatchState(state);
-  const targetSwatch = useMemo(
-    () => PALETTE.find((s) => s.hex.toLowerCase() === state.target.hex.toLowerCase()),
-    [state.target.hex],
+  const targetDisplayName = useMemo(() => deriveColorName(state.target.hex), [state.target.hex]);
+  const yourMixDisplayName = useMemo(
+    () => (state.swatchedHex != null ? deriveColorName(state.swatchedHex) : 'mixing…'),
+    [state.swatchedHex],
   );
-  const targetName = targetSwatch?.name ?? 'Today’s color';
+  const targetRecipe = useMemo(() => recipeLines(state.target.recipe), [state.target.recipe]);
+  const yourMixRecipe = useMemo(
+    () => recipeLines(mixInputsFromDollops(state.dollops)),
+    [state.dollops],
+  );
   const canFullyMix = state.dollops.length > 0 && state.phase !== 'mixing';
+  const mixRotateString = mixRotateValue.interpolate({
+    inputRange: [0, 30],
+    outputRange: ['0deg', '30deg'],
+  });
 
   return (
     <View style={styles.root}>
@@ -352,27 +432,58 @@ export function ColorMatchScreen({
           </View>
         </GestureDetector>
 
-        {/* Persistent target display: centered swatch + name + new-color pill.
-            Visible in all phases. Score/hint live in a separate overlay. */}
-        <View pointerEvents="box-none" style={styles.targetStack}>
-          <View style={[styles.targetSwatchLarge, { backgroundColor: state.target.hex }]} />
-          <Text style={styles.targetName} numberOfLines={1}>
-            {targetName}
-          </Text>
+        {/* Cards row + "new color" pill. The 2-chip row is translateX'd:
+            pre-reveal it's offset so the target chip appears centered with
+            the right slot empty; on reveal the row recenters so both chips
+            sit symmetrically. The right chip also springs in from below. */}
+        <View pointerEvents="box-none" style={styles.cardsArea}>
+          <Animated.View
+            style={[styles.cardsRow, { transform: [{ translateX: rowOffset }] }]}
+            pointerEvents="box-none"
+          >
+            <View style={styles.chipWrapper} pointerEvents="box-none">
+              <PaintChip
+                hex={state.target.hex}
+                label="TODAY'S COLOR"
+                name={targetDisplayName}
+                recipe={targetRecipe}
+              />
+            </View>
+            <Animated.View
+              style={[
+                styles.chipWrapper,
+                styles.chipWrapperRight,
+                {
+                  opacity: mixOpacity,
+                  transform: [{ translateY: mixY }, { rotate: mixRotateString }],
+                },
+              ]}
+              pointerEvents="box-none"
+            >
+              <PaintChip
+                hex={state.swatchedHex ?? state.target.hex}
+                label="YOUR MIX"
+                name={yourMixDisplayName}
+                recipe={yourMixRecipe}
+                tentative={state.phase === 'mixing'}
+              />
+            </Animated.View>
+          </Animated.View>
           <Pressable onPress={onNewTarget} style={styles.newColorPill} hitSlop={6}>
             <Text style={styles.newColorPillText}>new color</Text>
           </Pressable>
         </View>
 
-        {/* Persistent reset (top-right). Tap = clear / try-again depending
-            on phase. Long-press = clear + new target. */}
+        {/* Persistent reset (top-right). */}
         <ResetButton onTap={onResetTap} onLongPress={onNewTarget} />
 
-        {/* Reveal card: shows score + hint + recipe-compare. Sits below the
-            target stack so the target stays visible. */}
-        {state.phase === 'revealed' && (
-          <RevealCard state={state} score={score} onToggleRecipe={onToggleRecipe} />
-        )}
+        {/* Score + hint badge floats over the canvas, visible only after
+            the reveal animation completes. */}
+        <Animated.View pointerEvents="none" style={[styles.scoreBadge, { opacity: scoreOpacity }]}>
+          <Text style={styles.scoreNumber}>{Math.round(score.score)}</Text>
+          <Text style={styles.scoreLabel}>match · ΔE {score.deltaE.toFixed(1)}</Text>
+          {state.hint != null && <Text style={styles.hintText}>{state.hint}</Text>}
+        </Animated.View>
 
         {/* Zen toast: large semi-transparent text in canvas center, only
             while placing and before the first dollop is placed. */}
@@ -397,6 +508,56 @@ export function ColorMatchScreen({
   );
 }
 
+// ─── Paint chip ────────────────────────────────────────────────────────────
+
+interface RecipeLine {
+  pigmentId: string;
+  hex: string;
+  text: string;
+}
+
+function PaintChip({
+  hex,
+  label,
+  name,
+  recipe,
+  tentative = false,
+}: {
+  hex: string;
+  label: string;
+  name: string;
+  recipe: ReadonlyArray<RecipeLine>;
+  tentative?: boolean;
+}) {
+  return (
+    <View style={[styles.chip, tentative && styles.chipTentative]}>
+      <View style={[styles.chipColor, { backgroundColor: hex }]} />
+      <View style={styles.chipBody}>
+        <Text style={styles.chipKicker} numberOfLines={1}>
+          {label}
+        </Text>
+        <Text style={styles.chipName} numberOfLines={1}>
+          {name}
+        </Text>
+        <View style={styles.chipRecipe}>
+          {recipe.length === 0 ? (
+            <Text style={styles.chipRecipeEmpty}>—</Text>
+          ) : (
+            recipe.map((line) => (
+              <View key={line.pigmentId} style={styles.chipRecipeRow}>
+                <View style={[styles.chipRecipeDot, { backgroundColor: line.hex }]} />
+                <Text style={styles.chipRecipeText} numberOfLines={1}>
+                  {line.text}
+                </Text>
+              </View>
+            ))
+          )}
+        </View>
+      </View>
+    </View>
+  );
+}
+
 // ─── Reset button (top-right, persistent) ─────────────────────────────────
 
 function ResetButton({ onTap, onLongPress }: { onTap: () => void; onLongPress: () => void }) {
@@ -411,83 +572,6 @@ function ResetButton({ onTap, onLongPress }: { onTap: () => void; onLongPress: (
     >
       <Text style={styles.resetIcon}>{'↺'}</Text>
     </Pressable>
-  );
-}
-
-// ─── Reveal card (score + hint + compare-recipes) ──────────────────────────
-
-function RevealCard({
-  state,
-  score,
-  onToggleRecipe,
-}: {
-  state: ColorMatchState;
-  score: ColorMatchScore;
-  onToggleRecipe: () => void;
-}) {
-  const yourInputs = mixInputsFromDollops(state.dollops);
-  const yourParts = recipePartsString(yourInputs);
-  const targetParts = recipePartsString(state.target.recipe);
-  return (
-    <View style={styles.revealCard} pointerEvents="box-none">
-      <View style={styles.revealHeaderRow}>
-        <View style={styles.revealMixBlock}>
-          <Text style={styles.revealLabel}>your mix</Text>
-          <View style={styles.revealRow}>
-            <View
-              style={[styles.compareSwatch, { backgroundColor: state.swatchedHex ?? '#000' }]}
-            />
-            <View
-              style={[styles.compareSwatch, { backgroundColor: state.target.hex, marginLeft: 6 }]}
-            />
-          </View>
-          <Text style={styles.revealHex}>
-            {state.swatchedHex} → {state.target.hex}
-          </Text>
-        </View>
-        <View style={styles.revealScoreBlock}>
-          <Text style={styles.scoreValue}>{Math.round(score.score)}</Text>
-          <Text style={styles.scoreLabel}>ΔE {score.deltaE.toFixed(1)}</Text>
-        </View>
-      </View>
-      {state.hint != null && <Text style={styles.hintText}>{state.hint}</Text>}
-      <Pressable onPress={onToggleRecipe} style={styles.recipeToggle} hitSlop={6}>
-        <Text style={styles.recipeToggleText}>
-          {state.showRecipe ? 'hide recipes' : 'compare recipes'}
-        </Text>
-      </Pressable>
-      {state.showRecipe && (
-        <View style={styles.recipeCompare}>
-          <View style={styles.recipeCol}>
-            <Text style={styles.revealLabel}>you</Text>
-            <Text style={styles.recipeBody}>{yourParts || '—'}</Text>
-            <NamedPigments inputs={yourInputs} />
-          </View>
-          <View style={styles.recipeCol}>
-            <Text style={styles.revealLabel}>target</Text>
-            <Text style={styles.recipeBody}>{targetParts}</Text>
-            <NamedPigments inputs={state.target.recipe} />
-          </View>
-        </View>
-      )}
-    </View>
-  );
-}
-
-function NamedPigments({ inputs }: { inputs: ReadonlyArray<{ pigmentId: string }> }) {
-  return (
-    <View style={styles.namedList}>
-      {inputs.map((m) => {
-        const s = PALETTE.find((p) => p.id === m.pigmentId);
-        const label = s ? s.name : m.pigmentId;
-        return (
-          <View key={m.pigmentId} style={styles.namedRow}>
-            <View style={[styles.namedDot, { backgroundColor: s?.hex ?? '#888' }]} />
-            <Text style={styles.namedText}>{label}</Text>
-          </View>
-        );
-      })}
-    </View>
   );
 }
 
@@ -606,18 +690,49 @@ function SwatchCell({
   );
 }
 
-// "Phthalo Blue Red Shade" → "Phthalo Blue" for caption use. Keeps the
-// surface readable; the full name still appears in the recipe overlay.
+// ─── Helpers ───────────────────────────────────────────────────────────────
+
+// "Phthalo Blue Red Shade" → "Phthalo Blue" for caption use.
 function shortName(name: string): string {
   return name.replace(/\s+(Red|Green|Blue)\s+Shade\s*$/i, '').trim();
+}
+
+// Use the color-engine's descriptive name lookup. Returns "Burnt Umber"
+// when the hex matches a curated catalog entry within ΔE 6; otherwise
+// returns something descriptive like "warm sienna" from describeHex.
+function deriveColorName(hex: string): string {
+  return describeHex(hex);
+}
+
+// Reduce a raw recipe (pigmentId + grams) into the lines we render on the
+// paint chip: top 3 contributors, each shown as "N% PIGMENT-ID". We
+// include the pigment's masstone hex for the small color dot.
+function recipeLines(
+  inputs: ReadonlyArray<{ pigmentId: string; grams: number }>,
+): ReadonlyArray<RecipeLine> {
+  const total = inputs.reduce((s, m) => s + m.grams, 0);
+  if (total <= 0) return [];
+  return inputs
+    .slice()
+    .sort((a, b) => b.grams - a.grams)
+    .slice(0, 3)
+    .map((m) => {
+      const swatch = swatchFor(m.pigmentId);
+      const pct = Math.round((100 * m.grams) / total);
+      return {
+        pigmentId: m.pigmentId,
+        hex: swatch?.hex ?? '#888888',
+        text: `${pct}% ${m.pigmentId}`,
+      };
+    });
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────
 
 const PAPER_BG = 'rgb(243, 229, 211)';
 const INK = '#1c1c1a';
+const PAPER_CARD = 'rgba(252, 250, 244, 0.97)';
 
-const TARGET_SWATCH_SIZE = 130;
 const SWATCH_BUTTON = 44;
 const SWATCH_CELL_WIDTH = 64;
 const SWATCH_CELL_HEIGHT = 78;
@@ -630,32 +745,85 @@ const styles = StyleSheet.create({
   canvasFull: { flex: 1, position: 'relative', overflow: 'hidden' },
   canvasFill: { ...StyleSheet.absoluteFillObject },
 
-  // Centered target display: swatch + name + new-color pill. Persistent.
-  targetStack: {
+  // Cards area: row of paint chips + "new color" pill below. Persistent
+  // across all phases; the right chip animates in on reveal.
+  cardsArea: {
     position: 'absolute',
-    top: 24,
+    top: 18,
     left: 0,
     right: 0,
     alignItems: 'center',
-    gap: 6,
+    gap: 12,
   },
-  targetSwatchLarge: {
-    width: TARGET_SWATCH_SIZE,
-    height: TARGET_SWATCH_SIZE,
-    borderRadius: 18,
+  cardsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    // Reserve room for both chips even when only one is visible — this
+    // is what lets the target chip start centered (translateX = 0)
+    // before sliding left into its 2-card position.
+    minHeight: CHIP_COLOR_HEIGHT + CHIP_BODY_HEIGHT,
+  },
+  chipWrapper: {
+    width: CHIP_WIDTH,
+    alignItems: 'center',
+  },
+  chipWrapperRight: {
+    marginLeft: CHIPS_GAP,
+  },
+
+  // Paint chip — color block on top, paper-toned body with name + recipe.
+  chip: {
+    width: CHIP_WIDTH,
+    backgroundColor: PAPER_CARD,
+    borderRadius: 10,
+    overflow: 'hidden',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.18,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowRadius: 6,
+    elevation: 3,
   },
-  targetName: {
-    fontSize: 16,
+  chipTentative: { opacity: 0.7 },
+  chipColor: {
+    width: '100%',
+    height: CHIP_COLOR_HEIGHT,
+  },
+  chipBody: {
+    height: CHIP_BODY_HEIGHT,
+    paddingHorizontal: 10,
+    paddingTop: 6,
+    paddingBottom: 8,
+  },
+  chipKicker: {
+    fontSize: 9,
+    letterSpacing: 1.2,
+    fontWeight: '600',
+    color: 'rgba(28,28,26,0.45)',
+  },
+  chipName: {
+    fontSize: 13,
+    fontWeight: '700',
     color: INK,
-    fontStyle: 'italic',
-    fontWeight: '500',
-    marginTop: 6,
+    marginTop: 2,
   },
+  chipRecipe: { marginTop: 4, gap: 2 },
+  chipRecipeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  chipRecipeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    borderWidth: 0.5,
+    borderColor: 'rgba(0,0,0,0.2)',
+  },
+  chipRecipeText: {
+    fontSize: 9,
+    color: 'rgba(28,28,26,0.7)',
+    fontVariant: ['tabular-nums'],
+    flex: 1,
+  },
+  chipRecipeEmpty: { fontSize: 11, color: 'rgba(28,28,26,0.35)' },
+
   newColorPill: {
     paddingHorizontal: 14,
     paddingVertical: 7,
@@ -663,6 +831,40 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   newColorPillText: { color: '#FCFBF7', fontSize: 12, fontWeight: '500' },
+
+  // Floating score badge — over the canvas, below the cards.
+  scoreBadge: {
+    position: 'absolute',
+    top: CHIP_COLOR_HEIGHT + CHIP_BODY_HEIGHT + 80,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    paddingHorizontal: 18,
+  },
+  scoreNumber: {
+    fontSize: 56,
+    fontWeight: '800',
+    color: INK,
+    fontVariant: ['tabular-nums'],
+    lineHeight: 60,
+  },
+  scoreLabel: {
+    fontSize: 10,
+    letterSpacing: 1.4,
+    color: 'rgba(28,28,26,0.55)',
+    fontWeight: '700',
+    marginTop: -2,
+    fontVariant: ['tabular-nums'],
+    textTransform: 'uppercase',
+  },
+  hintText: {
+    fontSize: 14,
+    color: 'rgba(28,28,26,0.78)',
+    fontStyle: 'italic',
+    marginTop: 8,
+    textAlign: 'center',
+    maxWidth: 280,
+  },
 
   // Persistent reset (top-right).
   resetButton: {
@@ -690,7 +892,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    top: '50%',
+    top: '52%',
     alignItems: 'center',
   },
   toastText: {
@@ -700,60 +902,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
 
-  // Reveal card — appears below the target stack when phase === 'revealed'.
-  revealCard: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
-    top: TARGET_SWATCH_SIZE + 110, // below swatch + name + pill
-    backgroundColor: 'rgba(252,251,247,0.97)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  revealHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  revealMixBlock: { flex: 1, minWidth: 0 },
-  revealLabel: {
-    fontSize: 10,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    color: 'rgba(28,28,26,0.5)',
-    marginBottom: 4,
-  },
-  revealRow: { flexDirection: 'row', alignItems: 'center' },
-  compareSwatch: { width: 28, height: 28, borderRadius: 6 },
-  revealHex: {
-    fontSize: 10,
-    color: 'rgba(28,28,26,0.6)',
-    fontVariant: ['tabular-nums'],
-    marginTop: 3,
-  },
-  revealScoreBlock: { alignItems: 'flex-end' },
-  scoreValue: { fontSize: 32, fontWeight: '700', color: INK, fontVariant: ['tabular-nums'] },
-  scoreLabel: { fontSize: 10, color: 'rgba(28,28,26,0.5)', fontVariant: ['tabular-nums'] },
-  hintText: { fontSize: 13, color: 'rgba(28,28,26,0.8)', fontStyle: 'italic' },
-  recipeToggle: { paddingVertical: 4 },
-  recipeToggleText: { fontSize: 12, color: '#3a5a8a', textDecorationLine: 'underline' },
-  recipeCompare: { flexDirection: 'row', gap: 16 },
-  recipeCol: { flex: 1 },
-  recipeBody: {
-    fontSize: 11,
-    color: 'rgba(28,28,26,0.7)',
-    marginBottom: 6,
-    fontVariant: ['tabular-nums'],
-  },
-  namedList: { gap: 4 },
-  namedRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  namedDot: { width: 10, height: 10, borderRadius: 5 },
-  namedText: { fontSize: 11, color: 'rgba(28,28,26,0.8)' },
-
-  // Palette: hue-sorted grid + tall transparent knife + swirl button.
+  // Palette block — hue-sorted grid + tall transparent knife + swirl.
   paletteBlock: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -793,7 +942,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  // Knife column: transparent the full palette stack height.
   knifeColumn: {
     width: 56,
     height: PALETTE_COLUMN_HEIGHT,
@@ -815,7 +963,6 @@ const styles = StyleSheet.create({
     borderRadius: 1,
   },
 
-  // Swirl ("fully mix") button — replaces the text pill.
   swirlButton: {
     width: 64,
     height: 64,
