@@ -37,7 +37,7 @@
  * accumulated in state.dollops. The fluid sim is the visual surface.
  */
 
-import { describeHex } from '@afa/color-engine';
+import { describeHex, nameForHex } from '@afa/color-engine';
 import { FluidCanvas, type FluidConfig, type FluidEngineHandle } from '@afa/fluid-engine';
 import type { GameModeProps } from '@afa/game-shell';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -697,11 +697,17 @@ function shortName(name: string): string {
   return name.replace(/\s+(Red|Green|Blue)\s+Shade\s*$/i, '').trim();
 }
 
-// Use the color-engine's descriptive name lookup. Returns "Burnt Umber"
-// when the hex matches a curated catalog entry within ΔE 6; otherwise
-// returns something descriptive like "warm sienna" from describeHex.
+// Name lookup order:
+//   1. nameForHex — curated catalog (NAMED_RECIPES + ARCHIVED_REFERENCE_COLORS
+//      from @afa/paint-data). 20 art-historical recipes mixable from our 12
+//      pigments ("Burnt Sienna", "Cerulean", "Payne's Grey", ...) plus 128
+//      generic tube-color names with CI codes ("Cadmium Yellow Medium",
+//      "Phthalo Blue Red Shade", "Quinacridone Magenta", ...). Match within
+//      ΔE 6 wins.
+//   2. describeHex — procedural fallback ("deep cool blue", "olive",
+//      "off-white") when nothing in the catalog is close enough.
 function deriveColorName(hex: string): string {
-  return describeHex(hex);
+  return nameForHex(hex) ?? describeHex(hex);
 }
 
 // Reduce a raw recipe (pigmentId + grams) into the lines we render on the
