@@ -88,10 +88,12 @@ const TOAST_FADE_DURATION_MS = 600;
 const RESET_LONG_PRESS_MS = 500;
 
 // Card geometry. Two chips fit comfortably on a 360pt screen with margin.
-const CHIP_WIDTH = 130;
+// Body is sized for the worst case (2-line name + 4-pigment recipe) so
+// the layout doesn't reflow when the reveal lands.
+const CHIP_WIDTH = 138;
 const CHIP_COLOR_HEIGHT = 100;
-const CHIP_BODY_HEIGHT = 72;
-const CHIPS_GAP = 16;
+const CHIP_BODY_HEIGHT = 120;
+const CHIPS_GAP = 14;
 // Pre-reveal we shift the whole 2-chip row RIGHT by half a chip's worth
 // so the (left) target chip appears visually centered. On reveal the row
 // shifts back to 0, so both chips fall on either side of center.
@@ -444,9 +446,13 @@ export function ColorMatchScreen({
             <View style={styles.chipWrapper} pointerEvents="box-none">
               <PaintChip
                 hex={state.target.hex}
-                label="TODAY'S COLOR"
+                label="TARGET COLOR"
                 name={targetDisplayName}
-                recipe={targetRecipe}
+                // Don't expose the target recipe until the player has
+                // finalized their own mix — otherwise the "cheat sheet"
+                // is sitting in plain view.
+                recipe={state.phase === 'revealed' ? targetRecipe : []}
+                recipePlaceholder={state.phase === 'revealed' ? null : 'mix to reveal'}
               />
             </View>
             <Animated.View
@@ -489,7 +495,7 @@ export function ColorMatchScreen({
             while placing and before the first dollop is placed. */}
         {toastMounted && state.phase === 'placing' && state.dollops.length === 0 && (
           <Animated.View pointerEvents="none" style={[styles.toastWrap, { opacity: toastOpacity }]}>
-            <Text style={styles.toastText}>Today&rsquo;s color.</Text>
+            <Text style={styles.toastText}>Start mixing.</Text>
           </Animated.View>
         )}
       </View>
@@ -521,12 +527,16 @@ function PaintChip({
   label,
   name,
   recipe,
+  recipePlaceholder = null,
   tentative = false,
 }: {
   hex: string;
   label: string;
   name: string;
   recipe: ReadonlyArray<RecipeLine>;
+  /** Optional italic hint shown in the recipe slot when `recipe` is empty.
+   *  E.g. "mix to reveal" for the target chip pre-reveal. */
+  recipePlaceholder?: string | null;
   tentative?: boolean;
 }) {
   return (
@@ -536,12 +546,12 @@ function PaintChip({
         <Text style={styles.chipKicker} numberOfLines={1}>
           {label}
         </Text>
-        <Text style={styles.chipName} numberOfLines={1}>
+        <Text style={styles.chipName} numberOfLines={2}>
           {name}
         </Text>
         <View style={styles.chipRecipe}>
           {recipe.length === 0 ? (
-            <Text style={styles.chipRecipeEmpty}>—</Text>
+            <Text style={styles.chipRecipeHint}>{recipePlaceholder ?? '—'}</Text>
           ) : (
             recipe.map((line) => (
               <View key={line.pigmentId} style={styles.chipRecipeRow}>
@@ -702,17 +712,25 @@ function shortName(name: string): string {
 //      from @afa/paint-data). 20 art-historical recipes mixable from our 12
 //      pigments ("Burnt Sienna", "Cerulean", "Payne's Grey", ...) plus 128
 //      generic tube-color names with CI codes ("Cadmium Yellow Medium",
-//      "Phthalo Blue Red Shade", "Quinacridone Magenta", ...). Match within
-//      ΔE 6 wins.
+//      "Phthalo Blue Red Shade", "Quinacridone Magenta", ...).
 //   2. describeHex — procedural fallback ("deep cool blue", "olive",
 //      "off-white") when nothing in the catalog is close enough.
+//
+// Threshold: ΔE ≤ 2.5 (≈ score 90+ on our scale: 100·exp(-ΔE/25)).
+// Tighter than nameForHex's default (ΔE 6) on purpose — at ΔE 4–6 the
+// catalog name is recognizably DIFFERENT from the rendered hex, which
+// felt like the game was renaming the actual target. We only apply the
+// catalog label when the player would call them the same color.
+const CATALOG_NAME_THRESHOLD_DELTA_E = 2.5;
+
 function deriveColorName(hex: string): string {
-  return nameForHex(hex) ?? describeHex(hex);
+  return nameForHex(hex, { maxDeltaE: CATALOG_NAME_THRESHOLD_DELTA_E }) ?? describeHex(hex);
 }
 
 // Reduce a raw recipe (pigmentId + grams) into the lines we render on the
-// paint chip: top 3 contributors, each shown as "N% PIGMENT-ID". We
-// include the pigment's masstone hex for the small color dot.
+// paint chip: every contributor, each shown as "N% PIGMENT-ID". Sorted
+// by weight descending. With maxPigments=4 in target generation we show
+// up to 4 lines; the chip body height is sized for that worst case.
 function recipeLines(
   inputs: ReadonlyArray<{ pigmentId: string; grams: number }>,
 ): ReadonlyArray<RecipeLine> {
@@ -721,7 +739,6 @@ function recipeLines(
   return inputs
     .slice()
     .sort((a, b) => b.grams - a.grams)
-    .slice(0, 3)
     .map((m) => {
       const swatch = swatchFor(m.pigmentId);
       const pct = Math.round((100 * m.grams) / total);
@@ -828,7 +845,12 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     flex: 1,
   },
-  chipRecipeEmpty: { fontSize: 11, color: 'rgba(28,28,26,0.35)' },
+  chipRecipeHint: {
+    fontSize: 11,
+    fontStyle: 'italic',
+    color: 'rgba(28,28,26,0.4)',
+    marginTop: 2,
+  },
 
   newColorPill: {
     paddingHorizontal: 14,
