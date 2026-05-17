@@ -34,10 +34,11 @@ export function describeHex(hex: string): string {
   // Hue family + nominal center hue for tilt math.
   //
   // Hue-band boundaries are calibrated to colloquial English color names.
-  // Red is intentionally wide (≈45° span 345..30°) because dark crimson
-  // (h≈25°) and burgundy (h≈8°) both read as "red" to humans, not orange.
-  // The classic 22° cutoff felt too narrow — it sent visibly-red dark
-  // mixes into the "orange" family.
+  // Red is intentionally wide (≈45° span 345..30°) — dark crimson (h≈25°)
+  // and burgundy (h≈8°) both read as "red" to humans, not orange.
+  // Yellow's upper cutoff is 110° (was 95°) — pale yellows with slight
+  // green tilt (lemon/butter/cream tones, h≈95-110°) read as yellow to
+  // humans, not green. Lime / yellow-green tones above 110° stay green.
   let family: string;
   let center: number;
   if (h >= 345 || h < 30) {
@@ -46,12 +47,12 @@ export function describeHex(hex: string): string {
   } else if (h < 60) {
     family = 'orange';
     center = 42;
-  } else if (h < 95) {
+  } else if (h < 110) {
     family = 'yellow';
-    center = 80;
-  } else if (h < 145) {
+    center = 85;
+  } else if (h < 150) {
     family = 'green';
-    center = 120;
+    center = 130;
   } else if (h < 200) {
     family = 'teal';
     center = 170;
@@ -83,9 +84,12 @@ export function describeHex(hex: string): string {
     }
   }
 
-  // Light, low-chroma red/orange → rose, not "muted red" / "muted orange".
-  // Covers the dusty-rose / mauve / blush range that artists reach for.
-  if ((family === 'red' || family === 'orange') && C < 30 && L >= 55) {
+  // Light-to-mid red/orange → rose, not "muted red" or just "red". Covers
+  // the pink / dusty-rose / mauve / blush range painters reach for. The
+  // thresholds were loosened from (C<30, L≥55) to (C<40, L≥50): typical
+  // pinks land at C 28-38 and dusty roses dip to L 50-55, both of which
+  // were getting labeled "red" under the old thresholds.
+  if ((family === 'red' || family === 'orange') && C < 40 && L >= 50) {
     family = 'rose';
     center = 8;
   }
