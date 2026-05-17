@@ -211,28 +211,34 @@ export type Phase = 'mix' | 'play';
  * touched here; everything else inherits from the base config.
  */
 export const MIX_PRESET: Partial<FluidConfig> = {
-  // Particles ride velocity a little — needed so SHEAR_THIN and
-  // THICKNESS_DRAG are felt during normal painting. Low enough that paint
-  // still mostly stamps where placed for the stacking read.
-  PARTICLE_VELOCITY_GAIN: 0.07,
-  // Knife smear with real range — the resistance to dragging comes from
-  // THICKNESS_DRAG and SHEAR_THIN, not from clamping the gain to near zero.
-  KNIFE_SMEAR_GAIN: 0.75,
-  // Mid-range velocity dissipation: combined with the higher SHEAR_THIN
-  // this gives a "thick paint" feel where motion damps quickly under
-  // resistance instead of swirling wetly.
-  VELOCITY_DISSIPATION: 3.8,
-  // Bingham-plastic feel: paint thickens substantially at low speed
-  // (SHEAR_THIN), small force below the yield threshold doesn't move paint
-  // at all (YIELD_STRESS), and thicker piles of paint locally damp velocity
-  // more (THICKNESS_DRAG). Hand-tuned for "heavy-body acrylic" feel.
-  SHEAR_THIN: 11,
-  YIELD_STRESS: 260,
-  THICKNESS_DRAG: 1.1,
+  // Responsive baseline: every knob below sits in a range where the
+  // system is actively expressing physics, so slider tweaks visibly
+  // change the feel instead of getting absorbed into a damped regime.
+  // Previous tuning had VELOCITY_DISSIPATION=3.8 / SHEAR_THIN=11 /
+  // YIELD_STRESS=260 — velocity died in ~40ms and most strokes didn't
+  // clear the yield gate, so the engine was effectively muted.
+
+  // Particles ride velocity enough that SHEAR_THIN and THICKNESS_DRAG
+  // are visibly felt during normal painting. Stamps still land roughly
+  // where placed for the realistic-stacking read.
+  PARTICLE_VELOCITY_GAIN: 0.08,
+  // Knife smear with real range. Resistance comes from THICKNESS_DRAG
+  // and SHEAR_THIN, not from clamping the gain.
+  KNIFE_SMEAR_GAIN: 0.85,
+  // Modest dissipation: velocity persists ~200-300ms after a stroke so
+  // the canvas actually responds to the knife, but doesn't keep
+  // swirling forever like the play preset.
+  VELOCITY_DISSIPATION: 1.0,
+  // Bingham-plastic feel, dialed responsive: paint thickens at low
+  // speed but the boost is moderate; only truly tiny nudges fail the
+  // yield gate; thick piles still resist meaningfully under the knife.
+  SHEAR_THIN: 4,
+  YIELD_STRESS: 80,
+  THICKNESS_DRAG: 1.3,
   // Knife strokes pull the canvas toward the analytical SubtractiveMixer
   // truth — the longer you mix with the knife, the closer you get to the
   // true mix color, no need to press "fully mix" first.
-  RECIPE_PULL: 0.035,
+  RECIPE_PULL: 0.05,
   // Heavy palette-knife mountain texture: thickness-scaled noise on the
   // surface heightfield gives dense piles real peaks-and-valleys instead
   // of a smooth dome. Thin edges stay clean (amplitude scales with sqrt(T)).
