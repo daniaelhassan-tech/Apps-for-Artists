@@ -225,10 +225,10 @@ export const MIX_PRESET: Partial<FluidConfig> = {
   // Knife smear with real range. Resistance comes from THICKNESS_DRAG
   // and SHEAR_THIN, not from clamping the gain.
   KNIFE_SMEAR_GAIN: 0.85,
-  // Modest dissipation: velocity persists ~200-300ms after a stroke so
-  // the canvas actually responds to the knife, but doesn't keep
-  // swirling forever like the play preset.
-  VELOCITY_DISSIPATION: 1.0,
+  // Modest dissipation: velocity persists long enough through a stroke
+  // that the knife builds real motion, decays fast enough that paint
+  // doesn't keep drifting after release.
+  VELOCITY_DISSIPATION: 1.6,
   // Bingham-plastic feel, dialed responsive: paint thickens at low
   // speed but the boost is moderate; only truly tiny nudges fail the
   // yield gate; thick piles still resist meaningfully under the knife.
@@ -238,11 +238,13 @@ export const MIX_PRESET: Partial<FluidConfig> = {
   // Knife strokes pull the canvas toward the analytical SubtractiveMixer
   // truth — the longer you mix with the knife, the closer you get to the
   // true mix color, no need to press "fully mix" first.
-  RECIPE_PULL: 0.05,
+  RECIPE_PULL: 0.075,
   // Heavy palette-knife mountain texture: thickness-scaled noise on the
   // surface heightfield gives dense piles real peaks-and-valleys instead
-  // of a smooth dome. Thin edges stay clean (amplitude scales with sqrt(T)).
-  HEIGHT_NOISE: 1.5,
+  // of a smooth dome. 2.75 is the user-picked impasto level — strong
+  // peaks-and-valleys without going fully chaotic. Thin edges stay clean
+  // because amplitude scales with sqrt(T).
+  HEIGHT_NOISE: 2.75,
 };
 
 export const PLAY_PRESET: Partial<FluidConfig> = {
