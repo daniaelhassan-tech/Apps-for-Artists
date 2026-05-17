@@ -77,20 +77,21 @@ export type { DiagnosticReport, SplatInput as Splat } from './types';
  * Per-pixel cap on the paint canvas's accumulated thickness (alpha channel).
  *
  * The deposit pass writes additively into an RGBA16F texture, whose half-float
- * range tops out at ~65504. With `MASS_DECAY = 0`, a long dwell at one spot
- * can blow past that — `dep.a → +Inf`, then `K = dep.rgb / dep.a → NaN`,
- * which the resolve shader renders as a cream/white bloom.
+ * range tops out at ~65504. The cap is purely defensive armor against NaN
+ * blooms from overflow.
  *
- * 32 chosen because:
- *   - With `OPACITY_K = 1.5`, alpha = 1 − exp(−32 × 1.5) ≈ 1.0 already → no
- *     visual signal lost above this point (canvas is fully opaque anyway).
- *   - Comfortable margin from half-float overflow for any pigment K (`K_b`
- *     for the deep blues sits around 3.8, so `dep.rgb` peaks near 32 × 3.8 ≈
- *     120, well under 65504).
- *   - Above 32 the thickness-driven sheen normal saturates too, so capping
- *     here also stabilizes the specular gradient calculation.
+ * 256 chosen because:
+ *   - Color identity is preserved (the saturate pass scales dep.rgb in the
+ *     same ratio as dep.a, so K_avg = dep.rgb/dep.a is unchanged).
+ *   - With the deep-blue pigment's K_b ≈ 3.8, dep.rgb peaks near 256 × 3.8
+ *     ≈ 1000 — well under the half-float ceiling.
+ *   - The display shader uses sqrt(T) for the surface relief, so even at
+ *     this much higher cap the lighting stays stable. The cap mainly exists
+ *     to prevent runaway numerical pathology, not to bound visual feel.
+ *   - Higher cap = more headroom for thickness variation = less "fixed
+ *     height plateau" in the center of long-dwell paint piles.
  */
-const SATURATE_MAX_ALPHA = 32.0;
+const SATURATE_MAX_ALPHA = 256.0;
 
 export class FluidSimulation {
   private readonly gl: GL;

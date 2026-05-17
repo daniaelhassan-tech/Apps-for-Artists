@@ -135,7 +135,10 @@ export const PAINT_CONFIG: FluidConfig = {
   PRESSURE_ITERATIONS: 20,
   CURL: 0,
   SPLAT_RADIUS: 0.18,
-  SPLAT_FORCE: 2300,
+  // Stronger velocity injection per stroke — the higher force combined
+  // with the rheology preset (lower VELOCITY_DISSIPATION, yield gating)
+  // gives the knife real range to push paint around.
+  SPLAT_FORCE: 4500,
   SHEAR_THIN: 0,
   YIELD_STRESS: 0,
   THICKNESS_DRAG: 0,
@@ -206,17 +209,18 @@ export const MIX_PRESET: Partial<FluidConfig> = {
   PARTICLE_VELOCITY_GAIN: 0.05,
   // Knife smear with real range — the resistance to dragging comes from
   // THICKNESS_DRAG and SHEAR_THIN, not from clamping the gain to near zero.
-  KNIFE_SMEAR_GAIN: 0.6,
-  // Lower-than-default dissipation so velocity persists enough for shear-
-  // thin to act on it.
-  VELOCITY_DISSIPATION: 1.5,
-  // Bingham-plastic feel: paint thickens at low speed (SHEAR_THIN), small
-  // force is below the yield threshold (YIELD_STRESS), and thicker piles of
-  // paint locally damp velocity more (THICKNESS_DRAG). Tuned by hand —
-  // adjust live via the dev panel.
-  SHEAR_THIN: 1,
-  YIELD_STRESS: 250,
-  THICKNESS_DRAG: 1.6,
+  KNIFE_SMEAR_GAIN: 0.75,
+  // Low velocity dissipation so the velocity field persists through the
+  // stroke; combined with the higher SPLAT_FORCE in PAINT_CONFIG this gives
+  // a real "wet" feel where paint keeps moving for a beat under the knife.
+  VELOCITY_DISSIPATION: 0.9,
+  // Bingham-plastic feel: paint thickens noticeably at low speed
+  // (SHEAR_THIN), small force below the yield threshold doesn't move paint
+  // at all (YIELD_STRESS), and thicker piles of paint locally damp velocity
+  // more (THICKNESS_DRAG). Hand-tuned for "heavy-body acrylic" feel.
+  SHEAR_THIN: 8,
+  YIELD_STRESS: 230,
+  THICKNESS_DRAG: 1.3,
   // Knife strokes pull the canvas toward the analytical SubtractiveMixer
   // truth — the longer you mix with the knife, the closer you get to the
   // true mix color, no need to press "fully mix" first.
