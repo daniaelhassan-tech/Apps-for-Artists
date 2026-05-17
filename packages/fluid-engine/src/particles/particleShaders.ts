@@ -288,11 +288,41 @@ uniform float uShading;
 uniform float uSheen;
 uniform float uAbsorbScale;
 uniform float uOpacityK;
+// Amplitude of multi-scale value noise added to the surface heightfield.
+// Scales by local thickness so thin films stay smooth and dense piles get
+// mountainous palette-knife texture. 0 = pure sqrt height; ~0.5 = strong
+// peaks-and-valleys. See HEIGHT_NOISE in config.
+uniform float uHeightNoise;
 vec3 linearToSrgb (vec3 c) {
   vec3 cutoff = step(vec3(0.0031308), c);
   vec3 lo = c * 12.92;
   vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0/2.4)) - 0.055;
   return mix(lo, hi, cutoff);
+}
+// Stable hash-based value noise. Same UV → same value across frames so the
+// surface texture doesn't shimmer. Two scales summed for natural variation.
+float hash21 (vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float vnoise (vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash21(i),                hash21(i + vec2(1.0, 0.0)), u.x),
+    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+// Knife-pile heightfield: sqrt(T) base + multi-scale noise whose amplitude
+// grows with the base height. Edges with low T stay smooth; thick piles
+// pick up significant peaks-and-valleys like real palette-knife paint.
+float heightAt (vec2 uv, float texAlpha) {
+  float base = sqrt(texAlpha);
+  float n = 0.55 * vnoise(uv * 80.0) + 0.30 * vnoise(uv * 220.0);
+  return base + base * uHeightNoise * (n - 0.5);
 }
 void main () {
   vec4 dep = texture2D(uTexture, vUv);
@@ -309,18 +339,13 @@ void main () {
   float aRaw = 1.0 - exp(-T * uOpacityK);
   float a = smoothstep(0.1, 0.55, aRaw);
 
-  // Square-root heightfield for the surface relief. Real paint piles up
-  // thicker the more strokes accumulate, but our linear T can reach hundreds
-  // in dense regions — a linear normal calculation either (a) blows out the
-  // specular as the gradient explodes, or (b) gets clamped flat and the
-  // center reads as a featureless plateau. sqrt(T) gives unbounded variation
-  // (every pixel's height is always distinct from its neighbors) with a
-  // tapering slope, so the relief stays informative across the full range
-  // and the sheen never goes nuclear.
-  float lT = sqrt(texture2D(uTexture, vL).a);
-  float rT = sqrt(texture2D(uTexture, vR).a);
-  float tT = sqrt(texture2D(uTexture, vT).a);
-  float bT = sqrt(texture2D(uTexture, vB).a);
+  // Heightfield: sqrt(T) base plus thickness-scaled value noise so the
+  // surface has mountain texture in dense piles and smooth edges in thin
+  // films. See heightAt() above for the math.
+  float lT = heightAt(vL, texture2D(uTexture, vL).a);
+  float rT = heightAt(vR, texture2D(uTexture, vR).a);
+  float tT = heightAt(vT, texture2D(uTexture, vT).a);
+  float bT = heightAt(vB, texture2D(uTexture, vB).a);
   vec3 n = normalize(vec3(rT - lT, tT - bT, length(texelSize)));
   float diffuse = clamp(dot(n, vec3(0.0, 0.0, 1.0)) + 0.7, 0.7, 1.0);
   vec3 col = R * mix(1.0, diffuse, uShading);

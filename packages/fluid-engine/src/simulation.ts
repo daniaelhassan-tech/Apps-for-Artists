@@ -694,6 +694,7 @@ export class FluidSimulation {
     gl.uniform1f(this.displayProgram.uniforms.uSheen, this.config.WET_SHEEN);
     gl.uniform1f(this.displayProgram.uniforms.uAbsorbScale, this.config.ABSORB_SCALE);
     gl.uniform1f(this.displayProgram.uniforms.uOpacityK, this.config.OPACITY_K);
+    gl.uniform1f(this.displayProgram.uniforms.uHeightNoise, this.config.HEIGHT_NOISE);
     gl.uniform1i(this.displayProgram.uniforms.uTexture, this.paint.read.attach(0));
     this.blit(null);
   }

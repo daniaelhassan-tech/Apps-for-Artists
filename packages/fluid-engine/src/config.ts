@@ -77,6 +77,13 @@ export type FluidConfig = {
    * Recommended range: 0–0.15 per frame (≈ full convergence in 0.5–5s).
    */
   RECIPE_PULL: number;
+  /**
+   * Amplitude of the multi-scale value noise added to the surface heightfield
+   * used for shading and sheen. 0 disables (pure sqrt heightfield); ~0.4–0.6
+   * gives palette-knife "mountain" texture with peaks-and-valleys in dense
+   * piles. Amplitude scales with local thickness — thin films stay smooth.
+   */
+  HEIGHT_NOISE: number;
 
   // ─── Particle pigment system ───
   /** Initial mass deposited per emitted particle. */
@@ -143,6 +150,7 @@ export const PAINT_CONFIG: FluidConfig = {
   YIELD_STRESS: 0,
   THICKNESS_DRAG: 0,
   RECIPE_PULL: 0,
+  HEIGHT_NOISE: 0,
 
   // Particle pigment — "loaded brush" defaults (lots of paint per stroke).
   SPLAT_INTENSITY: 1.6,
@@ -225,6 +233,10 @@ export const MIX_PRESET: Partial<FluidConfig> = {
   // truth — the longer you mix with the knife, the closer you get to the
   // true mix color, no need to press "fully mix" first.
   RECIPE_PULL: 0.05,
+  // Mountainous palette-knife texture: thickness-scaled noise on the
+  // surface heightfield gives dense piles real peaks-and-valleys instead
+  // of a smooth dome. Thin edges stay clean (amplitude scales with sqrt(T)).
+  HEIGHT_NOISE: 0.45,
 };
 
 export const PLAY_PRESET: Partial<FluidConfig> = {

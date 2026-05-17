@@ -81,6 +81,9 @@ const KNOBS: readonly KnobDef[] = [
   { key: 'ABSORB_SCALE', label: 'absorb scale', min: 0.2, max: 3, step: 0.05 },
   { key: 'SHADING_STRENGTH', label: 'shading', min: 0, max: 1, step: 0.05 },
   { key: 'WET_SHEEN', label: 'wet sheen', min: 0, max: 2, step: 0.05 },
+  // Mountain/peaks-and-valleys texture on dense paint piles. 0 = pure sqrt
+  // heightfield; ~0.4–0.6 = palette-knife mountainous; >1 = chaotic.
+  { key: 'HEIGHT_NOISE', label: 'height noise', min: 0, max: 1.5, step: 0.05 },
   { key: 'IDLE_FREEZE_MS', label: 'idle freeze (ms)', min: 60, max: 1500, step: 20 },
 ];
 
