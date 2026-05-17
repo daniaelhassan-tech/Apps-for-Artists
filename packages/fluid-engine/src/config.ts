@@ -153,7 +153,7 @@ export const PAINT_CONFIG: FluidConfig = {
   HEIGHT_NOISE: 0,
 
   // Particle pigment — "loaded brush" defaults (lots of paint per stroke).
-  SPLAT_INTENSITY: 1.6,
+  SPLAT_INTENSITY: 1.85,
   MAX_PARTICLES: 262144, // 512×512
   PARTICLES_PER_SPLAT: 256,
   SEGMENT_PARTICLES_PER_SUBSAMPLE: 72,
@@ -214,25 +214,25 @@ export const MIX_PRESET: Partial<FluidConfig> = {
   // Particles ride velocity a little — needed so SHEAR_THIN and
   // THICKNESS_DRAG are felt during normal painting. Low enough that paint
   // still mostly stamps where placed for the stacking read.
-  PARTICLE_VELOCITY_GAIN: 0.05,
+  PARTICLE_VELOCITY_GAIN: 0.07,
   // Knife smear with real range — the resistance to dragging comes from
   // THICKNESS_DRAG and SHEAR_THIN, not from clamping the gain to near zero.
   KNIFE_SMEAR_GAIN: 0.75,
-  // Low velocity dissipation so the velocity field persists through the
-  // stroke; combined with the higher SPLAT_FORCE in PAINT_CONFIG this gives
-  // a real "wet" feel where paint keeps moving for a beat under the knife.
-  VELOCITY_DISSIPATION: 0.9,
-  // Bingham-plastic feel: paint thickens noticeably at low speed
+  // Mid-range velocity dissipation: combined with the higher SHEAR_THIN
+  // this gives a "thick paint" feel where motion damps quickly under
+  // resistance instead of swirling wetly.
+  VELOCITY_DISSIPATION: 3.8,
+  // Bingham-plastic feel: paint thickens substantially at low speed
   // (SHEAR_THIN), small force below the yield threshold doesn't move paint
   // at all (YIELD_STRESS), and thicker piles of paint locally damp velocity
   // more (THICKNESS_DRAG). Hand-tuned for "heavy-body acrylic" feel.
-  SHEAR_THIN: 8,
-  YIELD_STRESS: 230,
-  THICKNESS_DRAG: 1.3,
+  SHEAR_THIN: 11,
+  YIELD_STRESS: 260,
+  THICKNESS_DRAG: 1.1,
   // Knife strokes pull the canvas toward the analytical SubtractiveMixer
   // truth — the longer you mix with the knife, the closer you get to the
   // true mix color, no need to press "fully mix" first.
-  RECIPE_PULL: 0.05,
+  RECIPE_PULL: 0.035,
   // Heavy palette-knife mountain texture: thickness-scaled noise on the
   // surface heightfield gives dense piles real peaks-and-valleys instead
   // of a smooth dome. Thin edges stay clean (amplitude scales with sqrt(T)).

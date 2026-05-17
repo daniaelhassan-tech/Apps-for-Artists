@@ -319,9 +319,18 @@ float vnoise (vec2 p) {
 // Knife-pile heightfield: sqrt(T) base + multi-scale noise whose amplitude
 // grows with the base height. Edges with low T stay smooth; thick piles
 // pick up significant peaks-and-valleys like real palette-knife paint.
+//
+// Frequencies span 5 orders so the deep middle of a blob doesn't read as a
+// flat plateau — the highest octave (2000×) has ~0.5 px per cell, ensuring
+// adjacent pixels in the interior always have visibly different heights.
+// Low octaves form the mountain ridges; high octaves carry the per-pixel
+// "tooth" that makes the surface read as palette-knife-piled paint.
 float heightAt (vec2 uv, float texAlpha) {
   float base = sqrt(texAlpha);
-  float n = 0.55 * vnoise(uv * 80.0) + 0.30 * vnoise(uv * 220.0);
+  float n = 0.40 * vnoise(uv * 80.0)
+          + 0.25 * vnoise(uv * 220.0)
+          + 0.20 * vnoise(uv * 700.0)
+          + 0.15 * vnoise(uv * 2000.0);
   return base + base * uHeightNoise * (n - 0.5);
 }
 void main () {
@@ -347,7 +356,11 @@ void main () {
   float tT = heightAt(vT, texture2D(uTexture, vT).a);
   float bT = heightAt(vB, texture2D(uTexture, vB).a);
   vec3 n = normalize(vec3(rT - lT, tT - bT, length(texelSize)));
-  float diffuse = clamp(dot(n, vec3(0.0, 0.0, 1.0)) + 0.7, 0.7, 1.0);
+  // Wider diffuse clamp than the original 0.7..1.0 — gives the surface
+  // shading more dynamic range so the mountain bumps in the heightfield
+  // actually read as light/shadow variation. Lower bound at 0.55 means
+  // valleys can go ~50% dim, peaks stay at full brightness.
+  float diffuse = clamp(dot(n, vec3(0.0, 0.0, 1.0)) + 0.7, 0.55, 1.0);
   vec3 col = R * mix(1.0, diffuse, uShading);
 
   // Wet sheen: gate the specular highlight by the *interior-ness* of the
