@@ -72,7 +72,7 @@ const KNOBS: readonly KnobDef[] = [
   { key: 'YIELD_STRESS', label: 'yield stress', min: 0, max: 800, step: 10 },
   { key: 'THICKNESS_DRAG', label: 'thickness drag', min: 0, max: 8, step: 0.1 },
   { key: 'CURL', label: 'curl (vorticity)', min: 0, max: 50, step: 0.5 },
-  { key: 'MASS_DECAY', label: 'mass decay', min: 0.1, max: 4, step: 0.05 },
+  { key: 'MASS_DECAY', label: 'mass decay', min: 0, max: 4, step: 0.05 },
   { key: 'SPRITE_PX', label: 'sprite px', min: 2, max: 24, step: 1 },
   { key: 'OPACITY_K', label: 'opacity K', min: 0.2, max: 4, step: 0.05 },
   { key: 'ABSORB_SCALE', label: 'absorb scale', min: 0.2, max: 3, step: 0.05 },

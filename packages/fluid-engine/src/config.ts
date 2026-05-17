@@ -132,7 +132,12 @@ export const PAINT_CONFIG: FluidConfig = {
   MAX_PARTICLES: 262144, // 512×512
   PARTICLES_PER_SPLAT: 256,
   SEGMENT_PARTICLES_PER_SUBSAMPLE: 72,
-  MASS_DECAY: 1.0,
+  // Conservation of mass: a particle deposits its full mass every frame for
+  // its lifetime in the ring buffer. With MASS_DECAY > 0 the particle fades
+  // (its lifetime deposit is bounded by mass/decay). With 0, the canvas just
+  // keeps accumulating — paint added is paint kept. Caps via the ring-buffer
+  // eviction at MAX_PARTICLES; further saturation control via SPLAT_INTENSITY.
+  MASS_DECAY: 0,
   SPRITE_PX: 6,
   PARTICLE_VELOCITY_GAIN: 0.15,
 
@@ -178,13 +183,23 @@ export type Phase = 'mix' | 'play';
  * touched here; everything else inherits from the base config.
  */
 export const MIX_PRESET: Partial<FluidConfig> = {
-  // Particles stamp where placed — no drift even during fast strokes.
-  PARTICLE_VELOCITY_GAIN: 0.0,
-  // Knife still blends K-accumulation locally, but doesn't drag the canvas
-  // across the screen.
-  KNIFE_SMEAR_GAIN: 0.15,
-  // Residual velocity decays quickly so the canvas doesn't keep swirling.
-  VELOCITY_DISSIPATION: 5.0,
+  // Particles ride velocity a little — needed so SHEAR_THIN and
+  // THICKNESS_DRAG are felt during normal painting. Low enough that paint
+  // still mostly stamps where placed for the stacking read.
+  PARTICLE_VELOCITY_GAIN: 0.05,
+  // Knife smear with real range — the resistance to dragging comes from
+  // THICKNESS_DRAG and SHEAR_THIN, not from clamping the gain to near zero.
+  KNIFE_SMEAR_GAIN: 0.6,
+  // Lower-than-default dissipation so velocity persists enough for shear-
+  // thin to act on it.
+  VELOCITY_DISSIPATION: 1.5,
+  // Bingham-plastic feel: paint thickens at low speed (SHEAR_THIN), small
+  // force is below the yield threshold (YIELD_STRESS), and thicker piles of
+  // paint locally damp velocity more (THICKNESS_DRAG). Tuned by hand —
+  // adjust live via the dev panel.
+  SHEAR_THIN: 1,
+  YIELD_STRESS: 250,
+  THICKNESS_DRAG: 1.6,
 };
 
 export const PLAY_PRESET: Partial<FluidConfig> = {
