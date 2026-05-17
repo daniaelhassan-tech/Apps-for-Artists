@@ -39,6 +39,7 @@ import { PigmentRegistry, type LinearRGB } from './particles/PigmentRegistry';
 import {
   depositionDisplayShader,
   homogenizePaintShader,
+  recipePullShader,
   saturatePaintShader,
 } from './particles/particleShaders';
 import {
@@ -133,6 +134,15 @@ export class FluidSimulation {
   private homogenizeProgram!: ProgramHandle;
   /** Saturate: cap dep.a at a safe ceiling, preserving K_avg = dep.rgb/dep.a. */
   private saturateProgram!: ProgramHandle;
+  /** Recipe pull: nudge painted pixels' K toward an analytical truth K. */
+  private recipePullProgram!: ProgramHandle;
+  /**
+   * Externally-set analytical truth K for the current recipe, or null when
+   * no recipe is active. Driven by the mode via `setRecipeTargetK()`. The
+   * pull pass only runs when this is non-null AND the recent splat was a
+   * knife stroke AND config.RECIPE_PULL > 0.
+   */
+  private recipeTargetK: readonly [number, number, number] | null = null;
 
   private registry = new PigmentRegistry();
   private particles!: ParticleSystem;
@@ -223,6 +233,7 @@ export class FluidSimulation {
     const fsDisplay = compileShader(gl, gl.FRAGMENT_SHADER, depositionDisplayShader);
     const fsHomogenize = compileShader(gl, gl.FRAGMENT_SHADER, homogenizePaintShader);
     const fsSaturate = compileShader(gl, gl.FRAGMENT_SHADER, saturatePaintShader);
+    const fsRecipePull = compileShader(gl, gl.FRAGMENT_SHADER, recipePullShader);
 
     this.clearProgram = createProgram(gl, vs, fsClear);
     this.splatProgram = createProgram(gl, vs, fsSplat);
@@ -235,6 +246,7 @@ export class FluidSimulation {
     this.displayProgram = createProgram(gl, vs, fsDisplay);
     this.homogenizeProgram = createProgram(gl, vs, fsHomogenize);
     this.saturateProgram = createProgram(gl, vs, fsSaturate);
+    this.recipePullProgram = createProgram(gl, vs, fsRecipePull);
   }
 
   private initFramebuffers(): void {
@@ -390,6 +402,16 @@ export class FluidSimulation {
    */
   setPigmentEmission(enabled: boolean): void {
     this.pigmentEmissionEnabled = enabled;
+  }
+
+  /**
+   * Set the analytical truth-K for the current recipe so the engine can
+   * continuously pull painted pixels toward it during knife mixing (see
+   * `RECIPE_PULL` in config + the recipe-pull pass in `step()`). Pass `null`
+   * to disable the pull (e.g., when no dollops are placed yet).
+   */
+  setRecipeTargetK(targetK: readonly [number, number, number] | null): void {
+    this.recipeTargetK = targetK;
   }
 
   /**
@@ -626,6 +648,24 @@ export class FluidSimulation {
       gl.uniform1f(this.advectionProgram.uniforms.uDragAttenuatesDt, 1.0);
       this.blit(this.paint.write);
       this.paint.swap();
+
+      // 11b. Recipe-pull: during active knife mixing, lerp each painted
+      // pixel's K_avg toward the analytical truth K by RECIPE_PULL per frame.
+      // Brush strokes never trigger this — knife only — so adding paint
+      // remains a pure-pigment deposit and never lies.
+      if (this.recipeTargetK != null && this.config.RECIPE_PULL > 0) {
+        this.recipePullProgram.bind();
+        gl.uniform1i(this.recipePullProgram.uniforms.uSource, this.paint.read.attach(0));
+        gl.uniform3f(
+          this.recipePullProgram.uniforms.uTargetK,
+          this.recipeTargetK[0],
+          this.recipeTargetK[1],
+          this.recipeTargetK[2],
+        );
+        gl.uniform1f(this.recipePullProgram.uniforms.uPullStrength, this.config.RECIPE_PULL);
+        this.blit(this.paint.write);
+        this.paint.swap();
+      }
     }
     this.knifeSmearPending = false;
   }

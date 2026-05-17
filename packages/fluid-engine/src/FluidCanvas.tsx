@@ -158,6 +158,9 @@ export const FluidCanvas = forwardRef(function FluidCanvas(
         // the next step() and freeze the canvas with no visible swap.
         lastInputTimeRef.current = Date.now();
       },
+      setRecipeTargetK(targetK) {
+        simRef.current?.setRecipeTargetK(targetK);
+      },
       diagnostics() {
         return simRef.current?.diagnostics() ?? DEFAULT_DIAG;
       },

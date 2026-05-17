@@ -160,6 +160,37 @@ void main () {
 `;
 
 /**
+ * Recipe-pull pass: nudge every painted pixel's K_avg toward `uTargetK` by a
+ * small fraction. Used during active knife smear so the visible canvas trends
+ * toward the analytical SubtractiveMixer truth color as the user mixes. The
+ * brush stays a pure-pigment deposit (no pull applied), so adding paint never
+ * lies about what's actually there — only the knife is the "real mixer."
+ *
+ * Math: paint canvas stores (K*T, T). Lerping K toward targetK by `pull`
+ * means new K = mix(K, targetK, pull). Per-channel:
+ *   new_dep.rgb = mix(dep.rgb, targetK * dep.a, pull)
+ *   new_dep.a   = dep.a   (thickness preserved exactly)
+ *
+ * Unpainted pixels (alpha ≈ 0) are passed through untouched.
+ */
+export const recipePullShader = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uSource;
+uniform vec3 uTargetK;
+uniform float uPullStrength;
+void main () {
+  vec4 src = texture2D(uSource, vUv);
+  if (src.a < 1e-4) {
+    gl_FragColor = src;
+    return;
+  }
+  vec3 targetKT = uTargetK * src.a;
+  gl_FragColor = vec4(mix(src.rgb, targetKT, uPullStrength), src.a);
+}
+`;
+
+/**
  * Saturate pass for the persistent paint canvas.
  *
  * The canvas accumulates additively in RGBA16F (max ≈ 65504). With

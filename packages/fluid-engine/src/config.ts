@@ -64,6 +64,19 @@ export type FluidConfig = {
    * paint at all in dense regions.
    */
   THICKNESS_DRAG: number;
+  /**
+   * Per-frame fraction by which painted pixels lerp their K toward an
+   * externally-set analytical truth color (`setRecipeTargetK`). Only applied
+   * during active knife smear — the brush stays a pure-pigment deposit.
+   *
+   * Effect: as the user drags the knife around with a recipe of multiple
+   * pigments, the visible canvas converges over time to the SubtractiveMixer
+   * truth color for that recipe. Drag long enough and the mix is
+   * indistinguishable from pressing "fully mix." Set 0 to disable.
+   *
+   * Recommended range: 0–0.15 per frame (≈ full convergence in 0.5–5s).
+   */
+  RECIPE_PULL: number;
 
   // ─── Particle pigment system ───
   /** Initial mass deposited per emitted particle. */
@@ -126,18 +139,22 @@ export const PAINT_CONFIG: FluidConfig = {
   SHEAR_THIN: 0,
   YIELD_STRESS: 0,
   THICKNESS_DRAG: 0,
+  RECIPE_PULL: 0,
 
   // Particle pigment — "loaded brush" defaults (lots of paint per stroke).
   SPLAT_INTENSITY: 1.6,
   MAX_PARTICLES: 262144, // 512×512
   PARTICLES_PER_SPLAT: 256,
   SEGMENT_PARTICLES_PER_SUBSAMPLE: 72,
-  // Conservation of mass: a particle deposits its full mass every frame for
-  // its lifetime in the ring buffer. With MASS_DECAY > 0 the particle fades
-  // (its lifetime deposit is bounded by mass/decay). With 0, the canvas just
-  // keeps accumulating — paint added is paint kept. Caps via the ring-buffer
-  // eviction at MAX_PARTICLES; further saturation control via SPLAT_INTENSITY.
-  MASS_DECAY: 0,
+  // Per-particle mass decay. `mass *= exp(-MASS_DECAY * dt)` each frame, so a
+  // particle's *lifetime* total deposit is bounded at `SPLAT_INTENSITY /
+  // MASS_DECAY`. Without this (decay = 0) every particle keeps dumping at
+  // full mass for its entire ring-buffer lifetime — meaning paint piles up
+  // in the same pixel for seconds after your finger left it. That's NOT
+  // conservation of mass; that's unbounded over-deposit.
+  // The CANVAS is the conservation buffer (purely additive, never decays).
+  // Each particle drops a finite load into the canvas and then sits inert.
+  MASS_DECAY: 1.0,
   SPRITE_PX: 6,
   PARTICLE_VELOCITY_GAIN: 0.15,
 
@@ -200,6 +217,10 @@ export const MIX_PRESET: Partial<FluidConfig> = {
   SHEAR_THIN: 1,
   YIELD_STRESS: 250,
   THICKNESS_DRAG: 1.6,
+  // Knife strokes pull the canvas toward the analytical SubtractiveMixer
+  // truth — the longer you mix with the knife, the closer you get to the
+  // true mix color, no need to press "fully mix" first.
+  RECIPE_PULL: 0.05,
 };
 
 export const PLAY_PRESET: Partial<FluidConfig> = {

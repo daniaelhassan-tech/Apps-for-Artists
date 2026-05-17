@@ -142,6 +142,14 @@ export interface FluidEngineHandle {
    */
   homogenize(targetK: readonly [number, number, number]): void;
 
+  /**
+   * Set the analytical truth-K for the current recipe. As the user drags the
+   * knife around with `RECIPE_PULL > 0`, painted pixels are lerped toward
+   * this K every frame, so the visible canvas continuously converges to the
+   * analytical mix as the user mixes. Pass `null` to disable the pull.
+   */
+  setRecipeTargetK(targetK: readonly [number, number, number] | null): void;
+
   /** Snapshot of WebGL caps + framebuffer sizes for diagnostics overlays. */
   diagnostics(): DiagnosticReport;
 }

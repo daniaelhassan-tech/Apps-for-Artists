@@ -36,6 +36,7 @@ import {
   addDollopStamp,
   beginMix,
   clearDollops,
+  currentMixLinearRgb,
   finalizeMix,
   mixInputsFromDollops,
   newTarget,
@@ -164,6 +165,26 @@ export function ColorMatchScreen({
       engineRef.current?.clear();
     }
   }, [state.dollops.length, state.phase]);
+
+  // Push the running analytical mix truth-K to the engine so the recipe-pull
+  // pass (during knife smear) can continuously converge the canvas toward
+  // the analytical SubtractiveMixer color. Re-fires every time the dollops
+  // change (each new stamp shifts the running mix). Null when no dollops.
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (engine == null) return;
+    const lin = currentMixLinearRgb(state);
+    if (lin == null) {
+      engine.setRecipeTargetK(null);
+      return;
+    }
+    const EPS = 0.005;
+    engine.setRecipeTargetK([
+      -Math.log(Math.max(EPS, lin.r)),
+      -Math.log(Math.max(EPS, lin.g)),
+      -Math.log(Math.max(EPS, lin.b)),
+    ]);
+  }, [state.dollops, engineHandle]);
 
   useEffect(() => {
     return () => {
