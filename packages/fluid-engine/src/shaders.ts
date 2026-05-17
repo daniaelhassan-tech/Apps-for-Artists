@@ -275,6 +275,17 @@ uniform float dt;
 uniform float dissipation;
 uniform float uShearThin;
 uniform float uStickyAlpha; // 0 = standard advection (velocity), 1 = sticky (dye)
+// Alpha-weighted thickness drag. When > 0, the source's local alpha (thickness)
+// contributes additional drag — thicker piles of paint resist movement,
+// approximating viscous-body / Bingham-plastic feel without a full SPH solve.
+uniform float uThicknessDrag;
+
+// 0 (default): drag contributes to the decay divisor, dampening the value
+//   itself. Correct for velocity advection (we want to dampen velocity).
+// 1: drag instead reduces the effective dt used for backward sampling — the
+//   advected value is the same magnitude, just moved less. Correct for paint
+//   canvas advection (we want sticky paint, NOT disappearing paint).
+uniform float uDragAttenuatesDt;
 
 vec4 bilerpAW (sampler2D sam, vec2 uv, vec2 tsize) {
   vec2 st = uv / tsize - 0.5;
@@ -299,7 +310,26 @@ vec4 bilerpAW (sampler2D sam, vec2 uv, vec2 tsize) {
 
 void main () {
   vec2 velocityHere = texture2D(uVelocity, vUv).xy;
-  vec2 coord = vUv - dt * velocityHere * texelSize;
+
+  // Drag terms. Shear-thinning: extra resistance at low local velocity. Thickness
+  // drag: extra resistance where the texture's local alpha (paint thickness) is
+  // high. For velocity self-advection the source has no meaningful alpha so the
+  // thickness term needs to read the *destination* (paint canvas) — but we don't
+  // have that here. We instead pass thickness via a separate uniform from the
+  // application when relevant; for now thickness drag reads from the destination
+  // of the source texture itself.
+  float speed = length(velocityHere);
+  float dragBoost = uShearThin * (1.0 - smoothstep(0.0, 200.0, speed));
+  float thicknessHere = clamp(texture2D(uSource, vUv).a, 0.0, 4.0);
+  float thicknessBoost = uThicknessDrag * thicknessHere;
+
+  // When uDragAttenuatesDt=1 (paint canvas advection), drag reduces the effective
+  // travel distance — paint moves less in thick / slow regions but isn't erased.
+  // When 0 (velocity self-advection), dt is unchanged and drag contributes to the
+  // decay divisor below, which dampens the velocity magnitude.
+  float effDt = dt / (1.0 + uDragAttenuatesDt * (dragBoost + thicknessBoost));
+
+  vec2 coord = vUv - effDt * velocityHere * texelSize;
   vec4 advected = bilerpAW(uSource, coord, dyeTexelSize);
 
   // Sticky path (uStickyAlpha=1): paint covers canvas, canvas never displaces
@@ -312,10 +342,12 @@ void main () {
     : vec3(0.0);
   vec4 result = mix(advected, vec4(stickyRgb, stickyA), uStickyAlpha);
 
-  // Shear-thinning: bonus drag at low local velocity (velocity-only).
-  float speed = length(velocityHere);
-  float dragBoost = uShearThin * (1.0 - smoothstep(0.0, 200.0, speed));
-  float decay = 1.0 + (dissipation + dragBoost) * dt;
+  // Decay applies dissipation always, plus shear-thin / thickness drag only
+  // when uDragAttenuatesDt=0 (velocity). When the drag is attenuating dt
+  // instead, the decay term excludes those contributions to preserve paint
+  // mass during knife smear.
+  float decayFromDrag = (1.0 - uDragAttenuatesDt) * (dragBoost + thicknessBoost);
+  float decay = 1.0 + (dissipation + decayFromDrag) * dt;
   gl_FragColor = result / decay;
 }
 `;

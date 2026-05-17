@@ -25,13 +25,27 @@ import {
 } from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
-import { PAINT_CONFIG, type FluidConfig } from './config';
+import { configForPhase, PAINT_CONFIG, type FluidConfig, type Phase } from './config';
 import { FluidSimulation } from './simulation';
 import type { DiagnosticReport, FluidEngineHandle, SplatInput, SplatPigmentInput } from './types';
 
 export type FluidCanvasProps = {
-  /** Partial override on PAINT_CONFIG. Anything not provided uses the default. */
+  /**
+   * Partial override on PAINT_CONFIG. Anything not provided uses the default.
+   * Reactive: when the prop changes, the simulation's live config is merged
+   * with the new values (no remount). Used by the dev panel for live tweaks.
+   */
   config?: Partial<FluidConfig>;
+  /**
+   * Mixing phase. `mix` (default) damps velocity coupling and knife smear so
+   * the canvas reads as realistic pigment stacking; `play` restores full
+   * fluid drama. Changes are applied via `setPhase` on the imperative handle.
+   *
+   * Note: `phase` is layered on top of `config` — when both are present, the
+   * effective config is `{ ...PAINT_CONFIG, ...config, ...phasePreset }`, so
+   * dev-panel knobs can override a phase preset for live A/B comparison.
+   */
+  phase?: Phase;
   /**
    * Called once after the sim is initialized and the GL context is ready.
    * Receives the diagnostic report (WebGL caps, framebuffer sizes).
@@ -51,6 +65,14 @@ export type FluidCanvasProps = {
   style?: StyleProp<ViewStyle>;
 };
 
+function resolveConfig(
+  override: Partial<FluidConfig> | undefined,
+  phase: Phase | undefined,
+): FluidConfig {
+  const withOverride: FluidConfig = { ...PAINT_CONFIG, ...override };
+  return phase != null ? configForPhase(withOverride, phase) : withOverride;
+}
+
 const DEFAULT_DIAG: DiagnosticReport = {
   isWebGL2: false,
   formatRGBA: 'pending',
@@ -68,14 +90,17 @@ export const FluidCanvas = forwardRef(function FluidCanvas(
   props: FluidCanvasProps,
   ref: ForwardedRef<FluidEngineHandle>,
 ) {
-  const { config: configOverride, onReady, onFailure, onFps, style } = props;
+  const { config: configOverride, phase, onReady, onFailure, onFps, style } = props;
   const simRef = useRef<FluidSimulation | null>(null);
   const frameLoopRef = useRef<number | null>(null);
   // Tracks the timestamp of the most recent imperative call (splat, etc.).
   // The render loop uses this to auto-freeze the sim once input is idle.
   const lastInputTimeRef = useRef<number>(0);
-  // Locked at construction so the render loop reads a stable value.
-  const configRef = useRef<FluidConfig>({ ...PAINT_CONFIG, ...configOverride });
+  // Initial config snapshot for the sim constructor. After mount, prop-driven
+  // changes flow through `simRef.current.updateConfig` (see effect below).
+  const initialConfigRef = useRef<FluidConfig>(resolveConfig(configOverride, phase));
+  // Live mirror of the resolved config, used to drive the idle-freeze read.
+  const configRef = useRef<FluidConfig>(initialConfigRef.current);
 
   // Latest callbacks held in refs so the GL onContextCreate closure (which
   // runs once and lives for the canvas's lifetime) reads current values
@@ -117,6 +142,25 @@ export const FluidCanvas = forwardRef(function FluidCanvas(
       clearVelocity() {
         simRef.current?.clearVelocity();
       },
+      updateConfig(partial) {
+        simRef.current?.updateConfig(partial);
+        Object.assign(configRef.current, partial);
+      },
+      setPhase(p) {
+        simRef.current?.setPhase(p);
+      },
+      setPigmentEmission(enabled) {
+        simRef.current?.setPigmentEmission(enabled);
+      },
+      homogenize(targetK) {
+        simRef.current?.homogenize(targetK);
+        // Treat as an interaction so the idle-freeze doesn't immediately skip
+        // the next step() and freeze the canvas with no visible swap.
+        lastInputTimeRef.current = Date.now();
+      },
+      setRecipeTargetK(targetK) {
+        simRef.current?.setRecipeTargetK(targetK);
+      },
       diagnostics() {
         return simRef.current?.diagnostics() ?? DEFAULT_DIAG;
       },
@@ -124,9 +168,20 @@ export const FluidCanvas = forwardRef(function FluidCanvas(
     [],
   );
 
+  // Reactive: when the `config` or `phase` prop changes after mount, resolve
+  // the effective config and push deltas into the running sim. Mutates in
+  // place so the next frame picks up the new values without a remount.
+  useEffect(() => {
+    const sim = simRef.current;
+    if (sim == null) return;
+    const next = resolveConfig(configOverride, phase);
+    sim.updateConfig(next);
+    Object.assign(configRef.current, next);
+  }, [configOverride, phase]);
+
   const onContextCreate = useCallback((gl: ExpoWebGLRenderingContext) => {
     try {
-      const sim = new FluidSimulation(gl, configRef.current);
+      const sim = new FluidSimulation(gl, initialConfigRef.current);
       const reason = sim.failureReason();
       if (reason != null) {
         onFailureRef.current?.(reason);

@@ -160,6 +160,105 @@ void main () {
 `;
 
 /**
+ * Recipe-pull pass: nudge painted pixels' K_avg toward `uTargetK` by a small
+ * fraction — but ONLY where the knife is actively pushing. Used during knife
+ * smear so the visible canvas trends toward the analytical SubtractiveMixer
+ * truth color exactly where the blade is, while regions outside the touch
+ * zone stay untouched. The brush stays a pure-pigment deposit (no pull
+ * applied), so adding paint never lies — only the moving knife mixes.
+ *
+ * Gate: the pull is scaled by a smoothstep on local velocity magnitude.
+ * Below ~5 (essentially still), no pull at all. Above ~50 (active knife
+ * motion), full pull. Linear ramp between. This automatically follows the
+ * knife's influence zone (same velocity field the canvas advection uses),
+ * so there's no need to track stroke position separately.
+ *
+ * Math: paint canvas stores (K*T, T). Lerping K toward targetK by `pull`
+ * means new K = mix(K, targetK, pull). Per-channel:
+ *   new_dep.rgb = mix(dep.rgb, targetK * dep.a, pull * localGate)
+ *   new_dep.a   = dep.a   (thickness preserved exactly)
+ */
+export const recipePullShader = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uSource;
+uniform sampler2D uVelocity;
+uniform vec3 uTargetK;
+uniform float uPullStrength;
+void main () {
+  vec4 src = texture2D(uSource, vUv);
+  if (src.a < 1e-4) {
+    gl_FragColor = src;
+    return;
+  }
+  vec2 v = texture2D(uVelocity, vUv).xy;
+  float speed = length(v);
+  float localGate = smoothstep(5.0, 50.0, speed);
+  float pull = uPullStrength * localGate;
+  vec3 targetKT = uTargetK * src.a;
+  gl_FragColor = vec4(mix(src.rgb, targetKT, pull), src.a);
+}
+`;
+
+/**
+ * Saturate pass for the persistent paint canvas.
+ *
+ * The canvas accumulates additively in RGBA16F (max ≈ 65504). With
+ * MASS_DECAY=0 (the conservation-of-mass default), a long dwell at one spot
+ * can drive `dep.a` past 65504, overflowing to +Inf. Subsequent display
+ * resolves compute `K = dep.rgb / dep.a` which becomes NaN/Inf and the
+ * resolved color reads as cream / yellow noise. This pass runs every frame
+ * after particle deposit: where `dep.a` exceeds `uMaxAlpha`, scale both
+ * `dep.rgb` and `dep.a` down by the same factor so `K_avg = dep.rgb / dep.a`
+ * is preserved (color identity intact) and the canvas stays representable.
+ *
+ * Conservation of mass is preserved as the user means it — paint added IS
+ * paint kept — for any reasonable saturation level. The cap only kicks in
+ * once a pixel is fully opaque, where additional paint adds no visual signal
+ * anyway (Beer-Lambert resolve saturates).
+ */
+export const saturatePaintShader = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uSource;
+uniform float uMaxAlpha;
+void main () {
+  vec4 src = texture2D(uSource, vUv);
+  if (src.a <= uMaxAlpha) {
+    gl_FragColor = src;
+    return;
+  }
+  float scale = uMaxAlpha / src.a;
+  gl_FragColor = vec4(src.rgb * scale, uMaxAlpha);
+}
+`;
+
+/**
+ * Homogenize pass for the persistent paint canvas.
+ *
+ * Called after "fully mix" to snap every painted pixel's accumulated
+ * `(K * w, w)` to `(targetK * w, w)`. Beer-Lambert resolve then produces the
+ * analytical truth color uniformly across the painted region. Pixels that
+ * haven't been painted (alpha ≈ 0) are passed through untouched so background
+ * stays clean. Thickness `w` is preserved so the visual mass / opacity of the
+ * deposit doesn't change — only the color it resolves to.
+ */
+export const homogenizePaintShader = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uSource;
+uniform vec3 uTargetK;
+void main () {
+  vec4 src = texture2D(uSource, vUv);
+  if (src.a < 1e-4) {
+    gl_FragColor = vec4(0.0);
+    return;
+  }
+  gl_FragColor = vec4(uTargetK * src.a, src.a);
+}
+`;
+
+/**
  * Display pass for the persistent paint canvas.
  *
  * Reads (absR, absG, absB, thickness) and computes:
@@ -189,32 +288,92 @@ uniform float uShading;
 uniform float uSheen;
 uniform float uAbsorbScale;
 uniform float uOpacityK;
+// Amplitude of multi-scale value noise added to the surface heightfield.
+// Scales by local thickness so thin films stay smooth and dense piles get
+// mountainous palette-knife texture. 0 = pure sqrt height; ~0.5 = strong
+// peaks-and-valleys. See HEIGHT_NOISE in config.
+uniform float uHeightNoise;
 vec3 linearToSrgb (vec3 c) {
   vec3 cutoff = step(vec3(0.0031308), c);
   vec3 lo = c * 12.92;
   vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0/2.4)) - 0.055;
   return mix(lo, hi, cutoff);
 }
+// Stable hash-based value noise. Same UV → same value across frames so the
+// surface texture doesn't shimmer. Two scales summed for natural variation.
+float hash21 (vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float vnoise (vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash21(i),                hash21(i + vec2(1.0, 0.0)), u.x),
+    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+// Knife-pile heightfield: sqrt(T) base + multi-scale noise whose amplitude
+// grows with the base height. Edges with low T stay smooth; thick piles
+// pick up significant peaks-and-valleys like real palette-knife paint.
+//
+// Frequencies span 5 orders so the deep middle of a blob doesn't read as a
+// flat plateau — the highest octave (2000×) has ~0.5 px per cell, ensuring
+// adjacent pixels in the interior always have visibly different heights.
+// Low octaves form the mountain ridges; high octaves carry the per-pixel
+// "tooth" that makes the surface read as palette-knife-piled paint.
+float heightAt (vec2 uv, float texAlpha) {
+  float base = sqrt(texAlpha);
+  float n = 0.40 * vnoise(uv * 80.0)
+          + 0.25 * vnoise(uv * 220.0)
+          + 0.20 * vnoise(uv * 700.0)
+          + 0.15 * vnoise(uv * 2000.0);
+  return base + base * uHeightNoise * (n - 0.5);
+}
 void main () {
   vec4 dep = texture2D(uTexture, vUv);
-  if (dep.a < 1e-4) { gl_FragColor = vec4(0.0); return; }
+  // Harder cut-off: discard ambiguous thin tails where K = dep.rgb/T would be
+  // numerically unstable (T → 0 with tiny dep.rgb produces near-white R via
+  // exp(-0)), which used to read as a white halo on edges.
+  if (dep.a < 0.02) { gl_FragColor = vec4(0.0); return; }
   float T = dep.a;
   vec3 K = dep.rgb / T;
   vec3 R = exp(-K * uAbsorbScale);
-  float a = 1.0 - exp(-T * uOpacityK);
+  // Sharpen the alpha ramp: paint reads as fully opaque sooner, with a tight
+  // transition near the discard threshold. Cuts the soft-edge "fog" without
+  // changing the underlying physics — purely a display-side curve.
+  float aRaw = 1.0 - exp(-T * uOpacityK);
+  float a = smoothstep(0.1, 0.55, aRaw);
 
-  float lT = texture2D(uTexture, vL).a;
-  float rT = texture2D(uTexture, vR).a;
-  float tT = texture2D(uTexture, vT).a;
-  float bT = texture2D(uTexture, vB).a;
+  // Heightfield: sqrt(T) base plus thickness-scaled value noise so the
+  // surface has mountain texture in dense piles and smooth edges in thin
+  // films. See heightAt() above for the math.
+  float lT = heightAt(vL, texture2D(uTexture, vL).a);
+  float rT = heightAt(vR, texture2D(uTexture, vR).a);
+  float tT = heightAt(vT, texture2D(uTexture, vT).a);
+  float bT = heightAt(vB, texture2D(uTexture, vB).a);
   vec3 n = normalize(vec3(rT - lT, tT - bT, length(texelSize)));
-  float diffuse = clamp(dot(n, vec3(0.0, 0.0, 1.0)) + 0.7, 0.7, 1.0);
+  // Wider diffuse clamp than the original 0.7..1.0 — gives the surface
+  // shading more dynamic range so the mountain bumps in the heightfield
+  // actually read as light/shadow variation. Lower bound at 0.55 means
+  // valleys can go ~50% dim, peaks stay at full brightness.
+  float diffuse = clamp(dot(n, vec3(0.0, 0.0, 1.0)) + 0.7, 0.55, 1.0);
   vec3 col = R * mix(1.0, diffuse, uShading);
 
+  // Wet sheen: gate the specular highlight by the *interior-ness* of the
+  // pixel so the bright additive term only fires on saturated thick paint,
+  // never on the alpha ramp at edges. Same sqrt-heightfield signal as the
+  // normal calc, in the same sane bounded range. Interior gate runs in
+  // sqrt(T) space: gate 0 at sqrt(T) < 0.5 (T < 0.25, alpha ramp), gate 1
+  // at sqrt(T) > 1.5 (T > 2.25, solid interior).
+  float interior = smoothstep(0.5, 1.5, min(min(lT, rT), min(tT, bT)));
   vec3 lightDir = normalize(vec3(0.4, -0.4, 1.0));
   vec3 hVec = normalize(lightDir + vec3(0.0, 0.0, 1.0));
   float spec = pow(max(dot(n, hVec), 0.0), 60.0);
-  col += vec3(spec) * uSheen * a;
+  col += vec3(spec) * uSheen * a * interior;
 
   gl_FragColor = vec4(linearToSrgb(col), a);
 }
