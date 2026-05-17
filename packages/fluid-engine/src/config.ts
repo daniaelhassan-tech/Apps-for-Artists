@@ -52,6 +52,18 @@ export type FluidConfig = {
   // Non-Newtonian rheology (default 0 = pure Newtonian)
   SHEAR_THIN: number;
   YIELD_STRESS: number;
+  /**
+   * Alpha-weighted velocity drag. When > 0, the velocity field decays faster
+   * in pixels where paint thickness is high — thicker piles of paint resist
+   * being pushed around, mimicking heavy-body acrylic / Bingham-plastic feel
+   * without a full SPH solve. Applied during the knife-smear paint-canvas
+   * advection (where the local alpha is meaningful); has no effect on the
+   * velocity self-advection pass (paint thickness isn't sampled there).
+   *
+   * Recommended exploration range: 0–4. Above ~6 the knife stops moving
+   * paint at all in dense regions.
+   */
+  THICKNESS_DRAG: number;
 
   // ─── Particle pigment system ───
   /** Initial mass deposited per emitted particle. */
@@ -113,6 +125,7 @@ export const PAINT_CONFIG: FluidConfig = {
   SPLAT_FORCE: 2300,
   SHEAR_THIN: 0,
   YIELD_STRESS: 0,
+  THICKNESS_DRAG: 0,
 
   // Particle pigment — "loaded brush" defaults (lots of paint per stroke).
   SPLAT_INTENSITY: 1.6,

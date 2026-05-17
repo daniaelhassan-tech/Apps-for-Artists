@@ -275,6 +275,13 @@ uniform float dt;
 uniform float dissipation;
 uniform float uShearThin;
 uniform float uStickyAlpha; // 0 = standard advection (velocity), 1 = sticky (dye)
+// Alpha-weighted thickness drag. When > 0, the source's local alpha (thickness)
+// contributes additional drag — thicker piles of paint damp velocity faster,
+// approximating viscous-body / Bingham-plastic feel without a full SPH solve.
+// Sampled from the paint canvas itself when present in the pipeline (this
+// shader runs against both velocity and paint textures; for velocity self-
+// advection the alpha is 0 so this term is a no-op).
+uniform float uThicknessDrag;
 
 vec4 bilerpAW (sampler2D sam, vec2 uv, vec2 tsize) {
   vec2 st = uv / tsize - 0.5;
@@ -312,10 +319,16 @@ void main () {
     : vec3(0.0);
   vec4 result = mix(advected, vec4(stickyRgb, stickyA), uStickyAlpha);
 
-  // Shear-thinning: bonus drag at low local velocity (velocity-only).
+  // Shear-thinning: bonus drag at low local velocity (Bingham-plastic feel).
   float speed = length(velocityHere);
   float dragBoost = uShearThin * (1.0 - smoothstep(0.0, 200.0, speed));
-  float decay = 1.0 + (dissipation + dragBoost) * dt;
+  // Thickness drag: thicker paint locally damps velocity more. result.a here
+  // is alpha at the destination after the (possibly sticky) blend - for paint
+  // canvas advection this is the local thickness; for velocity self-advection
+  // result.a is 0 and the term is a no-op.
+  float thickness = clamp(result.a, 0.0, 4.0);
+  float thicknessBoost = uThicknessDrag * thickness;
+  float decay = 1.0 + (dissipation + dragBoost + thicknessBoost) * dt;
   gl_FragColor = result / decay;
 }
 `;

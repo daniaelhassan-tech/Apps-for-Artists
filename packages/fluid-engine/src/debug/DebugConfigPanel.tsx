@@ -63,6 +63,15 @@ const KNOBS: readonly KnobDef[] = [
   { key: 'VELOCITY_DISSIPATION', label: 'velocity dissipation', min: 0, max: 8, step: 0.1 },
   { key: 'PARTICLE_VELOCITY_GAIN', label: 'particle vel. gain', min: 0, max: 1, step: 0.01 },
   { key: 'KNIFE_SMEAR_GAIN', label: 'knife smear gain', min: 0, max: 2, step: 0.05 },
+  // ── Bingham / non-Newtonian rheology ──
+  // SHEAR_THIN: extra drag at low velocity; paint thickens when still.
+  // YIELD_STRESS: minimum force to push paint at all; small nudges do nothing.
+  // THICKNESS_DRAG: drag scales with local alpha (thickness) — thick paint
+  //   resists the knife. Strongest knob for "heavy-body acrylic" feel.
+  { key: 'SHEAR_THIN', label: 'shear thin', min: 0, max: 40, step: 0.5 },
+  { key: 'YIELD_STRESS', label: 'yield stress', min: 0, max: 800, step: 10 },
+  { key: 'THICKNESS_DRAG', label: 'thickness drag', min: 0, max: 8, step: 0.1 },
+  { key: 'CURL', label: 'curl (vorticity)', min: 0, max: 50, step: 0.5 },
   { key: 'MASS_DECAY', label: 'mass decay', min: 0.1, max: 4, step: 0.05 },
   { key: 'SPRITE_PX', label: 'sprite px', min: 2, max: 24, step: 1 },
   { key: 'OPACITY_K', label: 'opacity K', min: 0.2, max: 4, step: 0.05 },
