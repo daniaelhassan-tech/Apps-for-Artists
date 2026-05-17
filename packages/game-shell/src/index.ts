@@ -13,6 +13,7 @@ export {
   addDollopStamp,
   beginMix,
   clearDollops,
+  currentMixLinearRgb,
   finalizeMix,
   initialColorMatchState,
   mixInputsFromDollops,

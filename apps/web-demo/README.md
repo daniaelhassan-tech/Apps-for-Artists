@@ -1,4 +1,12 @@
-# Paint Fluid — web tuning harness
+# Paint Fluid — web tuning harness (DEPRECATED)
+
+> **Superseded by the in-game `DebugConfigPanel`.** Run `pnpm demo` and open
+> the resulting `apps/staging/website.html?dev=1`. The panel renders the live
+> shipped engine with the same slider knobs — no drift from the real shaders,
+> no separate re-implementation to keep in sync. The files in this folder
+> are kept for reference until the next cleanup pass.
+
+---
 
 A single self-contained HTML file (`index.html`) that runs the same fluid simulation as the React Native demo in [`apps/mobile/app/ultramarine/`](../mobile/app/ultramarine/), but in any browser. **Purpose: a fast iteration loop for tuning shader parameters without rebuilding native.**
 

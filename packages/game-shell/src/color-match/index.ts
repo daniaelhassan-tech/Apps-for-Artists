@@ -26,11 +26,14 @@
 import {
   deltaE2000,
   hexToLab,
+  hexToRgb,
   labToHex,
   pickRandomAchievableTarget,
   scoreFromDeltaE,
+  srgbToLinear,
   SubtractiveMixer,
   suggestHintForMix,
+  type LinearRGB,
   type MixInput,
   type RandomTarget,
 } from '@afa/color-engine';
@@ -91,6 +94,20 @@ export function mixInputsFromDollops(dollops: ReadonlyArray<ColorMatchDollop>): 
   return dollops
     .filter((d) => d.stamps > 0)
     .map((d) => ({ pigmentId: d.pigmentId, grams: d.stamps }));
+}
+
+/**
+ * Compute the analytical SubtractiveMixer truth color for the current dollops
+ * as a linear-RGB triple. Returns null when no dollops are present. Used by
+ * the renderer to feed `engine.setRecipeTargetK()` so the canvas can pull
+ * toward the analytical mix during knife strokes.
+ */
+export function currentMixLinearRgb(state: ColorMatchState): LinearRGB | null {
+  const inputs = mixInputsFromDollops(state.dollops);
+  if (inputs.length === 0) return null;
+  const lab = MIXER.mix(inputs);
+  const hex = labToHex(lab);
+  return srgbToLinear(hexToRgb(hex));
 }
 
 /** Render the dollops as a "PB15:0 60% · PR112 40%" parts string. */

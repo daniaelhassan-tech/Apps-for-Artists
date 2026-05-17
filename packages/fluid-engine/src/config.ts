@@ -52,6 +52,38 @@ export type FluidConfig = {
   // Non-Newtonian rheology (default 0 = pure Newtonian)
   SHEAR_THIN: number;
   YIELD_STRESS: number;
+  /**
+   * Alpha-weighted velocity drag. When > 0, the velocity field decays faster
+   * in pixels where paint thickness is high — thicker piles of paint resist
+   * being pushed around, mimicking heavy-body acrylic / Bingham-plastic feel
+   * without a full SPH solve. Applied during the knife-smear paint-canvas
+   * advection (where the local alpha is meaningful); has no effect on the
+   * velocity self-advection pass (paint thickness isn't sampled there).
+   *
+   * Recommended exploration range: 0–4. Above ~6 the knife stops moving
+   * paint at all in dense regions.
+   */
+  THICKNESS_DRAG: number;
+  /**
+   * Per-frame fraction by which painted pixels lerp their K toward an
+   * externally-set analytical truth color (`setRecipeTargetK`). Only applied
+   * during active knife smear — the brush stays a pure-pigment deposit.
+   *
+   * Effect: as the user drags the knife around with a recipe of multiple
+   * pigments, the visible canvas converges over time to the SubtractiveMixer
+   * truth color for that recipe. Drag long enough and the mix is
+   * indistinguishable from pressing "fully mix." Set 0 to disable.
+   *
+   * Recommended range: 0–0.15 per frame (≈ full convergence in 0.5–5s).
+   */
+  RECIPE_PULL: number;
+  /**
+   * Amplitude of the multi-scale value noise added to the surface heightfield
+   * used for shading and sheen. 0 disables (pure sqrt heightfield); ~0.4–0.6
+   * gives palette-knife "mountain" texture with peaks-and-valleys in dense
+   * piles. Amplitude scales with local thickness — thin films stay smooth.
+   */
+  HEIGHT_NOISE: number;
 
   // ─── Particle pigment system ───
   /** Initial mass deposited per emitted particle. */
@@ -110,15 +142,29 @@ export const PAINT_CONFIG: FluidConfig = {
   PRESSURE_ITERATIONS: 20,
   CURL: 0,
   SPLAT_RADIUS: 0.18,
-  SPLAT_FORCE: 2300,
+  // Stronger velocity injection per stroke — the higher force combined
+  // with the rheology preset (lower VELOCITY_DISSIPATION, yield gating)
+  // gives the knife real range to push paint around.
+  SPLAT_FORCE: 4500,
   SHEAR_THIN: 0,
   YIELD_STRESS: 0,
+  THICKNESS_DRAG: 0,
+  RECIPE_PULL: 0,
+  HEIGHT_NOISE: 0,
 
   // Particle pigment — "loaded brush" defaults (lots of paint per stroke).
-  SPLAT_INTENSITY: 1.6,
+  SPLAT_INTENSITY: 1.85,
   MAX_PARTICLES: 262144, // 512×512
   PARTICLES_PER_SPLAT: 256,
   SEGMENT_PARTICLES_PER_SUBSAMPLE: 72,
+  // Per-particle mass decay. `mass *= exp(-MASS_DECAY * dt)` each frame, so a
+  // particle's *lifetime* total deposit is bounded at `SPLAT_INTENSITY /
+  // MASS_DECAY`. Without this (decay = 0) every particle keeps dumping at
+  // full mass for its entire ring-buffer lifetime — meaning paint piles up
+  // in the same pixel for seconds after your finger left it. That's NOT
+  // conservation of mass; that's unbounded over-deposit.
+  // The CANVAS is the conservation buffer (purely additive, never decays).
+  // Each particle drops a finite load into the canvas and then sits inert.
   MASS_DECAY: 1.0,
   SPRITE_PX: 6,
   PARTICLE_VELOCITY_GAIN: 0.15,
@@ -142,3 +188,76 @@ export const PAINT_CONFIG: FluidConfig = {
   BRUSH_SHAPE: 1.0,
   EDGE_CLARITY: 1.0,
 };
+
+/**
+ * Phase of the painting experience. Drives which preset is layered on top of
+ * the base config:
+ *
+ *   - `mix`   — adding and mixing pigment. Damp the fluid sim so the visible
+ *               canvas reads as real pigment stacking (Beer-Lambert resolve
+ *               of accumulated K). Velocity coupling and knife smear are
+ *               near-zero; what you see is what the analytical SubtractiveMixer
+ *               would compute. This is the default.
+ *   - `play`  — after the user finishes mixing (canvas homogenized to the
+ *               truth color). Full fluid drama restored; new pigment emission
+ *               is gated off so the user is moving an already-mixed color
+ *               rather than depositing fresh pigment.
+ */
+export type Phase = 'mix' | 'play';
+
+/**
+ * Preset deltas applied on top of `PAINT_CONFIG` when the phase changes. Only
+ * the fluid-sim knobs that affect "visible drama vs. realistic stacking" are
+ * touched here; everything else inherits from the base config.
+ */
+export const MIX_PRESET: Partial<FluidConfig> = {
+  // Responsive baseline: every knob below sits in a range where the
+  // system is actively expressing physics, so slider tweaks visibly
+  // change the feel instead of getting absorbed into a damped regime.
+  // Previous tuning had VELOCITY_DISSIPATION=3.8 / SHEAR_THIN=11 /
+  // YIELD_STRESS=260 — velocity died in ~40ms and most strokes didn't
+  // clear the yield gate, so the engine was effectively muted.
+
+  // Particles ride velocity enough that SHEAR_THIN and THICKNESS_DRAG
+  // are visibly felt during normal painting. Stamps still land roughly
+  // where placed for the realistic-stacking read.
+  PARTICLE_VELOCITY_GAIN: 0.08,
+  // Knife smear with real range. Resistance comes from THICKNESS_DRAG
+  // and SHEAR_THIN, not from clamping the gain.
+  KNIFE_SMEAR_GAIN: 0.85,
+  // Modest dissipation: velocity persists long enough through a stroke
+  // that the knife builds real motion, decays fast enough that paint
+  // doesn't keep drifting after release.
+  VELOCITY_DISSIPATION: 1.6,
+  // Bingham-plastic feel, dialed responsive: paint thickens at low
+  // speed but the boost is moderate; only truly tiny nudges fail the
+  // yield gate; thick piles still resist meaningfully under the knife.
+  SHEAR_THIN: 4,
+  YIELD_STRESS: 80,
+  THICKNESS_DRAG: 1.3,
+  // Knife strokes pull the canvas toward the analytical SubtractiveMixer
+  // truth — the longer you mix with the knife, the closer you get to the
+  // true mix color, no need to press "fully mix" first.
+  RECIPE_PULL: 0.075,
+  // Heavy palette-knife mountain texture: thickness-scaled noise on the
+  // surface heightfield gives dense piles real peaks-and-valleys instead
+  // of a smooth dome. 2.75 is the user-picked impasto level — strong
+  // peaks-and-valleys without going fully chaotic. Thin edges stay clean
+  // because amplitude scales with sqrt(T).
+  HEIGHT_NOISE: 2.75,
+};
+
+export const PLAY_PRESET: Partial<FluidConfig> = {
+  // Full coupling: paint rides the fluid field.
+  PARTICLE_VELOCITY_GAIN: 0.15,
+  // Full smear so the user's gestures feel "wet".
+  KNIFE_SMEAR_GAIN: 1.0,
+  // Default-ish decay; long swirls survive a beat.
+  VELOCITY_DISSIPATION: 2.5,
+};
+
+/** Resolve the effective config for a given phase. Pure. */
+export function configForPhase(base: FluidConfig, phase: Phase): FluidConfig {
+  const preset = phase === 'mix' ? MIX_PRESET : PLAY_PRESET;
+  return { ...base, ...preset };
+}
