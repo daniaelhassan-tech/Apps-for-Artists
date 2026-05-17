@@ -102,15 +102,56 @@ export function describeHex(hex: string): string {
 
   if (C < 14) mods.push('muted');
 
-  // Warmth modifier — only marked when atypically shifted within the family.
-  if (family === 'red' || family === 'orange' || family === 'yellow') {
+  // Warmth modifier — bias-aware, per painter's tradition. "Warm" means
+  // the variant of the family that leans toward red/yellow/orange;
+  // "cool" leans toward green/blue/violet. Each family has its own
+  // warmth-axis direction; tilt is the signed hue offset from the
+  // family's center.
+  //
+  // Direction notes:
+  //   - red: tilt < 0 = toward magenta = COOL
+  //   - orange: tilt > 0 = toward yellow side, but pure orange is warm;
+  //             only flag "cool" when it leans well into yellow-green
+  //   - yellow: tilt > 0 = toward green = COOL ("lemon yellow"); tilt
+  //             negative would be toward orange but yellow leaning warm
+  //             reads as the family default, so no flag
+  //   - green: bi-directional — toward yellow (negative tilt) = WARM,
+  //            toward teal/blue (positive) = COOL
+  //   - teal: similar — toward green = warm, toward blue = cool
+  //   - blue: tilt > 0 = toward purple-red side = WARM
+  //   - indigo: bi-directional
+  //   - magenta: tilt < 0 = toward red = WARM
+  //   - brown / olive: a red-leaning brown is warm (burnt sienna,
+  //     mahogany); a yellow-leaning brown is cool (raw umber). The
+  //     prior code had this inverted — it labeled red-leaning brown
+  //     as "cool" because of a sign-direction bug. Fixed here.
+  if (family === 'red') {
     if (tilt < -18) mods.push('cool');
+  } else if (family === 'orange') {
+    if (tilt > 18) mods.push('cool');
+  } else if (family === 'yellow') {
+    if (tilt > 18) mods.push('cool');
+  } else if (family === 'green') {
+    if (tilt < -18) mods.push('warm');
+    else if (tilt > 18) mods.push('cool');
+  } else if (family === 'teal') {
+    if (tilt < -18) mods.push('warm');
+    else if (tilt > 18) mods.push('cool');
+  } else if (family === 'blue') {
+    if (tilt > 22) mods.push('warm');
   } else if (family === 'indigo') {
     if (tilt > 12) mods.push('warm');
     else if (tilt < -18) mods.push('cool');
-  } else if (family === 'blue') {
-    if (tilt > 22) mods.push('warm');
+  } else if (family === 'magenta') {
+    if (tilt < -18) mods.push('warm');
+  } else if (family === 'brown' || family === 'olive') {
+    // Brown/olive: red-leaning is warm (h < center), yellow-leaning is
+    // cool (h > center). Both families have center in the orange-yellow
+    // range, so this works for both.
+    if (tilt < -14) mods.push('warm');
+    else if (tilt > 14) mods.push('cool');
   } else {
+    // Fallback for any family not enumerated above (rose, etc.)
     if (tilt > 14) mods.push('warm');
     else if (tilt < -14) mods.push('cool');
   }

@@ -150,6 +150,40 @@ describe('describeHex', () => {
       expect(/\b(brown|olive)\b/.test(desc)).toBe(true);
     }
   });
+
+  test('red-leaning browns are WARM (not cool)', () => {
+    // User-flagged case: a 5×PG7 + 4×PR122 + 3×PR112 complementary mute
+    // mixes to something like #4A2B30 — dark muted reddish-brown. The
+    // old code labeled this "deep muted cool brown" because of a sign-
+    // direction bug in the warmth modifier. A red-leaning brown is warm
+    // to painters (burnt sienna, mahogany, van dyke brown territory).
+    for (const hex of ['#4A2B30', '#3D1F1A', '#5C2A1E']) {
+      const desc = describeHex(hex);
+      expect(desc).not.toMatch(/\bcool\b/);
+    }
+  });
+
+  test('yellow-leaning browns are COOL (not warm)', () => {
+    // Raw-umber-ish / olive-leaning browns (h around 60-80°). The hue
+    // angle puts these in "yellow" family which then re-classifies to
+    // "olive" via the C<30, L<50 rule. A yellow/green-leaning brown
+    // should be cool, never warm.
+    for (const hex of ['#4A4515', '#3E3A18']) {
+      const desc = describeHex(hex);
+      expect(desc).not.toMatch(/\bwarm\b/);
+    }
+  });
+
+  test('cool yellow / lemon (toward green) reads as cool', () => {
+    // Pale lemon-yellow with slight green tilt should be "cool" yellow,
+    // not "warm" yellow (warm yellow leans toward orange/red).
+    // #E7E055 — pale chartreuse-leaning yellow.
+    expect(describeHex('#E7E055')).toMatch(/cool|yellow/);
+    // The OLD bug: this used to label as "cool yellow" when leaning
+    // ORANGE (warm direction). Now it should only fire "cool" when
+    // genuinely leaning green.
+    expect(describeHex('#F2C040')).not.toMatch(/\bcool\b/); // warm yellow leaning orange
+  });
 });
 
 describe('suggestHint (legacy heuristic — kept as fallback)', () => {
