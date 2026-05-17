@@ -113,6 +113,28 @@ pnpm -F mobile android                # Build + run on connected Android device
 ## Build scripts (use these — don't re-derive)
 
 - **`pnpm demo`** (`scripts/build-demo.mjs`) — "build a demo off main." Produces `apps/staging/website.html` and starts the Expo Go dev server tagged to `forebuilder/ultramarine`. Re-invoking `pnpm demo` kills the prior dev server and replaces it. Trigger when the user says any of: "build a demo," "build a preview off main," "run the staging demo," "show me main," "what does main look like right now," "rebuild the demo."
-- **`pnpm staging`** (`scripts/build-staging.mjs`) — "build the app to staging." Triggers `eas build --platform android --profile preview` against the `forebuilder/ultramarine` project, producing the APK for Play Store internal-track review. Trigger when the user says any of: "build to staging," "build the APK," "build for Play Store internal," "ship to internal track," "build the production candidate."
+- **`pnpm staging`** (`scripts/build-staging.mjs`) — "build the app and ship it." Runs the full release cycle end-to-end: EAS cloud build (production profile, AAB) → `eas submit` to Play **internal** testing track → promote the same AAB to Play **closed** testing (alpha) track → push auto-generated release notes to both tracks. Trigger when the user says any of: "build to staging," "build the APK," "build the updated APK and push to store," "build for Play Store internal," "ship to internal track," "build the production candidate." Closed testing also gets the build so the 14-day / 12-tester pre-production clock keeps running automatically.
 
 Always run `pnpm demo` first and confirm the verification checklist passes before running `pnpm staging`.
+
+### Prerequisites for `pnpm staging`
+
+- `eas` CLI logged into an account with access to `forebuilder/ultramarine`.
+- `gh` CLI authenticated (release notes are drafted from PR titles merged to main).
+- `GOOGLE_SERVICE_ACCOUNT_KEY_PATH` env var pointing to a Google Play API service account JSON (Release Manager role on the app). Add to your shell config:
+  ```
+  export GOOGLE_SERVICE_ACCOUNT_KEY_PATH=~/.config/eas/play-ultramarine.json
+  ```
+
+### Release notes source for `pnpm staging`
+
+- Default: `scripts/generate-release-notes.mjs` drafts notes from the last 15 merged PRs to main (filtered to feat/fix/perf/refactor titles, capped at 500 chars per Play's per-locale limit).
+- Override: create `RELEASE_NOTES.md` at repo root with the exact text you want. The script uses it verbatim if present.
+
+### Helper scripts in `scripts/`
+
+- `scripts/update-play-release-notes.mjs` — pushes release notes to a Play track release (used post-submit to attach notes to the internal-track release that `eas submit` creates).
+- `scripts/promote-to-track.mjs` — copies a versionCode (same AAB) onto a different Play track. Used to promote internal→alpha.
+- `scripts/generate-release-notes.mjs` — drafts release notes from merged PR titles.
+
+All three are pure Node (no npm deps); each authenticates against the Android Publisher API via a JWT signed with the service account's RSA key. Safe to invoke standalone if you ever need to re-push notes or re-promote without rebuilding.
