@@ -105,8 +105,18 @@ function findMoves(targetHex: string, mixedHex: string, tier: SkillTier): Axis[]
   const Cm = Math.hypot(m.a, m.b);
   const dC = Ct - Cm; // >0 → target is more saturated
 
+  // Over-tinted detection: when the mix is BOTH lighter AND less saturated
+  // than the target by significant margins, the player has used too much
+  // white. Suggesting "darken with burnt umber" here is wrong — it would
+  // muddy the mix, not match it. The correct advice is "pull back the
+  // white" (equivalently: more chromatic pigment). Test case the user
+  // flagged: cool rose target (4× white + 1× magenta) vs over-tinted mix
+  // (9× white + 1× magenta) — value-darker math says "add umber/blue"
+  // but the actual fix is more magenta or less white.
+  const isOverTinted = dL < 0 && dC > CHROMA_HIGH_THRESHOLD;
+
   const moves: Axis[] = [];
-  if (Math.abs(dL) > L_AXIS_THRESHOLD) {
+  if (Math.abs(dL) > L_AXIS_THRESHOLD && !isOverTinted) {
     moves.push(
       dL > 0
         ? { kind: 'value-lighter', mag: Math.abs(dL) * L_AXIS_PRIORITY_WEIGHT }
@@ -127,15 +137,19 @@ function findMoves(targetHex: string, mixedHex: string, tier: SkillTier): Axis[]
         : { kind: 'hue-greener', mag: Math.abs(da) },
     );
   }
-  // Chroma hints are hidden from beginners — they can't act on them yet.
-  if (tier !== 'beginner') {
-    if (dC < CHROMA_LOW_THRESHOLD) {
-      // mix is more saturated than target → mute it
-      moves.push({ kind: 'tone-muted', mag: Math.abs(dC) });
-    } else if (dC > CHROMA_HIGH_THRESHOLD) {
-      // mix is more gray than target → saturate it
-      moves.push({ kind: 'tone-saturated', mag: Math.abs(dC) });
-    }
+  // tone-saturated ("pull back the white") is available to all tiers
+  // because over-tinting is the single most common beginner mistake and
+  // they can act on this without needing the complementary-color concept.
+  // When the over-tinted case is detected, boost the magnitude with the
+  // value-axis contribution so this move dominates the sort.
+  if (dC > CHROMA_HIGH_THRESHOLD) {
+    const mag = isOverTinted ? Math.abs(dL) * L_AXIS_PRIORITY_WEIGHT + Math.abs(dC) : Math.abs(dC);
+    moves.push({ kind: 'tone-saturated', mag });
+  }
+  // tone-muted (over-saturated mix → add complement) stays gated to
+  // intermediate+ because acting on it requires complementary-color logic.
+  if (tier !== 'beginner' && dC < CHROMA_LOW_THRESHOLD) {
+    moves.push({ kind: 'tone-muted', mag: Math.abs(dC) });
   }
   moves.sort((a, b) => b.mag - a.mag);
   return moves;

@@ -94,15 +94,48 @@ describe('feedbackFor — axes', () => {
     expect(fb.text.length).toBeGreaterThan(0);
   });
 
-  it('chroma hints are hidden in beginner tier', () => {
-    // Target is somewhat saturated, mix is gray — chroma delta is the
-    // only thing different in pure-value terms. In beginner tier, the
-    // generator falls back to praise rather than emit chroma copy.
-    const fb = feedbackFor(70, '#aa3333', '#aaaaaa', { mixesCompleted: 5, lastZenIndex: null });
-    // The mix and target may differ in L too — but if the L axis fires,
-    // we'd get a value hint, not chroma. Either way, beginner never gets
-    // the tone-muted/tone-saturated wording.
-    expect(fb.text.toLowerCase()).not.toMatch(/saturat|mute|milk/);
+  it('beginner does NOT see tone-muted hints (over-saturated case)', () => {
+    // Target is near-gray, mix is saturated red → mix is OVER-saturated.
+    // The fix is "add the complement" which a beginner can't act on, so
+    // we keep that copy gated to intermediate+.
+    const fb = feedbackFor(60, '#999999', '#cc4444', { mixesCompleted: 5, lastZenIndex: null });
+    expect(fb.text.toLowerCase()).not.toMatch(/mute|complement/);
+  });
+
+  it('beginner DOES see tone-saturated hints (over-tinted case)', () => {
+    // Target is a saturated rose, mix is a very pale (over-white-tinted)
+    // version of the same hue. The right advice is "pull back the white" —
+    // not "add a darkening pigment" (which would muddy it). This hint is
+    // available at all skill tiers because over-tinting is the single most
+    // common beginner mistake.
+    const fb = feedbackFor(70, '#C0508A', '#E5B8CC', { mixesCompleted: 1, lastZenIndex: null });
+    expect(fb.axis).toBe('tone');
+    expect(fb.text.toLowerCase()).toMatch(/white|saturat|pull/);
+    // And critically, it does NOT say "darken" or name a darkening pigment
+    // — that would be the wrong advice for over-tinting.
+    expect(fb.text.toLowerCase()).not.toMatch(/burnt umber|blue|darken/);
+  });
+});
+
+// ─── Cool rose (over-tinted) test case ─────────────────────────────────────
+
+describe('feedbackFor — cool rose over-tinted case', () => {
+  // Real player scenario: target is "cool rose" (4× Titanium White +
+  // 1× Quinacridone Magenta), player mixes 9× white + 1× magenta.
+  // Computed mixed hexes from the engine, hard-coded here so the test
+  // doesn't need to import the mixer.
+  const TARGET_HEX = '#C0508A'; // approximate "cool rose" appearance
+  const OVER_TINTED_MIX_HEX = '#E5B8CC'; // 9:1 over-tinted version
+
+  it('flags the issue as tone (too much white), not value (needs darkening)', () => {
+    for (const tier of [3, 30, 80]) {
+      const fb = feedbackFor(75, TARGET_HEX, OVER_TINTED_MIX_HEX, {
+        mixesCompleted: tier,
+        lastZenIndex: null,
+      });
+      expect(fb.axis).toBe('tone');
+      expect(fb.text.toLowerCase()).toMatch(/white|saturat|pull/);
+    }
   });
 });
 
