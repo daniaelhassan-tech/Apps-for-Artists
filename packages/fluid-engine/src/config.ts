@@ -142,3 +142,49 @@ export const PAINT_CONFIG: FluidConfig = {
   BRUSH_SHAPE: 1.0,
   EDGE_CLARITY: 1.0,
 };
+
+/**
+ * Phase of the painting experience. Drives which preset is layered on top of
+ * the base config:
+ *
+ *   - `mix`   — adding and mixing pigment. Damp the fluid sim so the visible
+ *               canvas reads as real pigment stacking (Beer-Lambert resolve
+ *               of accumulated K). Velocity coupling and knife smear are
+ *               near-zero; what you see is what the analytical SubtractiveMixer
+ *               would compute. This is the default.
+ *   - `play`  — after the user finishes mixing (canvas homogenized to the
+ *               truth color). Full fluid drama restored; new pigment emission
+ *               is gated off so the user is moving an already-mixed color
+ *               rather than depositing fresh pigment.
+ */
+export type Phase = 'mix' | 'play';
+
+/**
+ * Preset deltas applied on top of `PAINT_CONFIG` when the phase changes. Only
+ * the fluid-sim knobs that affect "visible drama vs. realistic stacking" are
+ * touched here; everything else inherits from the base config.
+ */
+export const MIX_PRESET: Partial<FluidConfig> = {
+  // Particles stamp where placed — no drift even during fast strokes.
+  PARTICLE_VELOCITY_GAIN: 0.0,
+  // Knife still blends K-accumulation locally, but doesn't drag the canvas
+  // across the screen.
+  KNIFE_SMEAR_GAIN: 0.15,
+  // Residual velocity decays quickly so the canvas doesn't keep swirling.
+  VELOCITY_DISSIPATION: 5.0,
+};
+
+export const PLAY_PRESET: Partial<FluidConfig> = {
+  // Full coupling: paint rides the fluid field.
+  PARTICLE_VELOCITY_GAIN: 0.15,
+  // Full smear so the user's gestures feel "wet".
+  KNIFE_SMEAR_GAIN: 1.0,
+  // Default-ish decay; long swirls survive a beat.
+  VELOCITY_DISSIPATION: 2.5,
+};
+
+/** Resolve the effective config for a given phase. Pure. */
+export function configForPhase(base: FluidConfig, phase: Phase): FluidConfig {
+  const preset = phase === 'mix' ? MIX_PRESET : PLAY_PRESET;
+  return { ...base, ...preset };
+}

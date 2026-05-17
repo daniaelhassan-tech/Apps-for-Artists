@@ -30,7 +30,8 @@
  * accumulated in state.dollops. The fluid sim is the visual surface.
  */
 
-import { FluidCanvas, type FluidEngineHandle } from '@afa/fluid-engine';
+import { hexToRgb, srgbToLinear } from '@afa/color-engine';
+import { DebugConfigPanel, FluidCanvas, type FluidEngineHandle } from '@afa/fluid-engine';
 import {
   addDollopStamp,
   beginMix,
@@ -69,10 +70,14 @@ const KnifeImage = require('../../../packages/UI-assets/PaletteKnife.png');
 
 // ─── Tuning knobs ──────────────────────────────────────────────────────────
 
-const STIR_DURATION_MS = 1000; // bumped from 1300 — feels snappier
-const STIR_TICKS = 26;
-const STIR_TICK_MS = Math.round(STIR_DURATION_MS / STIR_TICKS);
-const STIR_VELOCITY = 0.08; // bumped from 0.02 — 4× per-tick injection
+/**
+ * Beat between "fully mix" press and the homogenize → reveal. Long enough for
+ * the user to register the transition; short enough that it doesn't feel like
+ * waiting. The engine's `mix` preset means there's no dramatic stir to fill
+ * this time — it's just a calm "settling" moment before the truth color snaps
+ * across the canvas.
+ */
+const MIX_SETTLE_MS = 450;
 
 // Per-pointer-event deltas in normalized space are tiny (~0.005-0.02).
 // We multiply them when the user is in knife mode so the smear feels
@@ -89,7 +94,7 @@ export function ColorMatchScreen({
 }: GameModeProps<ColorMatchState, ColorMatchScore>) {
   const engineRef = useRef<FluidEngineHandle>(null);
   const pigmentIdsRef = useRef<Map<string, number>>(new Map());
-  const stirTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const mixTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const canvasDimsRef = useRef({ width: 1, height: 1 });
   const prevRef = useRef<{ x: number; y: number; has: boolean }>({ x: 0, y: 0, has: false });
 
@@ -98,6 +103,10 @@ export function ColorMatchScreen({
 
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [tool, setTool] = useState<ColorMatchTool>('brush');
+  // Surfaces the engine handle to the dev panel once the canvas is ready.
+  // engineRef stays the source of truth for hot paths; this is a re-render
+  // trigger so <DebugConfigPanel> mounts with a non-null engine prop.
+  const [engineHandle, setEngineHandle] = useState<FluidEngineHandle | null>(null);
 
   const selectedRef = useRef(selectedIdx);
   selectedRef.current = selectedIdx;
@@ -131,6 +140,23 @@ export function ColorMatchScreen({
     const map = new Map<string, number>();
     for (const swatch of PALETTE) map.set(swatch.id, engine.registerPigment(swatch.color));
     pigmentIdsRef.current = map;
+    setEngineHandle(engine);
+  }, []);
+
+  // Dev-panel: re-trigger a homogenize against the currently-mixed swatched
+  // hex if one exists. Useful for A/B comparing tweak settings without
+  // pressing "fully mix" again.
+  const onDebugHomogenize = useCallback(() => {
+    const engine = engineRef.current;
+    const hex = stateRef.current.swatchedHex;
+    if (engine == null || hex == null) return;
+    const lin = srgbToLinear(hexToRgb(hex));
+    const EPS = 0.005;
+    engine.homogenize([
+      -Math.log(Math.max(EPS, lin.r)),
+      -Math.log(Math.max(EPS, lin.g)),
+      -Math.log(Math.max(EPS, lin.b)),
+    ]);
   }, []);
 
   useEffect(() => {
@@ -141,8 +167,8 @@ export function ColorMatchScreen({
 
   useEffect(() => {
     return () => {
-      stirTimersRef.current.forEach((t) => clearTimeout(t));
-      stirTimersRef.current = [];
+      mixTimersRef.current.forEach((t) => clearTimeout(t));
+      mixTimersRef.current = [];
     };
   }, []);
 
@@ -155,9 +181,13 @@ export function ColorMatchScreen({
     (xN: number, yN: number, hasPrev: boolean) => {
       const engine = engineRef.current;
       if (engine == null) return;
-      if (toolRef.current === 'knife') {
-        // Velocity-only smear with amplified delta — engine flips into
-        // knife mode and advects the paint canvas next step().
+      const inPlayPhase = stateRef.current.phase === 'revealed';
+      // In play phase OR knife mode, route to a velocity-only smear with
+      // amplified delta — the engine flips into knife mode and advects the
+      // paint canvas next step(). Play phase additionally has pigment
+      // emission off at the engine level, so even a brush gesture would be
+      // a no-op deposit — we route to smear here for the bigger delta.
+      if (inPlayPhase || toolRef.current === 'knife') {
         const prev = prevRef.current;
         const dx = hasPrev ? (xN - prev.x) * KNIFE_SMEAR_GAIN_UI : 0;
         const dy = hasPrev ? (yN - prev.y) * KNIFE_SMEAR_GAIN_UI : 0;
@@ -184,7 +214,8 @@ export function ColorMatchScreen({
         .runOnJS(true)
         .minDistance(0)
         .onBegin((e) => {
-          if (stateRef.current.phase !== 'placing') return;
+          const ph = stateRef.current.phase;
+          if (ph !== 'placing' && ph !== 'revealed') return;
           fadeToast();
           const { width, height } = canvasDimsRef.current;
           const xN = e.x / width;
@@ -193,7 +224,8 @@ export function ColorMatchScreen({
           handleDeposit(xN, yN, false);
         })
         .onUpdate((e) => {
-          if (stateRef.current.phase !== 'placing') return;
+          const ph = stateRef.current.phase;
+          if (ph !== 'placing' && ph !== 'revealed') return;
           const { width, height } = canvasDimsRef.current;
           const xN = e.x / width;
           const yN = e.y / height;
@@ -222,54 +254,63 @@ export function ColorMatchScreen({
     onStateChange(beginMix(stateRef.current));
 
     const engine = engineRef.current;
-    stirTimersRef.current.forEach((t) => clearTimeout(t));
-    stirTimersRef.current = [];
-    if (engine != null) {
-      for (let i = 0; i < STIR_TICKS; i++) {
-        stirTimersRef.current.push(
-          setTimeout(() => {
-            const t = i / STIR_TICKS;
-            const ang = t * Math.PI * 4;
-            const r = 0.25 * (1 - 0.3 * t);
-            const cx = 0.5 + Math.cos(ang) * r;
-            const cy = 0.5 + Math.sin(ang) * r;
-            const tang = ang + Math.PI / 2;
-            const dx = Math.cos(tang) * STIR_VELOCITY;
-            const dy = Math.sin(tang) * STIR_VELOCITY;
-            engine.splat({ x: cx, y: cy, dx, dy, color: { r: 0, g: 0, b: 0 } }, false);
-          }, i * STIR_TICK_MS),
-        );
-      }
-    }
+    mixTimersRef.current.forEach((t) => clearTimeout(t));
+    mixTimersRef.current = [];
 
-    stirTimersRef.current.push(
+    // Beat of "settling" before the homogenize snaps the canvas to truth.
+    // No stir spiral — the engine is in `mix` phase with velocity coupling
+    // near zero, so we want calm, not drama. The homogenize is the moment.
+    mixTimersRef.current.push(
       setTimeout(() => {
-        onStateChange(finalizeMix(stateRef.current));
-      }, STIR_DURATION_MS),
+        // Compute the truth color from the analytical mixer's swatched hex
+        // and convert to per-channel absorption K = -log(linear).
+        const nextState = finalizeMix(stateRef.current);
+        if (engine != null && nextState.swatchedHex != null) {
+          const lin = srgbToLinear(hexToRgb(nextState.swatchedHex));
+          const EPS = 0.005;
+          const Kr = -Math.log(Math.max(EPS, lin.r));
+          const Kg = -Math.log(Math.max(EPS, lin.g));
+          const Kb = -Math.log(Math.max(EPS, lin.b));
+          engine.homogenize([Kr, Kg, Kb]);
+          // Enter play phase: full fluid drama, no fresh pigment emission.
+          engine.setPhase('play');
+          engine.setPigmentEmission(false);
+          engine.clearVelocity();
+        }
+        onStateChange(nextState);
+      }, MIX_SETTLE_MS),
     );
   }, [onStateChange]);
 
+  const resetEngineToMix = useCallback(() => {
+    const engine = engineRef.current;
+    if (engine == null) return;
+    engine.clear();
+    engine.setPhase('mix');
+    engine.setPigmentEmission(true);
+  }, []);
+
   const onNewTarget = useCallback(() => {
-    stirTimersRef.current.forEach((t) => clearTimeout(t));
-    stirTimersRef.current = [];
-    engineRef.current?.clear();
+    mixTimersRef.current.forEach((t) => clearTimeout(t));
+    mixTimersRef.current = [];
+    resetEngineToMix();
     setTool('brush');
     onStateChange(newTarget(stateRef.current, Math.floor(Math.random() * 0x7fff_ffff)));
-  }, [onStateChange]);
+  }, [onStateChange, resetEngineToMix]);
 
   const onTryAgain = useCallback(() => {
-    stirTimersRef.current.forEach((t) => clearTimeout(t));
-    stirTimersRef.current = [];
-    engineRef.current?.clear();
+    mixTimersRef.current.forEach((t) => clearTimeout(t));
+    mixTimersRef.current = [];
+    resetEngineToMix();
     setTool('brush');
     onStateChange(tryAgain(stateRef.current));
-  }, [onStateChange]);
+  }, [onStateChange, resetEngineToMix]);
 
   const onClear = useCallback(() => {
-    engineRef.current?.clear();
+    resetEngineToMix();
     setTool('brush');
     onStateChange(clearDollops(stateRef.current));
-  }, [onStateChange]);
+  }, [onStateChange, resetEngineToMix]);
 
   const onToggleRecipe = useCallback(() => {
     onStateChange(toggleShowRecipe(stateRef.current));
@@ -282,7 +323,12 @@ export function ColorMatchScreen({
       <View style={styles.canvasFull} onLayout={onCanvasLayout}>
         <GestureDetector gesture={pan}>
           <View style={styles.canvasFill}>
-            <FluidCanvas ref={engineRef} onReady={onEngineReady} style={styles.canvasFill} />
+            <FluidCanvas
+              ref={engineRef}
+              onReady={onEngineReady}
+              phase={state.phase === 'revealed' ? 'play' : 'mix'}
+              style={styles.canvasFill}
+            />
           </View>
         </GestureDetector>
 
@@ -344,6 +390,12 @@ export function ColorMatchScreen({
         onPickPigment={onPickPigment}
         onToggleKnife={onToggleKnife}
         onFullyMix={onFullyMix}
+      />
+
+      <DebugConfigPanel
+        engine={engineHandle}
+        phase={state.phase === 'revealed' ? 'play' : 'mix'}
+        onRequestHomogenize={onDebugHomogenize}
       />
     </View>
   );
@@ -408,6 +460,7 @@ function RevealOverlay({
         </View>
       </View>
       {state.hint != null && <Text style={styles.hintText}>{state.hint}</Text>}
+      <Text style={styles.playHint}>swish the mix — drag to push the wet paint.</Text>
       <View style={styles.revealActionsRow}>
         <Pressable onPress={onToggleRecipe} style={styles.recipeToggle}>
           <Text style={styles.recipeToggleText}>
@@ -691,6 +744,12 @@ const styles = StyleSheet.create({
   },
   revealScoreBlock: { alignItems: 'flex-end' },
   hintText: { fontSize: 13, color: 'rgba(28,28,26,0.8)', fontStyle: 'italic' },
+  playHint: {
+    fontSize: 11,
+    color: 'rgba(28,28,26,0.55)',
+    fontStyle: 'italic',
+    marginTop: -4,
+  },
   revealActionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   recipeToggle: { paddingVertical: 4 },
   recipeToggleText: { fontSize: 12, color: '#3a5a8a', textDecorationLine: 'underline' },

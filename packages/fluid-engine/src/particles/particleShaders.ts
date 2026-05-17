@@ -160,6 +160,31 @@ void main () {
 `;
 
 /**
+ * Homogenize pass for the persistent paint canvas.
+ *
+ * Called after "fully mix" to snap every painted pixel's accumulated
+ * `(K * w, w)` to `(targetK * w, w)`. Beer-Lambert resolve then produces the
+ * analytical truth color uniformly across the painted region. Pixels that
+ * haven't been painted (alpha ≈ 0) are passed through untouched so background
+ * stays clean. Thickness `w` is preserved so the visual mass / opacity of the
+ * deposit doesn't change — only the color it resolves to.
+ */
+export const homogenizePaintShader = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uSource;
+uniform vec3 uTargetK;
+void main () {
+  vec4 src = texture2D(uSource, vUv);
+  if (src.a < 1e-4) {
+    gl_FragColor = vec4(0.0);
+    return;
+  }
+  gl_FragColor = vec4(uTargetK * src.a, src.a);
+}
+`;
+
+/**
  * Display pass for the persistent paint canvas.
  *
  * Reads (absR, absG, absB, thickness) and computes:

@@ -6,6 +6,8 @@
  * It knows nothing about palettes, target colors, scoring, or game state.
  */
 
+import type { FluidConfig, Phase } from './config';
+
 export type SplatInput = {
   /** Normalized 0..1 x position, origin top-left (RN gesture-handler convention). */
   x: number;
@@ -108,6 +110,37 @@ export interface FluidEngineHandle {
 
   /** Zero the velocity field. Call on pointer-up so paint stops dead. */
   clearVelocity(): void;
+
+  /**
+   * Merge a partial config into the live config. Mutates in place, so the
+   * change takes effect on the next frame without remounting the canvas.
+   * Used by the dev panel for live tweaking and by `setPhase` internally.
+   */
+  updateConfig(partial: Partial<FluidConfig>): void;
+
+  /**
+   * Switch the fluid-sim "phase" — `mix` damps velocity coupling and knife
+   * smear so the canvas reads as realistic pigment stacking; `play` restores
+   * full fluid drama for swishing an already-mixed color around. The mode
+   * uses this on the fully-mix → reveal transition.
+   */
+  setPhase(phase: Phase): void;
+
+  /**
+   * Toggle whether brush splats deposit new pigment. When off, gestures still
+   * inject velocity (paint moves) but no fresh K is added — used during the
+   * play phase so the user can swish the homogenized mix without re-painting.
+   */
+  setPigmentEmission(enabled: boolean): void;
+
+  /**
+   * Snap every painted pixel of the persistent canvas to a uniform absorption
+   * coefficient `targetK = [-log(R), -log(G), -log(B)]` from a linear-RGB
+   * truth color. The Beer-Lambert resolve then produces the analytical mixer
+   * color uniformly across the painted region. Used on "fully mix" to align
+   * the visible canvas with the SubtractiveMixer truth.
+   */
+  homogenize(targetK: readonly [number, number, number]): void;
 
   /** Snapshot of WebGL caps + framebuffer sizes for diagnostics overlays. */
   diagnostics(): DiagnosticReport;

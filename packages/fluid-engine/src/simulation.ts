@@ -33,10 +33,10 @@
  * Velocity solver ported from PavelDoGreat/WebGL-Fluid-Simulation (MIT, 2017).
  */
 
-import { PAINT_CONFIG, type FluidConfig } from './config';
+import { configForPhase, PAINT_CONFIG, type FluidConfig, type Phase } from './config';
 import { ParticleSystem } from './particles/ParticleSystem';
 import { PigmentRegistry, type LinearRGB } from './particles/PigmentRegistry';
-import { depositionDisplayShader } from './particles/particleShaders';
+import { depositionDisplayShader, homogenizePaintShader } from './particles/particleShaders';
 import {
   advectionShader,
   baseVertexShader,
@@ -71,7 +71,19 @@ export type { DiagnosticReport, SplatInput as Splat } from './types';
 export class FluidSimulation {
   private readonly gl: GL;
   private readonly caps: WebGLCaps;
+  /**
+   * Mutable config. Mutated in place (rather than reassigned) so existing
+   * captured references — including `this.particles`'s closure — keep reading
+   * the live values without re-plumbing. Use `updateConfig()` or `setPhase()`
+   * to change knobs at runtime.
+   */
   private readonly config: FluidConfig;
+  /**
+   * When false, brush/segment splat emission is suppressed (velocity is still
+   * injected). Lets the mode keep gestures interactive after "fully mix"
+   * without depositing fresh pigment on the homogenized canvas.
+   */
+  private pigmentEmissionEnabled = true;
 
   /** Persistent paint canvas: accumulates (K*T, T) from particles. Optional advection during knife strokes. */
   private paint!: DoubleFBO;
@@ -94,6 +106,8 @@ export class FluidSimulation {
   private gradientSubtractProgram!: ProgramHandle;
   /** Beer-Lambert resolve of the paint canvas. */
   private displayProgram!: ProgramHandle;
+  /** Homogenize: snap every painted pixel's K to a target K. */
+  private homogenizeProgram!: ProgramHandle;
 
   private registry = new PigmentRegistry();
   private particles!: ParticleSystem;
@@ -116,7 +130,9 @@ export class FluidSimulation {
 
   constructor(gl: GL, config: FluidConfig = PAINT_CONFIG) {
     this.gl = gl;
-    this.config = config;
+    // Defensive copy: caller's config object isn't aliased, and our in-place
+    // updates (updateConfig / setPhase) don't bleed back to the caller.
+    this.config = { ...config };
     this.caps = probeWebGLCaps(gl);
 
     if (this.caps.formatRGBA == null) {
@@ -180,6 +196,7 @@ export class FluidSimulation {
     const fsPress = compileShader(gl, gl.FRAGMENT_SHADER, pressureShader);
     const fsGrad = compileShader(gl, gl.FRAGMENT_SHADER, gradientSubtractShader);
     const fsDisplay = compileShader(gl, gl.FRAGMENT_SHADER, depositionDisplayShader);
+    const fsHomogenize = compileShader(gl, gl.FRAGMENT_SHADER, homogenizePaintShader);
 
     this.clearProgram = createProgram(gl, vs, fsClear);
     this.splatProgram = createProgram(gl, vs, fsSplat);
@@ -190,6 +207,7 @@ export class FluidSimulation {
     this.pressureProgram = createProgram(gl, vs, fsPress);
     this.gradientSubtractProgram = createProgram(gl, vs, fsGrad);
     this.displayProgram = createProgram(gl, vs, fsDisplay);
+    this.homogenizeProgram = createProgram(gl, vs, fsHomogenize);
   }
 
   private initFramebuffers(): void {
@@ -283,7 +301,7 @@ export class FluidSimulation {
   splat(s: SplatInput, addDye: boolean = true): void {
     if (this.initialFailureReason != null) return;
     this.injectVelocity(s, /*isKnife*/ !addDye);
-    if (!addDye) {
+    if (!addDye || !this.pigmentEmissionEnabled) {
       this.knifeSmearPending = true;
       return;
     }
@@ -308,12 +326,61 @@ export class FluidSimulation {
       color: { r: 0, g: 0, b: 0 },
     };
     this.injectVelocity(synthetic, /*isKnife*/ !addDye);
-    if (!addDye) {
+    if (!addDye || !this.pigmentEmissionEnabled) {
+      // In play phase (emission off), brush gestures behave like knife: paint
+      // advects with velocity instead of having fresh pigment deposited.
       this.knifeSmearPending = true;
       return;
     }
     const count = s.count ?? this.config.PARTICLES_PER_SPLAT;
     this.emitParticlesAt(synthetic, s.pigmentId, /*isKnife*/ false, count);
+  }
+
+  /**
+   * Merge a partial config into the live config. Mutates `this.config` in
+   * place so existing captured references (notably `this.particles`) see the
+   * new values on the next frame. Use this from the React layer when the
+   * `config` prop changes, or from a dev panel for live tweaking.
+   */
+  updateConfig(partial: Partial<FluidConfig>): void {
+    Object.assign(this.config, partial);
+  }
+
+  /**
+   * Switch fluid-sim behavior between `mix` (realistic stacking, damped
+   * velocity coupling) and `play` (full fluid drama on an already-mixed
+   * canvas). Implemented as a config merge — see `configForPhase()`.
+   */
+  setPhase(phase: Phase): void {
+    const next = configForPhase(this.config, phase);
+    Object.assign(this.config, next);
+  }
+
+  /**
+   * Toggle whether brush/segment splats deposit new pigment. Velocity is
+   * still injected when emission is off, so gestures keep moving paint —
+   * what changes is that no fresh K is added on top of the existing canvas.
+   */
+  setPigmentEmission(enabled: boolean): void {
+    this.pigmentEmissionEnabled = enabled;
+  }
+
+  /**
+   * Snap every painted pixel of the persistent paint canvas to a uniform
+   * absorption coefficient `targetK`. Thickness (alpha) is preserved, so
+   * the deposit looks the same shape and density — only the resolved color
+   * changes. Used after "fully mix" so the visible canvas matches the
+   * analytical mixer truth.
+   */
+  homogenize(targetK: readonly [number, number, number]): void {
+    if (this.initialFailureReason != null) return;
+    const gl = this.gl;
+    gl.disable(gl.BLEND);
+    this.homogenizeProgram.bind();
+    gl.uniform1i(this.homogenizeProgram.uniforms.uSource, this.paint.read.attach(0));
+    gl.uniform3f(this.homogenizeProgram.uniforms.uTargetK, targetK[0], targetK[1], targetK[2]);
+    this.blit(this.paint.write);
+    this.paint.swap();
   }
 
   /** Wipe the velocity field to zero. Call on pointer-up so paint stops dead. */
@@ -599,17 +666,18 @@ export class FluidSimulation {
     // Hard cap to keep frame budget bounded on giant gestures.
     const count = Math.min(32, Math.max(1, Math.ceil(dist / 0.005)));
     const countPerSub = this.config.SEGMENT_PARTICLES_PER_SUBSAMPLE;
+    const emit = addDye && this.pigmentEmissionEnabled;
     for (let i = 0; i < count; i++) {
       const t = (i + 1) / count;
       const sx = prevX + dx * t;
       const sy = prevY + dy * t;
       const sub: SplatInput = { x: sx, y: sy, dx, dy, color: velocityColor };
       this.injectVelocity(sub, /*isKnife*/ !addDye);
-      if (addDye) {
+      if (emit) {
         this.emitParticlesAt(sub, pigmentId, /*isKnife*/ false, countPerSub);
       }
     }
-    if (!addDye) this.knifeSmearPending = true;
+    if (!emit) this.knifeSmearPending = true;
   }
 
   private resolvePigmentForColor(color: { r: number; g: number; b: number }): number {
