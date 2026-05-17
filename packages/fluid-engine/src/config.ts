@@ -233,10 +233,10 @@ export const MIX_PRESET: Partial<FluidConfig> = {
   // truth — the longer you mix with the knife, the closer you get to the
   // true mix color, no need to press "fully mix" first.
   RECIPE_PULL: 0.05,
-  // Mountainous palette-knife texture: thickness-scaled noise on the
+  // Heavy palette-knife mountain texture: thickness-scaled noise on the
   // surface heightfield gives dense piles real peaks-and-valleys instead
   // of a smooth dome. Thin edges stay clean (amplitude scales with sqrt(T)).
-  HEIGHT_NOISE: 0.45,
+  HEIGHT_NOISE: 1.5,
 };
 
 export const PLAY_PRESET: Partial<FluidConfig> = {
