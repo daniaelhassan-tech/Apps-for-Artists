@@ -159,14 +159,8 @@ export function DebugConfigPanel(props: DebugConfigPanelProps): ReactElement | n
 
   if (!gated) return null;
 
-  // In play phase the reveal overlay occupies the top of the canvas (with
-  // "new target" / "try again" pills on its right). Push the panel down so
-  // we don't cover those. In mix phase the top-left has the target card and
-  // pills, which leaves the right rail free.
-  const rootStyle = [styles.root, localPhase === 'play' && styles.rootBelowReveal];
-
   return (
-    <View style={rootStyle} pointerEvents="box-none">
+    <View style={styles.root} pointerEvents="box-none">
       <View style={styles.panel}>
         <Pressable onPress={() => setCollapsed((c) => !c)} style={styles.header}>
           <Text style={styles.headerText}>dev · fluid config</Text>
@@ -235,16 +229,15 @@ const inputRangeStyle: CSSProperties = {
 const styles = StyleSheet.create({
   root: {
     position: 'absolute',
-    top: 80,
+    // Sits below the reveal overlay zone unconditionally so the panel never
+    // jumps between mix and play phases. Mix-phase top-left is just the
+    // small target card + clear/new-target pills — nothing the panel covers
+    // at right: 12 anyway.
+    top: 280,
     right: 12,
     bottom: 12,
     width: 280,
     zIndex: 1000,
-  },
-  // Slid down to clear the reveal overlay (which spans the full width of the
-  // canvas at top: 14 with new-target / try-again pills on the right).
-  rootBelowReveal: {
-    top: 280,
   },
   panel: {
     backgroundColor: 'rgba(0,0,0,0.55)',
