@@ -234,6 +234,12 @@ export function ColorMatchScreen({
         })
         .onFinalize(() => {
           prevRef.current = { x: 0, y: 0, has: false };
+          // Zero the velocity field so residual lateral velocity from the
+          // stroke doesn't keep drifting particles after pointer-up. Per
+          // FluidEngineHandle docstring: "Call on pointer-up so paint stops
+          // dead." Without this and low VELOCITY_DISSIPATION, particles
+          // ride stale velocity sideways for seconds after each gesture.
+          engineRef.current?.clearVelocity();
         }),
     [handleDeposit, fadeToast],
   );

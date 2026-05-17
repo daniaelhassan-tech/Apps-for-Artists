@@ -222,11 +222,18 @@ vec3 linearToSrgb (vec3 c) {
 }
 void main () {
   vec4 dep = texture2D(uTexture, vUv);
-  if (dep.a < 1e-4) { gl_FragColor = vec4(0.0); return; }
+  // Harder cut-off: discard ambiguous thin tails where K = dep.rgb/T would be
+  // numerically unstable (T → 0 with tiny dep.rgb produces near-white R via
+  // exp(-0)), which used to read as a white halo on edges.
+  if (dep.a < 0.02) { gl_FragColor = vec4(0.0); return; }
   float T = dep.a;
   vec3 K = dep.rgb / T;
   vec3 R = exp(-K * uAbsorbScale);
-  float a = 1.0 - exp(-T * uOpacityK);
+  // Sharpen the alpha ramp: paint reads as fully opaque sooner, with a tight
+  // transition near the discard threshold. Cuts the soft-edge "fog" without
+  // changing the underlying physics — purely a display-side curve.
+  float aRaw = 1.0 - exp(-T * uOpacityK);
+  float a = smoothstep(0.1, 0.55, aRaw);
 
   float lT = texture2D(uTexture, vL).a;
   float rT = texture2D(uTexture, vR).a;
@@ -236,10 +243,16 @@ void main () {
   float diffuse = clamp(dot(n, vec3(0.0, 0.0, 1.0)) + 0.7, 0.7, 1.0);
   vec3 col = R * mix(1.0, diffuse, uShading);
 
+  // Wet sheen: gate the specular highlight by the *interior-ness* of the pixel
+  // so the bright additive term only fires on saturated thick paint, never on
+  // the alpha ramp at edges. The interior gate uses the minimum neighbor alpha
+  // — at an edge at least one neighbor is bare canvas (T ≈ 0) so the gate is
+  // 0; deep in a paint pile every neighbor is dense and the gate is 1.
+  float interior = smoothstep(0.3, 1.5, min(min(lT, rT), min(tT, bT)));
   vec3 lightDir = normalize(vec3(0.4, -0.4, 1.0));
   vec3 hVec = normalize(lightDir + vec3(0.0, 0.0, 1.0));
   float spec = pow(max(dot(n, hVec), 0.0), 60.0);
-  col += vec3(spec) * uSheen * a;
+  col += vec3(spec) * uSheen * a * interior;
 
   gl_FragColor = vec4(linearToSrgb(col), a);
 }

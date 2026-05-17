@@ -542,6 +542,8 @@ export class FluidSimulation {
     // Velocity self-advection: velocity texture has no meaningful alpha →
     // thickness drag is a no-op here. Pass 0 explicitly so the uniform is set.
     gl.uniform1f(this.advectionProgram.uniforms.uThicknessDrag, 0.0);
+    // Velocity decays from drag (correct: damps velocity magnitude).
+    gl.uniform1f(this.advectionProgram.uniforms.uDragAttenuatesDt, 0.0);
     this.blit(velocity.write);
     velocity.swap();
 
@@ -574,12 +576,13 @@ export class FluidSimulation {
       gl.uniform1i(this.advectionProgram.uniforms.uSource, this.paint.read.attach(1));
       gl.uniform1f(this.advectionProgram.uniforms.dt, dt * this.config.KNIFE_SMEAR_GAIN);
       gl.uniform1f(this.advectionProgram.uniforms.dissipation, 0.0);
-      // Knife smear on the paint canvas: now honors SHEAR_THIN and the new
-      // THICKNESS_DRAG so heavy-body paint resists being dragged at low speed
-      // / in dense regions. Both default to 0, preserving prior behavior.
+      // Knife smear on the paint canvas: drag reduces effective dt so paint
+      // moves LESS in thick / slow regions but isn't erased — conservation of
+      // mass under knife motion.
       gl.uniform1f(this.advectionProgram.uniforms.uShearThin, this.config.SHEAR_THIN);
       gl.uniform1f(this.advectionProgram.uniforms.uStickyAlpha, 0.0);
       gl.uniform1f(this.advectionProgram.uniforms.uThicknessDrag, this.config.THICKNESS_DRAG);
+      gl.uniform1f(this.advectionProgram.uniforms.uDragAttenuatesDt, 1.0);
       this.blit(this.paint.write);
       this.paint.swap();
     }
