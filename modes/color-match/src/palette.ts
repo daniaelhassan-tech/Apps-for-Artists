@@ -1,25 +1,35 @@
 /*
- * Extensible pigment palette for color-match.
+ * Pigment palette for color-match — laid out in explicit cool / warm /
+ * neutral rows.
  *
- * Goals (per the Phase-1/2/3 onboarding stub in docs/onboarding-flow.md):
- *   - Support 1–24 active pigments with no UI restructuring.
- *   - No fixed "warm / cool / neutral" rows. Pigments are sorted by hue
- *     angle in CIELab (atan2(b, a)) so the dock reads as a continuous
- *     spectrum and future packs slot in naturally.
- *   - Each swatch carries its Color Index id ("PB15:0") and colloquial
- *     name ("Phthalo Blue") so the UI can render a two-line caption.
+ *   Row 1 (cool):    Yellow Light  Quinacridone Magenta  Phthalo Green   Phthalo Blue
+ *                    PY175         PR122                 (Blue Shade)    (Green Shade)
+ *                                                        PG7             PB15:3   ← default
  *
- * `ACTIVE_PALETTE_IDS` is the single IAP-swap point — a future
- * entitlements check rewrites this list to deliver per-user packs;
- * everything downstream (the dock, the gesture handler, the recipe
- * overlay) reads `PALETTE` and `swatchFor(id)` without caring how the
- * IDs were chosen.
+ *   Row 2 (warm):    Yellow Medium Naphthol Red          Phthalo Green   Phthalo Blue
+ *                    PY154         PR112                 (Yellow Shade)  (Red Shade)
+ *                                                        PG36            PB15:0
  *
- * Boundary file: this is the only place in the mode that touches
- * @afa/paint-data or @afa/color-engine conversion helpers.
+ *   Row 3 (neutral): Titan Buff    Titanium White        Raw Umber       Carbon Black
+ *                    PW6:1         PW6                   PBr7            PBk7
+ *
+ * The cool/warm structure is the core teaching of the palette: cool
+ * primaries (top row) mixed with their cool same-hue-family partner
+ * (other top row pigments) produce saturated secondaries; mixing a cool
+ * primary with the warm variant of its complement produces muted neutrals.
+ * Columns align: every column is one hue family with its cool variant
+ * above and its warm variant below.
+ *
+ * Column order: yellow → red → green → blue (per user direction).
+ * Default starting pigment: PB15:3 (cool blue), index 3 in the flat list.
+ *
+ * Bias metadata comes from @afa/paint-data — each Pigment record has an
+ * explicit `bias: 'warm' | 'cool' | 'neutral'` field. We trust those
+ * labels rather than re-deriving from masstone hex math (the Lab
+ * hue-angle approach is approximate; the bias field is authored).
  */
 
-import { hexToLab, hexToRgb, srgbToLinear } from '@afa/color-engine';
+import { hexToRgb, srgbToLinear } from '@afa/color-engine';
 import { PAINT_CONFIG } from '@afa/fluid-engine';
 import { PIGMENTS, type Pigment } from '@afa/paint-data';
 
@@ -32,94 +42,62 @@ export interface Swatch {
   readonly hex: string;
   /** Linear-RGB scaled by SPLAT_INTENSITY — feeds the engine splat. */
   readonly color: { readonly r: number; readonly g: number; readonly b: number };
-  /**
-   * Hue angle in CIELab (radians, atan2(b, a)). Used for spectrum
-   * ordering. Achromatic pigments (chroma < CHROMA_EPSILON) get NaN and
-   * sort to the end of the dock.
-   */
-  readonly hueAngle: number;
+  /** Warm / cool / neutral bias from the pigment record (authored, not derived). */
+  readonly bias: 'warm' | 'cool' | 'neutral';
 }
-
-// Below this chroma in Lab space, the pigment is essentially achromatic
-// (whites, blacks, certain umbers) and a hue angle is meaningless.
-const CHROMA_EPSILON = 5;
 
 function toSwatch(p: Pigment): Swatch {
   const lin = srgbToLinear(hexToRgb(p.masstoneHex));
   const k = PAINT_CONFIG.SPLAT_INTENSITY;
-  const lab = hexToLab(p.masstoneHex);
-  const chroma = Math.hypot(lab.a, lab.b);
   return {
     id: p.id,
     name: p.name,
     hex: p.masstoneHex,
     color: { r: lin.r * k, g: lin.g * k, b: lin.b * k },
-    hueAngle: chroma < CHROMA_EPSILON ? Number.NaN : Math.atan2(lab.b, lab.a),
+    bias: p.bias,
   };
 }
 
-function lookup(ids: ReadonlyArray<string>): Swatch[] {
-  return ids.flatMap((id) => {
-    const p = PIGMENTS.find((x) => x.id === id);
-    return p ? [toSwatch(p)] : [];
-  });
+function findPigment(id: string): Pigment {
+  const p = PIGMENTS.find((x) => x.id === id);
+  if (p == null) throw new Error(`palette: missing pigment id "${id}"`);
+  return p;
 }
 
 /**
- * IAP swap point. The active set of pigments. Today: all 12 pigments
- * the production APK ships with. A future entitlements layer rewrites
- * this list to deliver smaller (onboarding Phase 1/2) or larger
- * (vivid-pack, specialty-pack) selections.
- *
- * Order here is the canonical "what's in the active set"; visual
- * ordering in the dock is decided downstream by hue-angle sort.
+ * Cool row — the cool variant of each primary, column-aligned with its
+ * warm counterpart below. Column order: yellow → red → green → blue.
  */
-export const ACTIVE_PALETTE_IDS: ReadonlyArray<string> = [
-  // Hues (warm + cool variants of each family)
-  'PY175', // Yellow (cool)
-  'PY154', // Yellow (warm)
-  'PG7', // Green (cool)
-  'PG36', // Green (warm)
-  'PB15:3', // Blue (cool / green shade)
-  'PB15:0', // Blue (warm / red shade)
-  'PR122', // Red (cool)
-  'PR112', // Red (warm)
-  // Neutrals
-  'PBr7', // Burnt Umber — "dark yellow" per Carder
-  'PBk7', // Carbon Black
-  'PW6', // Titanium White (warm side)
-  'PW6:1', // Titanium White (cool side)
-];
+const COOL_IDS = ['PY175', 'PR122', 'PG7', 'PB15:3'] as const;
+
+/** Warm row — warm variants in the same column order. */
+const WARM_IDS = ['PY154', 'PR112', 'PG36', 'PB15:0'] as const;
+
+/** Neutrals — light to dark. */
+const NEUTRAL_IDS = ['PW6:1', 'PW6', 'PBr7', 'PBk7'] as const;
+
+export const COOL_ROW: ReadonlyArray<Swatch> = COOL_IDS.map((id) => toSwatch(findPigment(id)));
+export const WARM_ROW: ReadonlyArray<Swatch> = WARM_IDS.map((id) => toSwatch(findPigment(id)));
+export const NEUTRAL_ROW: ReadonlyArray<Swatch> = NEUTRAL_IDS.map((id) =>
+  toSwatch(findPigment(id)),
+);
 
 /**
- * The active palette as Swatch objects, sorted by hue angle so the dock
- * reads as a continuous spectrum (yellow → green → cyan → blue → magenta
- * → red), with achromatics (whites, blacks, umbers) trailing at the end.
- * Adding new pigments to ACTIVE_PALETTE_IDS slots them into the correct
- * spectral location automatically.
+ * Flat palette in row-major order: row 1 (cool), row 2 (warm), row 3
+ * (neutral). UI consumers iterate this for state purposes (selected
+ * index, recipe lookups) and consume PALETTE_ROWS for layout.
  */
-export const PALETTE: ReadonlyArray<Swatch> = sortBySpectrum(lookup(ACTIVE_PALETTE_IDS));
+export const PALETTE: ReadonlyArray<Swatch> = [...COOL_ROW, ...WARM_ROW, ...NEUTRAL_ROW];
 
-function sortBySpectrum(swatches: Swatch[]): Swatch[] {
-  // Chromatic swatches: order by hue angle, starting at yellow (b > 0,
-  // a near zero → angle near π/2) and walking the wheel.
-  const chromatic = swatches.filter((s) => !Number.isNaN(s.hueAngle));
-  const achromatic = swatches.filter((s) => Number.isNaN(s.hueAngle));
-  // Walk the wheel starting from yellow (90°). Subtract π/2 then
-  // normalize to [0, 2π) so yellow→green→blue→red is monotonically
-  // increasing.
-  const TAU = Math.PI * 2;
-  chromatic.sort((a, b) => {
-    const aa = (a.hueAngle - Math.PI / 2 + TAU) % TAU;
-    const bb = (b.hueAngle - Math.PI / 2 + TAU) % TAU;
-    return aa - bb;
-  });
-  // Achromatics: order white → umbers → black (light to dark) so the
-  // tail of the dock reads from lightest to darkest neutral. Use the
-  // L of the masstone hex for this — pure hue angle is undefined here.
-  achromatic.sort((a, b) => hexToLab(b.hex).L - hexToLab(a.hex).L);
-  return [...chromatic, ...achromatic];
-}
+/** Pre-chunked rows for grid rendering. */
+export const PALETTE_ROWS: ReadonlyArray<ReadonlyArray<Swatch>> = [COOL_ROW, WARM_ROW, NEUTRAL_ROW];
+
+/** Swatches per row — the layout assumes a fixed-width grid. */
+export const SWATCHES_PER_ROW = 4;
+
+/** Default starting selection: Phthalo Blue (Green Shade) — cool blue. */
+export const DEFAULT_PIGMENT_ID = 'PB15:3';
+export const DEFAULT_PIGMENT_INDEX = PALETTE.findIndex((s) => s.id === DEFAULT_PIGMENT_ID);
 
 /** Lookup helper for converting a pigmentId → its display swatch. */
 export function swatchFor(pigmentId: string): Swatch | undefined {
@@ -127,14 +105,9 @@ export function swatchFor(pigmentId: string): Swatch | undefined {
 }
 
 /**
- * Chunk the (sorted) palette into rows of `width` for grid rendering.
- * Default width 4 keeps the dock readable at standard mobile widths;
- * with 12 pigments this is 3 rows of 4, with 24 it would be 6 rows.
- * The final row pads with `undefined` so the grid stays rectangular —
- * the UI hides empty cells.
+ * @deprecated Kept for any consumer still importing the chunked helper.
+ * Use PALETTE_ROWS directly.
  */
-export const SWATCHES_PER_ROW = 4;
-
 export function chunkIntoRows(
   palette: ReadonlyArray<Swatch>,
   width: number = SWATCHES_PER_ROW,

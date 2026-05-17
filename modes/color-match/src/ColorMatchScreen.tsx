@@ -66,7 +66,14 @@ import {
   type ColorMatchState,
   type ColorMatchTool,
 } from './engine';
-import { chunkIntoRows, PALETTE, SWATCHES_PER_ROW, swatchFor, type Swatch } from './palette';
+import {
+  DEFAULT_PIGMENT_INDEX,
+  PALETTE,
+  PALETTE_ROWS,
+  SWATCHES_PER_ROW,
+  swatchFor,
+  type Swatch,
+} from './palette';
 // Shared UI assets live in packages/UI-assets/. Modes reach across via
 // relative require; Metro resolves and staging's build.mjs inlines the
 // asset as a data URI in website.html. Transparent-background PNG.
@@ -116,8 +123,8 @@ const GAME_PAINT_CONFIG: Partial<FluidConfig> = {
   KNIFE_SMEAR_GAIN: 1.2,
 };
 
-// Palette rows precomputed — palette is a module-level constant.
-const PALETTE_ROWS = chunkIntoRows(PALETTE, SWATCHES_PER_ROW);
+// PALETTE_ROWS comes from ./palette pre-grouped into cool / warm /
+// neutral rows so the UI doesn't need to know the structure.
 
 export function ColorMatchScreen({
   state,
@@ -132,7 +139,7 @@ export function ColorMatchScreen({
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [selectedIdx, setSelectedIdx] = useState(DEFAULT_PIGMENT_INDEX);
   const [tool, setTool] = useState<ColorMatchTool>('brush');
 
   const selectedRef = useRef(selectedIdx);
@@ -602,58 +609,73 @@ function PaletteBlock({
     inputRange: [0, 1],
     outputRange: ['0deg', '360deg'],
   });
+  // Read-out of the currently-selected tool. Shown above the palette so
+  // the player can see which pigment / tool they're painting with as
+  // they're working on the canvas.
+  const selectedSwatch = PALETTE[selectedIdx];
+  const selectedLabel =
+    tool === 'knife'
+      ? 'Palette Knife — smears, no paint'
+      : selectedSwatch
+        ? `${selectedSwatch.name} · ${selectedSwatch.id}`
+        : '';
   return (
     <View style={styles.paletteBlock}>
-      <View style={styles.swatchColumn}>
-        {PALETTE_ROWS.map((row, rowIdx) => (
-          <View key={rowIdx} style={styles.paletteRow}>
-            {row.map((swatch, colIdx) => {
-              const idx = rowIdx * SWATCHES_PER_ROW + colIdx;
-              const selected = idx === selectedIdx && tool === 'brush';
-              return (
-                <SwatchCell
-                  key={swatch.id}
-                  swatch={swatch}
-                  idx={idx}
-                  selected={selected}
-                  disabled={disabled}
-                  onPick={onPickPigment}
-                />
-              );
-            })}
-            {row.length < SWATCHES_PER_ROW &&
-              Array.from({ length: SWATCHES_PER_ROW - row.length }).map((_, padIdx) => (
-                <View key={`pad-${padIdx}`} style={styles.swatchCellPad} />
-              ))}
-          </View>
-        ))}
+      <Text style={styles.selectedPigmentLabel} numberOfLines={1}>
+        {selectedLabel}
+      </Text>
+      <View style={styles.paletteRowsAndTools}>
+        <View style={styles.swatchColumn}>
+          {PALETTE_ROWS.map((row, rowIdx) => (
+            <View key={rowIdx} style={styles.paletteRow}>
+              {row.map((swatch, colIdx) => {
+                const idx = rowIdx * SWATCHES_PER_ROW + colIdx;
+                const selected = idx === selectedIdx && tool === 'brush';
+                return (
+                  <SwatchCell
+                    key={swatch.id}
+                    swatch={swatch}
+                    idx={idx}
+                    selected={selected}
+                    disabled={disabled}
+                    onPick={onPickPigment}
+                  />
+                );
+              })}
+              {row.length < SWATCHES_PER_ROW &&
+                Array.from({ length: SWATCHES_PER_ROW - row.length }).map((_, padIdx) => (
+                  <View key={`pad-${padIdx}`} style={styles.swatchCellPad} />
+                ))}
+            </View>
+          ))}
+        </View>
+        <Pressable
+          onPress={onToggleKnife}
+          disabled={disabled}
+          style={[styles.knifeColumn, disabled && styles.dim]}
+          accessibilityLabel="palette knife — smear paint without depositing"
+        >
+          <Image
+            source={KnifeImage}
+            resizeMode="contain"
+            style={[
+              styles.knifeImage,
+              tool === 'knife' ? styles.knifeImageActive : styles.knifeImageIdle,
+            ]}
+          />
+          {tool === 'knife' && <View style={styles.knifeAccent} />}
+        </Pressable>
+        <Pressable
+          onPress={onFullyMix}
+          disabled={!canFullyMix}
+          style={[styles.swirlButton, !canFullyMix && styles.dim]}
+          accessibilityLabel="fully mix — stir the canvas and score the mix"
+        >
+          <Animated.Text style={[styles.swirlIcon, { transform: [{ rotate: swirlRotation }] }]}>
+            {'\u{1F300}'}
+          </Animated.Text>
+        </Pressable>
       </View>
-      <Pressable
-        onPress={onToggleKnife}
-        disabled={disabled}
-        style={[styles.knifeColumn, disabled && styles.dim]}
-        accessibilityLabel="palette knife — smear paint without depositing"
-      >
-        <Image
-          source={KnifeImage}
-          resizeMode="contain"
-          style={[
-            styles.knifeImage,
-            tool === 'knife' ? styles.knifeImageActive : styles.knifeImageIdle,
-          ]}
-        />
-        {tool === 'knife' && <View style={styles.knifeAccent} />}
-      </Pressable>
-      <Pressable
-        onPress={onFullyMix}
-        disabled={!canFullyMix}
-        style={[styles.swirlButton, !canFullyMix && styles.dim]}
-        accessibilityLabel="fully mix — stir the canvas and score the mix"
-      >
-        <Animated.Text style={[styles.swirlIcon, { transform: [{ rotate: swirlRotation }] }]}>
-          {'\u{1F300}'}
-        </Animated.Text>
-      </Pressable>
     </View>
   );
 }
@@ -973,13 +995,28 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
 
-  // Palette block — hue-sorted grid + tall transparent knife + swirl.
+  // Palette block — cool / warm / neutral rows with knife + swirl tools
+  // on the right. A small label sits above the grid showing which
+  // pigment (or "Palette Knife") is currently selected.
   paletteBlock: {
+    flexDirection: 'column',
+    alignItems: 'center',
+    paddingTop: 6,
+    paddingBottom: 4,
+    gap: 4,
+  },
+  selectedPigmentLabel: {
+    fontSize: 11,
+    color: 'rgba(28,28,26,0.78)',
+    fontStyle: 'italic',
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+    maxWidth: 320,
+  },
+  paletteRowsAndTools: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: 10,
-    paddingBottom: 4,
     gap: 12,
   },
   swatchColumn: { gap: PALETTE_ROW_GAP, alignItems: 'center' },
