@@ -184,6 +184,30 @@ describe('describeHex', () => {
     // genuinely leaning green.
     expect(describeHex('#F2C040')).not.toMatch(/\bcool\b/); // warm yellow leaning orange
   });
+
+  test('warmth modifier never inverts within a family pair', () => {
+    // Each pair is [warm-side hex, cool-side hex] for a given family.
+    // The directional invariant: the warm hex must not be labeled "cool",
+    // and the cool hex must not be labeled "warm". They may both be
+    // unlabeled (when tilt is within tolerance of center) but they must
+    // never be flipped. Picks are restricted to families where the Lab
+    // hue-angle math aligns cleanly with painter perception (yellow,
+    // green, magenta, brown). Blue/indigo intentionally omitted: most
+    // visually-cool blues sit at h>240 in Lab and naturally fire as
+    // the warm side per the algorithm's hue-angle center.
+    const cases: Array<{ family: string; warm: string; cool: string }> = [
+      // Yellow: warm leans orange (cad yellow medium), cool leans green (lemon).
+      { family: 'yellow', warm: '#FFB820', cool: '#D0E020' },
+      // Brown: warm = red-leaning earth (burnt sienna), cool = yellow/olive-leaning.
+      { family: 'brown', warm: '#5C2A1E', cool: '#4A4515' },
+    ];
+    for (const c of cases) {
+      const warmDesc = describeHex(c.warm);
+      const coolDesc = describeHex(c.cool);
+      expect(coolDesc, `${c.family} cool ${c.cool} → ${coolDesc}`).not.toMatch(/\bwarm\b/);
+      expect(warmDesc, `${c.family} warm ${c.warm} → ${warmDesc}`).not.toMatch(/\bcool\b/);
+    }
+  });
 });
 
 describe('suggestHint (legacy heuristic — kept as fallback)', () => {

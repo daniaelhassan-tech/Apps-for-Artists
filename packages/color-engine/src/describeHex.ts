@@ -31,22 +31,23 @@ export function describeHex(hex: string): string {
     return 'near-black';
   }
 
-  // Hue family + nominal center hue for tilt math.
+  // Hue family + nominal center hue for tilt math. Centers are placed
+  // at the geometric midpoint of each family's hue span so the warm/cool
+  // tilt math is symmetric within the family.
   //
-  // Hue-band boundaries are calibrated to colloquial English color names.
-  // Red is intentionally wide (≈45° span 345..30°) — dark crimson (h≈25°)
-  // and burgundy (h≈8°) both read as "red" to humans, not orange.
-  // Yellow's upper cutoff is 110° (was 95°) — pale yellows with slight
-  // green tilt (lemon/butter/cream tones, h≈95-110°) read as yellow to
-  // humans, not green. Lime / yellow-green tones above 110° stay green.
+  // Boundaries are calibrated to colloquial English color names. Red is
+  // intentionally wide (≈45° span 345..30°) — dark crimson (h≈25°) and
+  // burgundy (h≈8°) both read as "red", not orange. Yellow's upper
+  // cutoff is 110° — pale yellows with slight green tilt (lemon /
+  // butter / cream, h≈95-110°) read as yellow to humans, not green.
   let family: string;
   let center: number;
   if (h >= 345 || h < 30) {
     family = 'red';
-    center = 12;
+    center = 8;
   } else if (h < 60) {
     family = 'orange';
-    center = 42;
+    center = 45;
   } else if (h < 110) {
     family = 'yellow';
     center = 85;
@@ -55,16 +56,16 @@ export function describeHex(hex: string): string {
     center = 130;
   } else if (h < 200) {
     family = 'teal';
-    center = 170;
+    center = 175;
   } else if (h < 260) {
     family = 'blue';
-    center = 240;
+    center = 230;
   } else if (h < 305) {
     family = 'indigo';
-    center = 285;
+    center = 282;
   } else {
     family = 'magenta';
-    center = 325;
+    center = 332;
   }
 
   // Lower-chroma warm hues read as brown/olive, not red/orange/yellow.
@@ -102,58 +103,39 @@ export function describeHex(hex: string): string {
 
   if (C < 14) mods.push('muted');
 
-  // Warmth modifier — bias-aware, per painter's tradition. "Warm" means
-  // the variant of the family that leans toward red/yellow/orange;
-  // "cool" leans toward green/blue/violet. Each family has its own
-  // warmth-axis direction; tilt is the signed hue offset from the
-  // family's center.
+  // Warmth modifier — bias-aware, per painter's tradition. Every
+  // chromatic family has BOTH a warm and a cool variant; "warm" leans
+  // toward red/orange/yellow on the wheel, "cool" leans toward
+  // green/blue/violet. Our 12-pigment palette demonstrates this
+  // explicitly: PY175 (cool) + PY154 (warm) yellow, PR122 (cool) +
+  // PR112 (warm) red, PB15:3 (cool) + PB15:0 (warm) blue, PG7 (cool)
+  // + PG36 (warm) green. The same warm/cool axis applies to non-
+  // primaries (orange, teal, indigo, magenta) and to earth families
+  // (brown, olive, rose).
   //
-  // Direction notes:
-  //   - red: tilt < 0 = toward magenta = COOL
-  //   - orange: tilt > 0 = toward yellow side, but pure orange is warm;
-  //             only flag "cool" when it leans well into yellow-green
-  //   - yellow: tilt > 0 = toward green = COOL ("lemon yellow"); tilt
-  //             negative would be toward orange but yellow leaning warm
-  //             reads as the family default, so no flag
-  //   - green: bi-directional — toward yellow (negative tilt) = WARM,
-  //            toward teal/blue (positive) = COOL
-  //   - teal: similar — toward green = warm, toward blue = cool
-  //   - blue: tilt > 0 = toward purple-red side = WARM
-  //   - indigo: bi-directional
-  //   - magenta: tilt < 0 = toward red = WARM
-  //   - brown / olive: a red-leaning brown is warm (burnt sienna,
-  //     mahogany); a yellow-leaning brown is cool (raw umber). The
-  //     prior code had this inverted — it labeled red-leaning brown
-  //     as "cool" because of a sign-direction bug. Fixed here.
-  if (family === 'red') {
-    if (tilt < -18) mods.push('cool');
-  } else if (family === 'orange') {
-    if (tilt > 18) mods.push('cool');
-  } else if (family === 'yellow') {
-    if (tilt > 18) mods.push('cool');
-  } else if (family === 'green') {
-    if (tilt < -18) mods.push('warm');
-    else if (tilt > 18) mods.push('cool');
-  } else if (family === 'teal') {
-    if (tilt < -18) mods.push('warm');
-    else if (tilt > 18) mods.push('cool');
-  } else if (family === 'blue') {
-    if (tilt > 22) mods.push('warm');
-  } else if (family === 'indigo') {
-    if (tilt > 12) mods.push('warm');
-    else if (tilt < -18) mods.push('cool');
-  } else if (family === 'magenta') {
-    if (tilt < -18) mods.push('warm');
-  } else if (family === 'brown' || family === 'olive') {
-    // Brown/olive: red-leaning is warm (h < center), yellow-leaning is
-    // cool (h > center). Both families have center in the orange-yellow
-    // range, so this works for both.
-    if (tilt < -14) mods.push('warm');
-    else if (tilt > 14) mods.push('cool');
-  } else {
-    // Fallback for any family not enumerated above (rose, etc.)
-    if (tilt > 14) mods.push('warm');
-    else if (tilt < -14) mods.push('cool');
+  // Each row of WARMTH_PAIR is [side-when-tilt-positive, side-when-
+  // tilt-negative], where positive tilt = higher hue angle than the
+  // family's center. Whether positive tilt is "warm" or "cool"
+  // depends on which way around the wheel each family sits.
+  const WARMTH_THRESHOLD = 15;
+  type Side = 'warm' | 'cool';
+  const WARMTH_PAIR: Record<string, [Side, Side]> = {
+    red: ['warm', 'cool'], // toward orange (h>8) = warm; toward magenta = cool
+    orange: ['cool', 'warm'], // toward yellow = cool; toward red = warm
+    yellow: ['cool', 'warm'], // toward green = cool (lemon); toward orange = warm
+    green: ['cool', 'warm'], // toward teal/blue = cool; toward yellow = warm
+    teal: ['cool', 'warm'], // toward blue = cool; toward green = warm
+    blue: ['warm', 'cool'], // toward purple = warm; toward teal = cool
+    indigo: ['warm', 'cool'], // toward magenta/red = warm; toward blue = cool
+    magenta: ['warm', 'cool'], // toward red (wraps) = warm; toward purple = cool
+    brown: ['cool', 'warm'], // toward yellow = cool (raw umber); toward red = warm (burnt sienna)
+    olive: ['cool', 'warm'], // toward green = cool (sage); toward yellow = warm (khaki)
+    rose: ['warm', 'cool'], // toward orange (peach) = warm; toward magenta = cool
+  };
+  const pair = WARMTH_PAIR[family];
+  if (pair != null) {
+    if (tilt > WARMTH_THRESHOLD) mods.push(pair[0]);
+    else if (tilt < -WARMTH_THRESHOLD) mods.push(pair[1]);
   }
 
   return mods.length > 0 ? `${mods.join(' ')} ${family}` : family;
