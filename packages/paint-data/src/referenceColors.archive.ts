@@ -310,6 +310,29 @@ export const ARCHIVED_REFERENCE_COLORS: readonly ArchivedReferenceColor[] = [
   { name: 'Dusty Rose', hex: '#DCAE96' },
   { name: 'Blush', hex: '#DE5D83' },
   { name: 'Coral Pink', hex: '#F88379' },
+
+  // ─── Utrecht-Studio-Series-style standard oil-paint tubes ────────────────
+  // Generic-named tubes from a typical entry-level oil/acrylic product line.
+  // "Hue" suffix marks substitute formulations (no genuine cadmium / cobalt /
+  // alizarin in the tube; mixed pigments approximate the legacy name). These
+  // were explicitly missing per user feedback.
+  { name: 'Ivory Black', hex: '#1C1A18', ciCode: 'PBk9' },
+  { name: 'Lamp Black', hex: '#0A0A0A', ciCode: 'PBk6' },
+  { name: 'Mixing White', hex: '#F7F4ED', ciCode: 'PW6' },
+  { name: 'Permanent Alizarin Crimson', hex: '#6B1828', ciCode: 'PR177' },
+  { name: 'Permanent Rose', hex: '#C73671', ciCode: 'PV19' },
+  { name: 'Cadmium Red Hue', hex: '#D6332B' },
+  { name: 'Cadmium Red Light Hue', hex: '#E0411F' },
+  { name: 'Cadmium Red Deep Hue', hex: '#A52A2A' },
+  { name: 'Cadmium Yellow Hue', hex: '#FFB91D' },
+  { name: 'Cadmium Yellow Light Hue', hex: '#FFEB3D' },
+  { name: 'Cadmium Yellow Deep Hue', hex: '#FFA600' },
+  { name: 'Cadmium Orange Hue', hex: '#F36F1F' },
+  { name: 'Cerulean Blue Hue', hex: '#2A6F97' },
+  { name: 'Viridian Hue', hex: '#40826D' },
+  { name: 'Permanent Green Deep', hex: '#0F632E' },
+  { name: 'Brown Madder', hex: '#6B2D1F' },
+  { name: 'Burnt Sienna Light', hex: '#A66A4B' },
 ];
 
 /**

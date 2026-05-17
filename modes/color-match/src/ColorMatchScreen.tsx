@@ -198,13 +198,13 @@ export function ColorMatchScreen({
     };
   }, [state.phase, swirlSpin]);
 
-  // Card reveal / un-reveal animation, gated on phase. We treat both
-  // 'mixing' and 'revealed' as "show the dual-card layout" — the deal
-  // animation runs once the user commits, so the second chip is already
-  // sliding in during the stir. The chip's color updates when finalizeMix
-  // lands swatchedHex (a few hundred ms later).
+  // Card reveal / un-reveal animation. The mix chip deals in only when
+  // phase === 'revealed' — i.e., once the stir completes and
+  // swatchedHex is real. Sliding it in during 'mixing' would show the
+  // target-hex placeholder, reading like "the target appeared twice"
+  // for the brief stir window.
   useEffect(() => {
-    const isRevealed = state.phase === 'revealed' || state.phase === 'mixing';
+    const isRevealed = state.phase === 'revealed';
     if (isRevealed) {
       Animated.parallel([
         Animated.spring(rowOffset, {
@@ -231,9 +231,9 @@ export function ColorMatchScreen({
           useNativeDriver: true,
         }),
         Animated.timing(scoreOpacity, {
-          toValue: state.phase === 'revealed' ? 1 : 0,
+          toValue: 1,
           duration: 280,
-          delay: state.phase === 'revealed' ? 220 : 0,
+          delay: 220,
           useNativeDriver: true,
         }),
       ]).start();
@@ -404,11 +404,8 @@ export function ColorMatchScreen({
   }, [onStateChange]);
 
   const score = scoreColorMatchState(state);
-  const targetDisplayName = useMemo(() => deriveColorName(state.target.hex), [state.target.hex]);
-  const yourMixDisplayName = useMemo(
-    () => (state.swatchedHex != null ? deriveColorName(state.swatchedHex) : 'mixing…'),
-    [state.swatchedHex],
-  );
+  const targetDisplayName = useMemo(() => deriveTargetName(state.target.hex), [state.target.hex]);
+  const yourMixDisplayName = useMemo(() => deriveMixName(state.swatchedHex), [state.swatchedHex]);
   const targetRecipe = useMemo(() => recipeLines(state.target.recipe), [state.target.recipe]);
   const yourMixRecipe = useMemo(
     () => recipeLines(mixInputsFromDollops(state.dollops)),
@@ -446,13 +443,14 @@ export function ColorMatchScreen({
             <View style={styles.chipWrapper} pointerEvents="box-none">
               <PaintChip
                 hex={state.target.hex}
-                label="TARGET COLOR"
                 name={targetDisplayName}
                 // Don't expose the target recipe until the player has
-                // finalized their own mix — otherwise the "cheat sheet"
-                // is sitting in plain view.
-                recipe={state.phase === 'revealed' ? targetRecipe : []}
-                recipePlaceholder={state.phase === 'revealed' ? null : 'mix to reveal'}
+                // committed (full-mix tapped). 'placing' = hidden ("cheat
+                // sheet" would be in plain view); 'mixing' and 'revealed'
+                // both show it. Re-mixes stay in non-placing so the
+                // recipe remains visible across them.
+                recipe={state.phase === 'placing' ? [] : targetRecipe}
+                recipePlaceholder={state.phase === 'placing' ? 'mix to reveal' : null}
               />
             </View>
             <Animated.View
@@ -468,7 +466,6 @@ export function ColorMatchScreen({
             >
               <PaintChip
                 hex={state.swatchedHex ?? state.target.hex}
-                label="YOUR MIX"
                 name={yourMixDisplayName}
                 recipe={yourMixRecipe}
                 tentative={state.phase === 'mixing'}
@@ -524,14 +521,12 @@ interface RecipeLine {
 
 function PaintChip({
   hex,
-  label,
   name,
   recipe,
   recipePlaceholder = null,
   tentative = false,
 }: {
   hex: string;
-  label: string;
   name: string;
   recipe: ReadonlyArray<RecipeLine>;
   /** Optional italic hint shown in the recipe slot when `recipe` is empty.
@@ -543,9 +538,6 @@ function PaintChip({
     <View style={[styles.chip, tentative && styles.chipTentative]}>
       <View style={[styles.chipColor, { backgroundColor: hex }]} />
       <View style={styles.chipBody}>
-        <Text style={styles.chipKicker} numberOfLines={1}>
-          {label}
-        </Text>
         <Text style={styles.chipName} numberOfLines={2}>
           {name}
         </Text>
@@ -707,22 +699,28 @@ function shortName(name: string): string {
   return name.replace(/\s+(Red|Green|Blue)\s+Shade\s*$/i, '').trim();
 }
 
-// Name lookup. Two-layer:
-//   1. nameForHex against the curated catalog within ΔE ≤ 2.5
-//      (≈ score 90+ on our 100·exp(-ΔE/25) scale). Tighter than
-//      nameForHex's default (ΔE 6) — we only attach a paint-tradition
-//      label when the player would call them the same color.
-//   2. describeHex procedural fallback ("deep cool red", "olive",
-//      "off-white") when nothing in the catalog is close enough.
+// Name lookup. Three layers, differing for target vs your-mix:
 //
-// Both chips (target AND your mix) use this lookup. describeHex's
-// hue-family bins and brown threshold were tightened so saturated
-// dark reds no longer come back as "brown" — at that point it reads
-// well enough to be a useful fallback on the in-progress mix too.
+//   1. nameForHex against the curated catalog within ΔE ≤ 2.5
+//      (≈ score 90+ on our 100·exp(-ΔE/25) scale). Used by both chips.
+//   2. Target chip fallback: describeHex ("deep cool red", "olive",
+//      "off-white"). The target needs a name the player can hold onto
+//      while mixing, even if it isn't a real paint.
+//   3. Your-mix chip fallback: the literal label "Your Mix". A
+//      procedural describeHex on the player's in-progress mix just
+//      tells them what they already see; "Your Mix" is honest about
+//      "this is your unnamed attempt". Also covers the brief 'mixing'
+//      stir window before swatchedHex lands.
 const CATALOG_NAME_THRESHOLD_DELTA_E = 2.5;
+const YOUR_MIX_FALLBACK_NAME = 'Your Mix';
 
-function deriveColorName(hex: string): string {
+function deriveTargetName(hex: string): string {
   return nameForHex(hex, { maxDeltaE: CATALOG_NAME_THRESHOLD_DELTA_E }) ?? describeHex(hex);
+}
+
+function deriveMixName(hex: string | null): string {
+  if (hex == null) return YOUR_MIX_FALLBACK_NAME;
+  return nameForHex(hex, { maxDeltaE: CATALOG_NAME_THRESHOLD_DELTA_E }) ?? YOUR_MIX_FALLBACK_NAME;
 }
 
 // Reduce a raw recipe (pigmentId + grams) into the lines we render on the
@@ -857,12 +855,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingTop: 6,
     paddingBottom: 8,
-  },
-  chipKicker: {
-    fontSize: 9,
-    letterSpacing: 1.2,
-    fontWeight: '600',
-    color: 'rgba(28,28,26,0.45)',
   },
   chipName: {
     fontSize: 13,
