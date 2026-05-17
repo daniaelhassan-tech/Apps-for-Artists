@@ -892,38 +892,49 @@ const styles = StyleSheet.create({
   },
   newColorPillText: { color: '#FCFBF7', fontSize: 12, fontWeight: '500' },
 
-  // Floating score badge — over the canvas, below the cards.
+  // Score card — semi-transparent paper card positioned in the top-right
+  // area, alongside the chips and just below the reset icon. Keeps the
+  // score text legible regardless of what the player has painted on the
+  // canvas underneath. (The previous floating-over-canvas placement had
+  // black ink directly over dark paint and disappeared.)
   scoreBadge: {
     position: 'absolute',
-    top: CHIP_COLOR_HEIGHT + CHIP_BODY_HEIGHT + 80,
-    left: 0,
-    right: 0,
+    top: 70,
+    right: 14,
+    width: 124,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: 'rgba(252, 250, 244, 0.88)',
+    borderRadius: 12,
     alignItems: 'center',
-    paddingHorizontal: 18,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    elevation: 3,
   },
   scoreNumber: {
-    fontSize: 56,
+    fontSize: 40,
     fontWeight: '800',
     color: INK,
     fontVariant: ['tabular-nums'],
-    lineHeight: 60,
+    lineHeight: 44,
   },
   scoreLabel: {
-    fontSize: 10,
-    letterSpacing: 1.4,
+    fontSize: 9,
+    letterSpacing: 1.2,
     color: 'rgba(28,28,26,0.55)',
     fontWeight: '700',
-    marginTop: -2,
+    marginTop: 0,
     fontVariant: ['tabular-nums'],
     textTransform: 'uppercase',
   },
   hintText: {
-    fontSize: 14,
+    fontSize: 11,
     color: 'rgba(28,28,26,0.78)',
     fontStyle: 'italic',
     marginTop: 8,
     textAlign: 'center',
-    maxWidth: 280,
   },
 
   // Persistent reset (top-right).
