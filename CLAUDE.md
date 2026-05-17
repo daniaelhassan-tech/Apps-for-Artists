@@ -46,15 +46,36 @@ apps/mobile/             # The Expo app shell (Expo Router, navigation, IAP, ana
 packages/
   color-engine/          # Pigment mixing math (ColorMixer interface, SpectralJSMixer, KubelkaMunkMixer). Pure, no React.
   paint-data/            # Curated pigment palette as JSON (generic names, Color Index codes, reflectance curves)
-  game-shell/            # GameMode contract, mode registry types, shared scoring/save infra
-  ui-paint/              # Shared Skia/Reanimated paint-blob, palette, canvas components
-  audio/                 # ASMR sound system (expo-av wrapper)
+  fluid-engine/          # WebGL hybrid particle-pigment renderer (the visual surface)
+  game-shell/            # GameMode contract, ModeHost, MMKV persistence — mode-agnostic shell only
+  UI-assets/             # Shared image assets (palette knife PNG, future icons)
 modes/
-  color-match/           # First GameMode plugin
+  index.ts               # ALL_MODES registry — the only file that changes when adding a mode
+  color-match/           # First GameMode — UI (ColorMatchScreen.tsx), engine (state/reducer/scoring/feedback), palette
 .claude/                 # Project-scoped Claude config (subagents, hooks, slash commands)
 .github/workflows/       # CI
-docs/                    # ADRs, mode contract spec, store-listing copy, privacy policy source
+docs/                    # ADRs, mode contract spec, store-listing copy, privacy policy source, onboarding-flow.md
 ```
+
+## Where things live (the findability section)
+
+Frequent searches and where to land first:
+
+| If you're looking for…                                 | Open this                                    |
+| ------------------------------------------------------ | -------------------------------------------- |
+| Color-match game screen (the UI)                       | `modes/color-match/src/ColorMatchScreen.tsx` |
+| Color-match state, reducer, scoring, feedback copy     | `modes/color-match/src/engine/`              |
+| Pigment palette + caption rendering                    | `modes/color-match/src/palette.ts`           |
+| `GameMode<TState, TScore>` contract                    | `packages/game-shell/src/GameMode.ts`        |
+| Mode registry (`ALL_MODES`)                            | `modes/index.ts`                             |
+| Persistence (MMKV) + `<ModeHost>`                      | `packages/game-shell/src/`                   |
+| Fluid simulation + particle system + paint physics     | `packages/fluid-engine/src/`                 |
+| Pigment data (names, CI codes, masstones, reflectance) | `packages/paint-data/src/`                   |
+| Color math (Lab/RGB, ΔE2000, mixer)                    | `packages/color-engine/src/`                 |
+| Palette-knife asset (transparent-bg PNG)               | `packages/UI-assets/PaletteKnife.png`        |
+| Onboarding flow design (stubbed; build-out pending)    | `docs/onboarding-flow.md`                    |
+| App shell entry (mounts `<ModeHost>`)                  | `apps/mobile/App.tsx`                        |
+| Free-paint dev sandbox (kept for engine experiments)   | `apps/mobile/app/ultramarine/`               |
 
 ## Package naming
 

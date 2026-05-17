@@ -47,18 +47,22 @@ export function makeRng(seed: number): () => number {
 /**
  * Roll a random recipe of `k` distinct pigments, each at 1..maxGrams grams.
  * Biased to favor:
- *   - small k (1..3) so colors stay readable, not muddy
+ *   - k=2..3 so colors stay readable, not muddy
  *   - occasionally include white (PW6) for tints
- * Tunable but the defaults give a reasonable spread across the gamut.
+ *
+ * `k` is always ≥ 2: every target color must require mixing at least two
+ * pigments. A single-pigment target would defeat the whole "mix to match"
+ * puzzle — the player could just tap one swatch and full-mix. (Caller can
+ * cap with maxPigments; if maxPigments < 2 we still floor at 2 because the
+ * "must be mixable" invariant overrides the cap.)
  */
 function randomSparseRecipe(rng: () => number, maxPigments: number, maxGrams: number): MixInput[] {
-  // Bias k toward 1..3 — mostly few-pigment, occasional more complex
   const r = rng();
   let k: number;
-  if (r < 0.18) k = 1;
-  else if (r < 0.58) k = 2;
-  else if (r < 0.88) k = 3;
+  if (r < 0.55) k = 2;
+  else if (r < 0.85) k = 3;
   else k = Math.min(maxPigments, 4);
+  k = Math.max(2, Math.min(k, maxPigments));
 
   const indices = pickKDistinctIndices(PIGMENTS.length, k, rng);
 
