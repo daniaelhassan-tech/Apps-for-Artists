@@ -23,10 +23,11 @@ describe('getActiveNameCatalog', () => {
 
   test('builds a catalog spanning NAMED_RECIPES plus the curated archive', () => {
     const catalog = getActiveNameCatalog();
-    // 20 named recipes + 109 archive entries minus a few possible degenerate
-    // recipe drops. Should comfortably exceed 100.
+    // 50 named recipes + ~250 archive entries minus a few possible degenerate
+    // recipe drops. The upper bound is generous to allow further catalog
+    // growth without churn.
     expect(catalog.length).toBeGreaterThanOrEqual(100);
-    expect(catalog.length).toBeLessThanOrEqual(200);
+    expect(catalog.length).toBeLessThanOrEqual(500);
   });
 
   test('every entry has a well-formed hex and a non-empty name', () => {

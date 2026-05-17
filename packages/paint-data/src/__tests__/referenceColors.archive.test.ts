@@ -8,8 +8,12 @@ const HEX_RE = /^#[0-9A-F]{6}$/;
 // We still test it so the data stays well-formed for that future use.
 describe('ARCHIVED_REFERENCE_COLORS (paid-pack archive)', () => {
   test('archive is non-empty and reasonably sized', () => {
+    // Lower bound: catches accidental dataset wipe. Upper bound was 200
+    // when the archive held tube-color names only; raised after the
+    // Wikipedia / W3C / common-paint-name expansion that fills density
+    // gaps for the chip's name fallback path.
     expect(ARCHIVED_REFERENCE_COLORS.length).toBeGreaterThanOrEqual(80);
-    expect(ARCHIVED_REFERENCE_COLORS.length).toBeLessThanOrEqual(200);
+    expect(ARCHIVED_REFERENCE_COLORS.length).toBeLessThanOrEqual(400);
   });
 
   test('every entry has a well-formed uppercase hex', () => {

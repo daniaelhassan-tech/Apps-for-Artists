@@ -171,6 +171,145 @@ export const ARCHIVED_REFERENCE_COLORS: readonly ArchivedReferenceColor[] = [
   { name: 'Carbon Black', hex: '#0D0D0D', ciCode: 'PBk7' },
   { name: 'Bone Black', hex: '#1B1816', ciCode: 'PBk9' },
   { name: 'Mars Black', hex: '#1A1410', ciCode: 'PBk11' },
+
+  // ─── Extended catalog (Wikipedia / W3C / common paint names) ──────────────
+  // Generic public-domain color names with their canonical hex values,
+  // added to fill density gaps. No brand prefixes. Hex values sourced
+  // from Wikipedia's "List of Colors", W3C named colors, and common paint
+  // references — all factual public-domain data. Goal: any reasonable
+  // target landing on the chip should find SOMETHING in the catalog
+  // within ΔE 2.5, instead of falling through to the procedural
+  // describeHex labels.
+
+  // Olives, khakis, sages (the dark-yellow / yellow-green gap)
+  { name: 'Olive', hex: '#808000' },
+  { name: 'Olive Drab', hex: '#6B7037' },
+  { name: 'Dark Olive Green', hex: '#556B2F' },
+  { name: 'Olive Brown', hex: '#5A5435' },
+  { name: 'Drab', hex: '#967117' },
+  { name: 'Citron', hex: '#9FA91F' },
+  { name: 'Citrine', hex: '#E4D00A' },
+  { name: 'Khaki', hex: '#C3B091' },
+  { name: 'Dark Khaki', hex: '#BDB76B' },
+  { name: 'Light Khaki', hex: '#F0E68C' },
+  { name: 'Sage', hex: '#9CAF88' },
+  { name: 'Sage Green', hex: '#B2AC88' },
+  { name: 'Dark Sage', hex: '#598556' },
+  { name: 'Camo Green', hex: '#78866B' },
+  { name: 'Moss', hex: '#8A9A5B' },
+
+  // Earth yellows, golds, mustards (warm-yellow gap)
+  { name: 'Mustard', hex: '#D2A24C' },
+  { name: 'Mustard Olive', hex: '#7A6C24' },
+  { name: 'Goldenrod', hex: '#DAA520' },
+  { name: 'Dark Goldenrod', hex: '#B8860B' },
+  { name: 'Light Goldenrod', hex: '#FAFAD2' },
+  { name: 'Pale Goldenrod', hex: '#EEE8AA' },
+  { name: 'Old Gold', hex: '#CFB53B' },
+  { name: 'Antique Gold', hex: '#C4A02C' },
+  { name: 'Honey', hex: '#C18748' },
+  { name: 'Honey Gold', hex: '#D2A557' },
+  { name: 'Amber', hex: '#FFBF00' },
+  { name: 'Dark Amber', hex: '#A07014' },
+  { name: 'Wheat', hex: '#F5DEB3' },
+  { name: 'Sand', hex: '#C2B280' },
+  { name: 'Sandstone', hex: '#C9AB7F' },
+  { name: 'Buff', hex: '#DAA06D' },
+  { name: 'Tawny', hex: '#CD5700' },
+  { name: 'Camel', hex: '#C19A6B' },
+
+  // Browns (warm-dark gap — Raw Umber variants, mahoganies, chocolates)
+  { name: 'Coffee', hex: '#6F4E37' },
+  { name: 'Espresso', hex: '#4B2F1B' },
+  { name: 'Cocoa Brown', hex: '#875F42' },
+  { name: 'Mocha', hex: '#967259' },
+  { name: 'Caramel', hex: '#AF6E4D' },
+  { name: 'Walnut', hex: '#5C4033' },
+  { name: 'Chestnut', hex: '#954535' },
+  { name: 'Saddle Brown', hex: '#8B4513' },
+  { name: 'Sienna Brown', hex: '#882D17' },
+  { name: 'Bistre', hex: '#3D2B1F' },
+  { name: 'Caput Mortuum', hex: '#592720' },
+  { name: 'Liver Brown', hex: '#674C47' },
+  { name: 'Wood Brown', hex: '#966F33' },
+  { name: 'Bronze', hex: '#CD7F32' },
+  { name: 'Russet Brown', hex: '#80461B' },
+  { name: 'Dark Brown', hex: '#3D2B1F' },
+  { name: 'Light Brown', hex: '#A0522D' },
+
+  // Greys (cool / warm / slate / pewter — the desaturated-mid-tone gap)
+  { name: 'Taupe', hex: '#483C32' },
+  { name: 'Warm Taupe', hex: '#A89F91' },
+  { name: 'Battleship Grey', hex: '#848482' },
+  { name: 'Slate Grey', hex: '#708090' },
+  { name: 'Light Slate Grey', hex: '#778899' },
+  { name: 'Dark Slate Grey', hex: '#2F4F4F' },
+  { name: 'Pewter', hex: '#A5A9A9' },
+  { name: 'Stone Grey', hex: '#908070' },
+  { name: 'Dove Grey', hex: '#6D6C6E' },
+  { name: 'Gunmetal', hex: '#2C3539' },
+  { name: 'Iron Grey', hex: '#5A5F66' },
+  { name: 'Smoke Grey', hex: '#738276' },
+  { name: 'Ash Grey', hex: '#B2BEB5' },
+  { name: 'Charcoal Grey', hex: '#36454F' },
+
+  // Greens (deeper / forest / pine / botanical)
+  { name: 'Hunter Green', hex: '#355E3B' },
+  { name: 'British Racing Green', hex: '#004225' },
+  { name: 'Bottle Green', hex: '#006A4E' },
+  { name: 'Pine Green', hex: '#01796F' },
+  { name: 'Fern Green', hex: '#4F7942' },
+  { name: 'Jade Green', hex: '#00A86B' },
+  { name: 'Tea Green', hex: '#D0F0C0' },
+  { name: 'Mint Green', hex: '#98FF98' },
+  { name: 'Pistachio', hex: '#93C572' },
+  { name: 'Asparagus', hex: '#7BA05B' },
+  { name: 'Avocado Green', hex: '#568203' },
+  { name: 'Lime Green', hex: '#32CD32' },
+  { name: 'Spring Green', hex: '#00FF7F' },
+
+  // Blues (cyan / cornflower / royal / midnight)
+  { name: 'Cornflower Blue', hex: '#6495ED' },
+  { name: 'Royal Blue', hex: '#4169E1' },
+  { name: 'Dark Teal', hex: '#003F40' },
+  { name: 'Cadet Blue', hex: '#5F9EA0' },
+  { name: 'Air Force Blue', hex: '#5D8AA8' },
+  { name: 'Maya Blue', hex: '#73C2FB' },
+  { name: 'Powder Blue', hex: '#B0E0E6' },
+  { name: 'Sky Blue Light', hex: '#87CEEB' },
+  { name: 'Robin’s Egg Blue', hex: '#00CCCC' },
+  { name: 'Midnight Blue', hex: '#191970' },
+  { name: 'Indigo Blue', hex: '#3F00FF' },
+  { name: 'Steel Blue', hex: '#4682B4' },
+  { name: 'Slate Blue', hex: '#6A5ACD' },
+
+  // Purples / violets
+  { name: 'Royal Purple', hex: '#7851A9' },
+  { name: 'Imperial Purple', hex: '#4F1369' },
+  { name: 'Wisteria', hex: '#C9A0DC' },
+  { name: 'Heather', hex: '#B7BEE0' },
+  { name: 'Mulberry', hex: '#C54B8C' },
+  { name: 'Eggplant Purple', hex: '#614051' },
+  { name: 'Plum Purple', hex: '#8E4585' },
+  { name: 'Orchid', hex: '#DA70D6' },
+  { name: 'Lilac Purple', hex: '#C8A2C8' },
+
+  // Reds / pinks (deep)
+  { name: 'Brick Red', hex: '#CB4154' },
+  { name: 'Bordeaux', hex: '#762335' },
+  { name: 'Cardinal', hex: '#C41E3A' },
+  { name: 'Wine Red', hex: '#722F37' },
+  { name: 'Garnet', hex: '#733635' },
+  { name: 'Rust', hex: '#B7410E' },
+  { name: 'Tomato', hex: '#FF6347' },
+  { name: 'Persimmon', hex: '#EC5800' },
+
+  // Pinks (light)
+  { name: 'Salmon Pink', hex: '#FF91A4' },
+  { name: 'Old Rose', hex: '#C08081' },
+  { name: 'Dusty Rose', hex: '#DCAE96' },
+  { name: 'Blush', hex: '#DE5D83' },
+  { name: 'Coral Pink', hex: '#F88379' },
 ];
 
 /**
