@@ -185,6 +185,19 @@ describe('describeHex', () => {
     expect(describeHex('#F2C040')).not.toMatch(/\bcool\b/); // warm yellow leaning orange
   });
 
+  test('mid-tone yellow with green tilt classifies as olive (#7d7b39)', () => {
+    // User-flagged case: hex #7d7b39 is perceptually olive (yellow with
+    // a green tilt at mid-low L). The old C<30 brown rule didn't fire
+    // because its chroma is around 40. The new "yellow + L<60 + a≤0"
+    // arm catches this case.
+    expect(describeHex('#7d7b39')).toMatch(/\bolive\b/);
+    // Slight variants of the same olive territory.
+    expect(describeHex('#8A8740')).toMatch(/\bolive\b/);
+    // Bright yellow (L>60) stays yellow — must not over-broaden.
+    expect(describeHex('#FFEC1F')).toMatch(/\byellow\b/);
+    expect(describeHex('#FFEC1F')).not.toMatch(/\bolive\b/);
+  });
+
   test('warmth modifier never inverts within a family pair', () => {
     // Each pair is [warm-side hex, cool-side hex] for a given family.
     // The directional invariant: the warm hex must not be labeled "cool",

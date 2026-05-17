@@ -534,7 +534,11 @@ function PaintChip({
   tentative = false,
 }: {
   hex: string;
-  name: string;
+  /** Display name + whether it came from the curated catalog (a real
+   *  paint name) or from the procedural describeHex fallback. The two
+   *  are styled differently so the player can tell at a glance which
+   *  is which. */
+  name: DisplayName;
   recipe: ReadonlyArray<RecipeLine>;
   /** Optional italic hint shown in the recipe slot when `recipe` is empty.
    *  E.g. "mix to reveal" for the target chip pre-reveal. */
@@ -545,8 +549,14 @@ function PaintChip({
     <View style={[styles.chip, tentative && styles.chipTentative]}>
       <View style={[styles.chipColor, { backgroundColor: hex }]} />
       <View style={styles.chipBody}>
-        <Text style={styles.chipName} numberOfLines={2}>
-          {name}
+        <Text
+          style={[
+            styles.chipName,
+            name.isPainterly ? styles.chipNamePainterly : styles.chipNameDescriptive,
+          ]}
+          numberOfLines={2}
+        >
+          {name.text}
         </Text>
         <View style={styles.chipRecipe}>
           {recipe.length === 0 ? (
@@ -721,28 +731,32 @@ function shortName(name: string): string {
   return name.replace(/\s+(Red|Green|Blue)\s+Shade\s*$/i, '').trim();
 }
 
-// Name lookup. Three layers, differing for target vs your-mix:
-//
-//   1. nameForHex against the curated catalog within ΔE ≤ 2.5
-//      (≈ score 90+ on our 100·exp(-ΔE/25) scale). Used by both chips.
-//   2. Target chip fallback: describeHex ("deep cool red", "olive",
-//      "off-white"). The target needs a name the player can hold onto
-//      while mixing, even if it isn't a real paint.
-//   3. Your-mix chip fallback: the literal label "Your Mix". A
-//      procedural describeHex on the player's in-progress mix just
-//      tells them what they already see; "Your Mix" is honest about
-//      "this is your unnamed attempt". Also covers the brief 'mixing'
-//      stir window before swatchedHex lands.
+// Name lookup. Returns { text, isPainterly }:
+//   • Painterly = catalog match within ΔE ≤ 2.5 (a real paint name like
+//     "Pale Goldenrod" or "Burnt Sienna"). Rendered in italic to signal
+//     "this is a proper paint identity."
+//   • Not painterly = a procedural fallback ("cool yellow", "deep cool
+//     red", "Your Mix"). Rendered in regular weight + dimmer color to
+//     signal "this is an approximate descriptor, not the paint's name."
 const CATALOG_NAME_THRESHOLD_DELTA_E = 2.5;
 const YOUR_MIX_FALLBACK_NAME = 'Your Mix';
 
-function deriveTargetName(hex: string): string {
-  return nameForHex(hex, { maxDeltaE: CATALOG_NAME_THRESHOLD_DELTA_E }) ?? describeHex(hex);
+interface DisplayName {
+  readonly text: string;
+  readonly isPainterly: boolean;
 }
 
-function deriveMixName(hex: string | null): string {
-  if (hex == null) return YOUR_MIX_FALLBACK_NAME;
-  return nameForHex(hex, { maxDeltaE: CATALOG_NAME_THRESHOLD_DELTA_E }) ?? YOUR_MIX_FALLBACK_NAME;
+function deriveTargetName(hex: string): DisplayName {
+  const catalog = nameForHex(hex, { maxDeltaE: CATALOG_NAME_THRESHOLD_DELTA_E });
+  if (catalog != null) return { text: catalog, isPainterly: true };
+  return { text: describeHex(hex), isPainterly: false };
+}
+
+function deriveMixName(hex: string | null): DisplayName {
+  if (hex == null) return { text: YOUR_MIX_FALLBACK_NAME, isPainterly: false };
+  const catalog = nameForHex(hex, { maxDeltaE: CATALOG_NAME_THRESHOLD_DELTA_E });
+  if (catalog != null) return { text: catalog, isPainterly: true };
+  return { text: YOUR_MIX_FALLBACK_NAME, isPainterly: false };
 }
 
 // Reduce a raw recipe (pigmentId + grams) into the lines we render on the
@@ -880,9 +894,21 @@ const styles = StyleSheet.create({
   },
   chipName: {
     fontSize: 13,
+    marginTop: 2,
+  },
+  // Real paint names from the catalog: italic + bold + full-strength
+  // ink color. Reads as a proper noun / paint identity.
+  chipNamePainterly: {
+    fontStyle: 'italic',
     fontWeight: '700',
     color: INK,
-    marginTop: 2,
+  },
+  // Procedural fallback labels (describeHex output, "Your Mix"): regular
+  // weight + dimmer ink. Reads as a descriptive guess, not a paint name.
+  chipNameDescriptive: {
+    fontStyle: 'normal',
+    fontWeight: '500',
+    color: 'rgba(28,28,26,0.65)',
   },
   chipRecipe: { marginTop: 4, gap: 2 },
   chipRecipeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },

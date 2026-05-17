@@ -70,11 +70,8 @@ export function describeHex(hex: string): string {
 
   // Lower-chroma warm hues read as brown/olive, not red/orange/yellow.
   // Chroma cap is deliberately tight (C < 30): real browns are very
-  // desaturated (Raw Umber's masstone C ≈ 22, Sepia mixes around C 15-25).
-  // The previous C < 48 threshold caught saturated dark reds (maroon,
-  // burgundy, dark crimson — typical C 32-46) and called them brown,
-  // which is just wrong. L < 50 stays: above that the color is light
-  // enough to still read as its hue family (dusty rose isn't brown).
+  // desaturated. The previous C < 48 threshold caught saturated dark
+  // reds (maroon, burgundy, dark crimson) and called them brown.
   if (C < 30 && L < 50) {
     if (family === 'red' || family === 'orange') {
       family = 'brown';
@@ -83,6 +80,15 @@ export function describeHex(hex: string): string {
       family = 'olive';
       center = 85;
     }
+  }
+  // Additional olive case: a yellow-family color with low L (mid-tone
+  // or darker) and a slight green tilt (negative `a`) reads as olive
+  // even when chroma is higher than the brown threshold. Example:
+  // #7d7b39 has L≈50, a≈-8, b≈40, C≈40 — clearly olive perceptually,
+  // but the C<30 rule above leaves it as "yellow" without this arm.
+  if (family === 'yellow' && L < 60 && a <= 0) {
+    family = 'olive';
+    center = 85;
   }
 
   // Light-to-mid red/orange → rose, not "muted red" or just "red". Covers
