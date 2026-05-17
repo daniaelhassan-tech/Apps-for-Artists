@@ -160,6 +160,39 @@ void main () {
 `;
 
 /**
+ * Saturate pass for the persistent paint canvas.
+ *
+ * The canvas accumulates additively in RGBA16F (max ≈ 65504). With
+ * MASS_DECAY=0 (the conservation-of-mass default), a long dwell at one spot
+ * can drive `dep.a` past 65504, overflowing to +Inf. Subsequent display
+ * resolves compute `K = dep.rgb / dep.a` which becomes NaN/Inf and the
+ * resolved color reads as cream / yellow noise. This pass runs every frame
+ * after particle deposit: where `dep.a` exceeds `uMaxAlpha`, scale both
+ * `dep.rgb` and `dep.a` down by the same factor so `K_avg = dep.rgb / dep.a`
+ * is preserved (color identity intact) and the canvas stays representable.
+ *
+ * Conservation of mass is preserved as the user means it — paint added IS
+ * paint kept — for any reasonable saturation level. The cap only kicks in
+ * once a pixel is fully opaque, where additional paint adds no visual signal
+ * anyway (Beer-Lambert resolve saturates).
+ */
+export const saturatePaintShader = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uSource;
+uniform float uMaxAlpha;
+void main () {
+  vec4 src = texture2D(uSource, vUv);
+  if (src.a <= uMaxAlpha) {
+    gl_FragColor = src;
+    return;
+  }
+  float scale = uMaxAlpha / src.a;
+  gl_FragColor = vec4(src.rgb * scale, uMaxAlpha);
+}
+`;
+
+/**
  * Homogenize pass for the persistent paint canvas.
  *
  * Called after "fully mix" to snap every painted pixel's accumulated
@@ -235,19 +268,24 @@ void main () {
   float aRaw = 1.0 - exp(-T * uOpacityK);
   float a = smoothstep(0.1, 0.55, aRaw);
 
-  float lT = texture2D(uTexture, vL).a;
-  float rT = texture2D(uTexture, vR).a;
-  float tT = texture2D(uTexture, vT).a;
-  float bT = texture2D(uTexture, vB).a;
+  // Clamp neighbor thicknesses for the normal calculation so that very steep
+  // T gradients in saturated regions don't push the surface normal off-axis
+  // and blow out the specular. Sane range: 0..4 (above 4, the alpha resolve
+  // is fully opaque anyway — no extra visual signal).
+  float lT = min(texture2D(uTexture, vL).a, 4.0);
+  float rT = min(texture2D(uTexture, vR).a, 4.0);
+  float tT = min(texture2D(uTexture, vT).a, 4.0);
+  float bT = min(texture2D(uTexture, vB).a, 4.0);
   vec3 n = normalize(vec3(rT - lT, tT - bT, length(texelSize)));
   float diffuse = clamp(dot(n, vec3(0.0, 0.0, 1.0)) + 0.7, 0.7, 1.0);
   vec3 col = R * mix(1.0, diffuse, uShading);
 
   // Wet sheen: gate the specular highlight by the *interior-ness* of the pixel
   // so the bright additive term only fires on saturated thick paint, never on
-  // the alpha ramp at edges. The interior gate uses the minimum neighbor alpha
-  // — at an edge at least one neighbor is bare canvas (T ≈ 0) so the gate is
-  // 0; deep in a paint pile every neighbor is dense and the gate is 1.
+  // the alpha ramp at edges. The interior gate uses the minimum (clamped)
+  // neighbor alpha — at an edge at least one neighbor is bare canvas (T ≈ 0)
+  // so the gate is 0; deep in a paint pile every neighbor is dense and the
+  // gate is 1. Clamping at 4.0 keeps the gate bounded.
   float interior = smoothstep(0.3, 1.5, min(min(lT, rT), min(tT, bT)));
   vec3 lightDir = normalize(vec3(0.4, -0.4, 1.0));
   vec3 hVec = normalize(lightDir + vec3(0.0, 0.0, 1.0));

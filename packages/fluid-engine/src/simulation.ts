@@ -36,7 +36,11 @@
 import { configForPhase, PAINT_CONFIG, type FluidConfig, type Phase } from './config';
 import { ParticleSystem } from './particles/ParticleSystem';
 import { PigmentRegistry, type LinearRGB } from './particles/PigmentRegistry';
-import { depositionDisplayShader, homogenizePaintShader } from './particles/particleShaders';
+import {
+  depositionDisplayShader,
+  homogenizePaintShader,
+  saturatePaintShader,
+} from './particles/particleShaders';
 import {
   advectionShader,
   baseVertexShader,
@@ -67,6 +71,25 @@ import {
 export type { FluidConfig } from './config';
 export { PAINT_CONFIG } from './config';
 export type { DiagnosticReport, SplatInput as Splat } from './types';
+
+/**
+ * Per-pixel cap on the paint canvas's accumulated thickness (alpha channel).
+ *
+ * The deposit pass writes additively into an RGBA16F texture, whose half-float
+ * range tops out at ~65504. With `MASS_DECAY = 0`, a long dwell at one spot
+ * can blow past that — `dep.a → +Inf`, then `K = dep.rgb / dep.a → NaN`,
+ * which the resolve shader renders as a cream/white bloom.
+ *
+ * 32 chosen because:
+ *   - With `OPACITY_K = 1.5`, alpha = 1 − exp(−32 × 1.5) ≈ 1.0 already → no
+ *     visual signal lost above this point (canvas is fully opaque anyway).
+ *   - Comfortable margin from half-float overflow for any pigment K (`K_b`
+ *     for the deep blues sits around 3.8, so `dep.rgb` peaks near 32 × 3.8 ≈
+ *     120, well under 65504).
+ *   - Above 32 the thickness-driven sheen normal saturates too, so capping
+ *     here also stabilizes the specular gradient calculation.
+ */
+const SATURATE_MAX_ALPHA = 32.0;
 
 export class FluidSimulation {
   private readonly gl: GL;
@@ -108,6 +131,8 @@ export class FluidSimulation {
   private displayProgram!: ProgramHandle;
   /** Homogenize: snap every painted pixel's K to a target K. */
   private homogenizeProgram!: ProgramHandle;
+  /** Saturate: cap dep.a at a safe ceiling, preserving K_avg = dep.rgb/dep.a. */
+  private saturateProgram!: ProgramHandle;
 
   private registry = new PigmentRegistry();
   private particles!: ParticleSystem;
@@ -197,6 +222,7 @@ export class FluidSimulation {
     const fsGrad = compileShader(gl, gl.FRAGMENT_SHADER, gradientSubtractShader);
     const fsDisplay = compileShader(gl, gl.FRAGMENT_SHADER, depositionDisplayShader);
     const fsHomogenize = compileShader(gl, gl.FRAGMENT_SHADER, homogenizePaintShader);
+    const fsSaturate = compileShader(gl, gl.FRAGMENT_SHADER, saturatePaintShader);
 
     this.clearProgram = createProgram(gl, vs, fsClear);
     this.splatProgram = createProgram(gl, vs, fsSplat);
@@ -208,6 +234,7 @@ export class FluidSimulation {
     this.gradientSubtractProgram = createProgram(gl, vs, fsGrad);
     this.displayProgram = createProgram(gl, vs, fsDisplay);
     this.homogenizeProgram = createProgram(gl, vs, fsHomogenize);
+    this.saturateProgram = createProgram(gl, vs, fsSaturate);
   }
 
   private initFramebuffers(): void {
@@ -556,6 +583,20 @@ export class FluidSimulation {
     // 10. Deposit live particles into the persistent paint canvas (additive).
     if (this.quadVbo == null) throw new Error('quadVbo not initialized');
     this.particles.deposit(this.paint.read, this.quadVbo);
+
+    // 10b. Saturate cap. With MASS_DECAY=0 each particle keeps depositing
+    // every frame for its ring-buffer lifetime, which causes dep.a (and
+    // dep.rgb) to overflow half-float at long-dwell pixels. The overflow
+    // resolves as NaN/Inf in the display shader → cream/white bloom. This
+    // pass caps dep.a at SATURATE_MAX_ALPHA, scaling dep.rgb proportionally
+    // so K_avg = dep.rgb/dep.a (the color identity) is preserved. Once a
+    // pixel is past the cap, additional paint adds no visual signal anyway
+    // (Beer-Lambert resolve is fully opaque).
+    this.saturateProgram.bind();
+    gl.uniform1i(this.saturateProgram.uniforms.uSource, this.paint.read.attach(0));
+    gl.uniform1f(this.saturateProgram.uniforms.uMaxAlpha, SATURATE_MAX_ALPHA);
+    this.blit(this.paint.write);
+    this.paint.swap();
 
     // 11. Knife smear: advect the paint canvas by velocity ONE extra time when
     // the most recent splat was knife (addDye=false). Brush strokes skip this
