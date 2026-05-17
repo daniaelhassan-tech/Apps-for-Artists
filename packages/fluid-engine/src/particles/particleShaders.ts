@@ -160,23 +160,29 @@ void main () {
 `;
 
 /**
- * Recipe-pull pass: nudge every painted pixel's K_avg toward `uTargetK` by a
- * small fraction. Used during active knife smear so the visible canvas trends
- * toward the analytical SubtractiveMixer truth color as the user mixes. The
- * brush stays a pure-pigment deposit (no pull applied), so adding paint never
- * lies about what's actually there — only the knife is the "real mixer."
+ * Recipe-pull pass: nudge painted pixels' K_avg toward `uTargetK` by a small
+ * fraction — but ONLY where the knife is actively pushing. Used during knife
+ * smear so the visible canvas trends toward the analytical SubtractiveMixer
+ * truth color exactly where the blade is, while regions outside the touch
+ * zone stay untouched. The brush stays a pure-pigment deposit (no pull
+ * applied), so adding paint never lies — only the moving knife mixes.
+ *
+ * Gate: the pull is scaled by a smoothstep on local velocity magnitude.
+ * Below ~5 (essentially still), no pull at all. Above ~50 (active knife
+ * motion), full pull. Linear ramp between. This automatically follows the
+ * knife's influence zone (same velocity field the canvas advection uses),
+ * so there's no need to track stroke position separately.
  *
  * Math: paint canvas stores (K*T, T). Lerping K toward targetK by `pull`
  * means new K = mix(K, targetK, pull). Per-channel:
- *   new_dep.rgb = mix(dep.rgb, targetK * dep.a, pull)
+ *   new_dep.rgb = mix(dep.rgb, targetK * dep.a, pull * localGate)
  *   new_dep.a   = dep.a   (thickness preserved exactly)
- *
- * Unpainted pixels (alpha ≈ 0) are passed through untouched.
  */
 export const recipePullShader = `
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D uSource;
+uniform sampler2D uVelocity;
 uniform vec3 uTargetK;
 uniform float uPullStrength;
 void main () {
@@ -185,8 +191,12 @@ void main () {
     gl_FragColor = src;
     return;
   }
+  vec2 v = texture2D(uVelocity, vUv).xy;
+  float speed = length(v);
+  float localGate = smoothstep(5.0, 50.0, speed);
+  float pull = uPullStrength * localGate;
   vec3 targetKT = uTargetK * src.a;
-  gl_FragColor = vec4(mix(src.rgb, targetKT, uPullStrength), src.a);
+  gl_FragColor = vec4(mix(src.rgb, targetKT, pull), src.a);
 }
 `;
 

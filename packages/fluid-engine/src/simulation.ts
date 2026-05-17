@@ -650,12 +650,16 @@ export class FluidSimulation {
       this.paint.swap();
 
       // 11b. Recipe-pull: during active knife mixing, lerp each painted
-      // pixel's K_avg toward the analytical truth K by RECIPE_PULL per frame.
-      // Brush strokes never trigger this — knife only — so adding paint
-      // remains a pure-pigment deposit and never lies.
+      // pixel's K_avg toward the analytical truth K — but only at pixels
+      // where the velocity field is currently pushing (i.e., directly under
+      // the moving knife). Pixels outside the touch zone are left alone so
+      // mixing is local to the blade, not a global tint. Brush strokes
+      // never trigger this branch, so adding paint stays a pure-pigment
+      // deposit that never lies.
       if (this.recipeTargetK != null && this.config.RECIPE_PULL > 0) {
         this.recipePullProgram.bind();
         gl.uniform1i(this.recipePullProgram.uniforms.uSource, this.paint.read.attach(0));
+        gl.uniform1i(this.recipePullProgram.uniforms.uVelocity, velocity.read.attach(1));
         gl.uniform3f(
           this.recipePullProgram.uniforms.uTargetK,
           this.recipeTargetK[0],
