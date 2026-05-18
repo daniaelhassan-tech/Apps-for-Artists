@@ -9,3 +9,12 @@ android/app/build
 coverage
 pnpm-lock.yaml
 *.lock
+
+# Local-only / generated artifacts
+.claude/settings.local.json
+.release-state.json
+RELEASE_NOTES.md
+apps/staging/preview.html
+apps/staging/preview/
+apps/staging/website.html
+docs/release/screenshots/

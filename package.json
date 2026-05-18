@@ -19,6 +19,17 @@
     "verify": "pnpm typecheck && pnpm test",
     "demo": "node scripts/build-demo.mjs",
     "staging": "node scripts/build-staging.mjs",
+    "staging:resume": "node scripts/build-staging.mjs resume",
+    "staging:status": "node scripts/build-staging.mjs status",
+    "staging:bump": "node scripts/build-staging.mjs bump",
+    "staging:notes": "node scripts/build-staging.mjs notes",
+    "staging:preview": "node scripts/build-staging.mjs preview",
+    "staging:build": "node scripts/build-staging.mjs build",
+    "staging:submit": "node scripts/build-staging.mjs submit",
+    "staging:promote": "node scripts/build-staging.mjs promote",
+    "staging:notes-push": "node scripts/build-staging.mjs notes-push",
+    "staging:tag": "node scripts/build-staging.mjs tag",
+    "staging:screenshot": "node scripts/build-staging.mjs screenshot",
     "prepare": "husky"
   },
   "devDependencies": {
