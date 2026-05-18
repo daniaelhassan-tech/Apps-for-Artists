@@ -311,7 +311,7 @@ export const ARCHIVED_REFERENCE_COLORS: readonly ArchivedReferenceColor[] = [
   { name: 'Blush', hex: '#DE5D83' },
   { name: 'Coral Pink', hex: '#F88379' },
 
-  // ─── Utrecht-Studio-Series-style standard oil-paint tubes ────────────────
+  // ─── Entry-level studio-series oil-paint tubes ──────────────────────────
   // Generic-named tubes from a typical entry-level oil/acrylic product line.
   // "Hue" suffix marks substitute formulations (no genuine cadmium / cobalt /
   // alizarin in the tube; mixed pigments approximate the legacy name). These
