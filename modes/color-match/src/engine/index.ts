@@ -27,9 +27,11 @@
 import {
   deltaE2000,
   hexToLab,
+  hexToRgb,
   labToHex,
   pickRandomAchievableTarget,
   scoreFromDeltaE,
+  srgbToLinear,
   SubtractiveMixer,
   type MixInput,
   type RandomTarget,
@@ -97,6 +99,27 @@ export function mixInputsFromDollops(dollops: ReadonlyArray<ColorMatchDollop>): 
   return dollops
     .filter((d) => d.stamps > 0)
     .map((d) => ({ pigmentId: d.pigmentId, grams: d.stamps }));
+}
+
+/**
+ * Beer-Lambert truth-K from the current dollop recipe — the absorption
+ * coefficient triple that, fed to `engine.homogenize` / `setRecipeTargetK`,
+ * makes the visible canvas converge to the analytical SubtractiveMixer
+ * color. Returns null when there's nothing to mix.
+ */
+export function mixedTruthK(state: ColorMatchState): readonly [number, number, number] | null {
+  const inputs = mixInputsFromDollops(state.dollops);
+  if (inputs.length === 0) return null;
+  const lab = MIXER.mix(inputs);
+  const hex = labToHex(lab);
+  const rgb = hexToRgb(hex);
+  const lin = srgbToLinear(rgb);
+  const EPS = 1e-6;
+  return [
+    -Math.log(Math.max(lin.r, EPS)),
+    -Math.log(Math.max(lin.g, EPS)),
+    -Math.log(Math.max(lin.b, EPS)),
+  ] as const;
 }
 
 /** Render the dollops as a "PB15:0 60% · PR112 40%" parts string. */
