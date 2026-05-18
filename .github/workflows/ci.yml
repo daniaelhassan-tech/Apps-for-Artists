@@ -46,6 +46,42 @@ jobs:
       - name: Test
         run: pnpm test:ci
 
+  staging-smoke:
+    name: Staging HTML smoke + UI snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build staging website.html
+        run: pnpm -F @afa/staging build
+      - name: HTML structural smoke test
+        run: node scripts/ci/html-smoke.mjs
+      - name: Upload UI snapshot (HTML)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-snapshot-html
+          path: apps/staging/website.html
+          retention-days: 14
+          overwrite: true
+
+  icon-default-warn:
+    name: Soft-warn on default Expo icons
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check launcher icons against Expo template defaults
+        # Exit 0 unconditionally — this is a warning, not a blocker. The script
+        # writes ::warning:: annotations onto the PR file diff when a default is detected.
+        run: node scripts/ci/check-icon-default.mjs || true
+
   forbidden-strings:
     name: No brand-name leaks
     runs-on: ubuntu-latest

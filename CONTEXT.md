@@ -63,6 +63,30 @@ Same scope as the **Color-match-game** term above — `modes/color-match/`. The 
 **Release-eng area**:
 The release pipeline and shipped-doc surface — `scripts/`, `docs/store/`, `docs/forbidden-brand-strings.txt`, `.github/workflows/`, `CLAUDE.md`, `CONTEXT.md`, `docs/adr/`. Persistent worktree because release infra is actively iterated right now and will keep ticking after launch (version bumps, release notes, store assets for new modes). Bursty traffic acknowledged.
 
+### Release
+
+**Release**: A single Play Console submission cycle initiated by `pnpm staging`. One versionCode (one AAB) pushed to both the internal and closed-testing (alpha) tracks. Tagged in git as `release/<versionName>` on success.
+_Avoid_: "deploy", "ship" used in isolation (ambiguous — Stage 5 ships to Play; Stage 3 "ships" an OTA to the preview channel). Qualify with the destination.
+
+**Demo (artifact)**: The output of `pnpm demo` — `apps/staging/website.html` plus a local Expo Go dev server. A visual preview of HEAD, used as the pre-ship sanity check. Distinct from the `apps/staging/` directory (which is the demo's build target — see Flagged ambiguities).
+
+**Staging pipeline / `pnpm staging`** (verb): The full Play release pipeline. Nine gated stages: `bump → notes → preview → build → submit → promote → notes-push → tag → screenshot`. Each is independently re-runnable via `pnpm staging:<stage>`. State is checkpointed in `.release-state.json` for resume after failure. See `docs/release/runbook.md`.
+_Avoid_: "the staging build" (overloaded — could mean the verb or the directory).
+
+**Preview gate (Stage 3)**: The pre-ship verification stage. Launches three artifacts in parallel — (a) HTML side-by-side viewer in browser showing HEAD vs. last `release/*` tag, (b) Expo Go via Metro tunnel (the project appears under your account's "Development servers" on the phone, no QR), (c) `eas update --channel preview` OTA refresh of the installed preview APK. A single y/N prompt decides whether to continue to Stage 4 (Play submit).
+
+**Internal track**: Play's first distribution stop. The AAB lands here first via `eas submit` (Stage 5).
+
+**Closed testing (alpha) track**: Play's pre-production track. Every shipped versionCode is promoted here (Stage 6) so the 14-day / 12-tester pre-production clock keeps running. Both tracks share the same tester list — see ADR-0002.
+
+**versionName** vs **versionCode**: `versionName` (e.g., `1.0.7`) is the user-facing semver string in `apps/mobile/app.json`. `versionCode` (e.g., `7`) is Play's monotonic build identifier, EAS-auto-incremented. Each successful `pnpm staging` produces exactly one new pair. The orchestrator auto-bumps versionName per ADR-0003.
+
+**Release tag**: `release/<versionName>` — a git tag created on successful Play submission (Stage 8). The marker for "last shipped commit," used by Stage 3's side-by-side preview to build the "before" image.
+
+### CI
+
+**CI contract**: `.github/workflows/ci.yml` runs typecheck + lint + tests + format-check + a staging HTML smoke test + a forbidden-brand-string scan on every PR. It also soft-warns when launcher icons match the Expo template defaults. CI does **not** run a full EAS production build. See `docs/release/ci-contract.md`.
+
 ### Workflow rules
 
 **By-location ownership**:
@@ -88,3 +112,4 @@ A mode is only added to `modes/index.ts` once it has at least an empty rendering
 
 - "color matching" / "color science" — **resolved**. When used as the name of a work area, it means the **Color-engine area** (`packages/color-engine/` + `packages/paint-data/`), not the `color-match` Mode. If you mean the game, say "color-match mode."
 - "the engine" can mean either `packages/color-engine/` (color math) or `packages/fluid-engine/` (WebGL paint physics) or `modes/color-match/src/engine/` (the mode's game state machine). Always qualify: **color-engine**, **fluid-engine**, or **color-match game engine**.
+- "staging" — overloaded. As a **verb** (`pnpm staging`) it's the Play release pipeline. As a **directory** (`apps/staging/`) it's the HTML demo's build target consumed by `pnpm demo`. Always disambiguate: "the staging pipeline" vs. "the staging package."
