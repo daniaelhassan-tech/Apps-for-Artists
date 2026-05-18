@@ -126,6 +126,27 @@ This repo is organized into **areas** — logical work units that map to one or 
 - **Mode worktree lifecycle** — a mode worktree exists while the mode is in active iteration. When the mode ships and stabilizes, `git worktree remove` it. Spin up an ad-hoc worktree for occasional follow-up edits.
 - **Registry edits** — a mode is added to `modes/index.ts` only when it has at least an empty rendering screen and one passing smoke test. Half-built modes never appear in `ALL_MODES`.
 
+### How to start a session in an area worktree (for Claude and humans)
+
+When you open a new Claude session from inside `~/Code/apps-for-artists-worktrees/<area>/`, the area is identified by the directory name. Claude reads this table, knows which packages it owns, and checks the current branch state before doing anything.
+
+**If the worktree is in detached HEAD or on `main` (idle state):**
+Claude must ask: _"What's the task? I'll create `feat/<short>` off `origin/main` before touching any files."_ Do not start editing until the branch name is confirmed.
+
+**If the worktree is on a named `feat/*` branch (active work):**
+Claude continues that branch's work. If the task seems to have changed from what the branch name implies, Claude asks to confirm before proceeding.
+
+**Idle worktrees use detached HEAD — not a placeholder branch.** A worktree with no active task points at the latest main commit in detached HEAD. No branch name = no stale branch to clean up later. To check idle state: `git branch --show-current` prints nothing when detached.
+
+**Starting a new task from an idle worktree:**
+
+```bash
+cd ~/Code/apps-for-artists-worktrees/<area>
+git fetch origin main
+git checkout -b feat/<short-task-name> origin/main
+# now start work
+```
+
 ### Platform divergence
 
 When the color-match-game's UX needs to differ between platforms (mobile vs. web), the divergence lives **in the mode dir**, not in a platform shell. Start with `react-native-web` so the same `ColorMatchScreen.tsx` renders everywhere; when a real UX wall is hit, add a sibling `ColorMatchScreen.web.tsx` next to the existing file. Metro picks the `.native.tsx`; the web bundler picks the `.web.tsx`. The shell never owns gameplay UI. See `docs/adr/0001-platform-divergence-in-mode-dir.md`.
