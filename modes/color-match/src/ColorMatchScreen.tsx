@@ -41,6 +41,7 @@ import { describeHex, nameForHex } from '@afa/color-engine';
 import {
   DebugConfigPanel,
   FluidCanvas,
+  MIX_PRESET,
   type FluidConfig,
   type FluidEngineHandle,
 } from '@afa/fluid-engine';
@@ -114,15 +115,14 @@ const ROW_OFFSET_CENTERED = (CHIP_WIDTH + CHIPS_GAP) / 2;
 const DEAL_START_TRANSLATE_Y = 220;
 const DEAL_START_ROTATE_DEG = 18;
 
-// Heavy-body paint preset — Fix #7 in the plan. Tuned so deposits read
-// as glossy globs from a tube rather than thin spray paint.
+// Hand-tuned mixing rheology + impasto texture from MIX_PRESET (Bingham
+// yield stress, shear thinning, velocity dissipation, height-noise mountain
+// relief). Game-specific visual / gameplay knobs overlay on top.
 const GAME_PAINT_CONFIG: Partial<FluidConfig> = {
+  ...MIX_PRESET,
   SPRITE_PX: 14,
   WET_SHEEN: 0.7,
   OPACITY_K: 3.0,
-  YIELD_STRESS: 0.35,
-  SHEAR_THIN: 0.3,
-  VELOCITY_DISSIPATION: 5.5,
   SPLAT_RADIUS: 0.22,
   MASS_DECAY: 0.6,
   KNIFE_SMEAR_GAIN: 1.2,
