@@ -101,7 +101,18 @@ If a check fails, fix it. Don't disable the hook. Don't `--no-verify`. The user 
 
 ## Worktrees
 
-For any task longer than a single small edit, create a git worktree at `~/Code/apps-for-artists-worktrees/<branch>`. Branch naming: `feat/<short>`, `fix/<short>`, `chore/<short>`, `docs/<short>`. Never `claude/<random>` for human-authored work. One PR per worktree, squash-merged into `main`.
+Each area has a **permanent worktree directory** at `~/Code/apps-for-artists-worktrees/<area>/`. The directory name never changes. The branch inside it changes with each task.
+
+**How Claude maps a task to an area and worktree:**
+
+1. Read the user's request. Identify which area owns the relevant files (see the Areas table below).
+2. Locate the area's worktree: `git worktree list | grep <area>`. If missing, create it: `git worktree add ~/Code/apps-for-artists-worktrees/<area> --detach origin/main`.
+3. Check the worktree's current branch: `git -C ~/Code/apps-for-artists-worktrees/<area> branch --show-current`. Empty output means idle (detached HEAD).
+4. If **idle**: propose a branch name (`feat/<short>`, `fix/<short>`, etc.) and confirm before creating it. E.g. _"This is a fluid-engine task. I'll create `feat/impasto-depth-cue` — ok?"_
+5. If **on a named branch**: ask whether to continue that work or start a fresh branch.
+6. Do all work from that area worktree. Commit, push, open PR with a human-readable name.
+
+**`claude/<random>` names are permanently banned** — for worktrees, branches, and PRs. Every branch and worktree that touches this repo must be human-readable and auditable. `claude/*` branches accumulated to 25+ during the pre-2026-05-18 period and required a full audit session to clear; this must not happen again. If Claude Code auto-generates a `claude/<random>` worktree for an isolated background task, delete it and its branch as soon as the task completes — never push to origin.
 
 `main` is always green and always shippable.
 
@@ -125,6 +136,28 @@ This repo is organized into **areas** — logical work units that map to one or 
 - **Cross-area PRs** — default is one PR per area. Cross-area PRs are allowed when changes are tightly coupled (e.g., a `ColorMixer` interface change that must ship with its consumer update). Pick the worktree where the _origin_ of the change lives; acknowledge the cross-area touch in the PR description.
 - **Mode worktree lifecycle** — a mode worktree exists while the mode is in active iteration. When the mode ships and stabilizes, `git worktree remove` it. Spin up an ad-hoc worktree for occasional follow-up edits.
 - **Registry edits** — a mode is added to `modes/index.ts` only when it has at least an empty rendering screen and one passing smoke test. Half-built modes never appear in `ALL_MODES`.
+
+### Area worktree states
+
+**Idle** — detached HEAD, pointing at latest main. No branch = nothing to clean up. This is the resting state between tasks.
+
+**Active** — on a named `feat/*`, `fix/*`, `chore/*`, or `docs/*` branch. One branch = one PR in progress.
+
+**How Claude works across sessions:**
+
+Claude identifies the area from the task description — _not_ from which directory was opened. Mapping examples: "tune the fluid engine" → `fluid-engine`, "fix the score hint" → `color-match-game`, "update the release notes script" → `release-eng`. Claude then locates the worktree, checks its state, and proposes a branch name before touching any files.
+
+Claude determines state by running `git -C ~/Code/apps-for-artists-worktrees/<area> branch --show-current` at the start of any session. Empty = idle, propose a branch name and confirm. Non-empty = active, ask whether to continue or start fresh.
+
+**Finishing a task:**
+After the PR merges, return the worktree to idle:
+
+```bash
+cd ~/Code/apps-for-artists-worktrees/<area>
+git fetch origin main
+git checkout --detach origin/main
+git branch -d feat/<finished-task>
+```
 
 ### Platform divergence
 
