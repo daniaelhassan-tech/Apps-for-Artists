@@ -155,7 +155,9 @@ export function DebugConfigPanel(props: DebugConfigPanelProps): ReactElement | n
   }, [engine, localPhase, seedValues]);
 
   const onTogglePhase = useCallback(() => {
-    const next: Phase = localPhase === 'play' ? 'mix' : 'play';
+    const cycle: Phase[] = ['add', 'mix', 'play'];
+    const idx = cycle.indexOf(localPhase);
+    const next: Phase = cycle[(idx + 1) % cycle.length] ?? 'mix';
     setLocalPhase(next);
     setValues(seedValues(next));
     engine?.setPhase(next);

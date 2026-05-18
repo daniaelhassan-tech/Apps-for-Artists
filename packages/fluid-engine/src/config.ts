@@ -193,6 +193,12 @@ export const PAINT_CONFIG: FluidConfig = {
  * Phase of the painting experience. Drives which preset is layered on top of
  * the base config:
  *
+ *   - `add`   — tuning-only target for the splat moment (tap to deposit
+ *               pigment). Lets us shape SPLAT_*, PARTICLE_VELOCITY_GAIN,
+ *               MASS_DECAY, SPRITE_PX independently of the knife-smear feel
+ *               that lives in `mix`. Real gameplay still uses `mix`; this
+ *               phase is reachable only via the dev-panel pill until
+ *               splat(addDye=true) is auto-routed in a follow-up.
  *   - `mix`   — adding and mixing pigment. Damp the fluid sim so the visible
  *               canvas reads as real pigment stacking (Beer-Lambert resolve
  *               of accumulated K). Velocity coupling and knife smear are
@@ -203,7 +209,7 @@ export const PAINT_CONFIG: FluidConfig = {
  *               is gated off so the user is moving an already-mixed color
  *               rather than depositing fresh pigment.
  */
-export type Phase = 'mix' | 'play';
+export type Phase = 'add' | 'mix' | 'play';
 
 /**
  * Preset deltas applied on top of `PAINT_CONFIG` when the phase changes. Only
@@ -256,8 +262,19 @@ export const PLAY_PRESET: Partial<FluidConfig> = {
   VELOCITY_DISSIPATION: 2.5,
 };
 
+/**
+ * Tuning-only preset for the splat moment (tap-to-deposit). Seeded from
+ * MIX_PRESET so behavior is identical until a tuning pass diverges the
+ * splat-relevant knobs (SPLAT_*, PARTICLE_VELOCITY_GAIN, MASS_DECAY,
+ * SPRITE_PX). Reached only via the dev-panel pill; real gameplay still
+ * runs under `mix`.
+ */
+export const ADD_PRESET: Partial<FluidConfig> = {
+  ...MIX_PRESET,
+};
+
 /** Resolve the effective config for a given phase. Pure. */
 export function configForPhase(base: FluidConfig, phase: Phase): FluidConfig {
-  const preset = phase === 'mix' ? MIX_PRESET : PLAY_PRESET;
+  const preset = phase === 'add' ? ADD_PRESET : phase === 'mix' ? MIX_PRESET : PLAY_PRESET;
   return { ...base, ...preset };
 }
