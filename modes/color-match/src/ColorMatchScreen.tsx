@@ -64,6 +64,7 @@ import {
   beginMix,
   clearDollops,
   finalizeMix,
+  mixedTruthK,
   mixInputsFromDollops,
   newTarget,
   scoreColorMatchState,
@@ -88,10 +89,17 @@ const KnifeImage = require('../../../packages/UI-assets/PaletteKnife.png');
 
 // ─── Tuning knobs ──────────────────────────────────────────────────────────
 
-const STIR_DURATION_MS = 1000;
-const STIR_TICKS = 26;
-const STIR_TICK_MS = Math.round(STIR_DURATION_MS / STIR_TICKS);
-const STIR_VELOCITY = 0.08;
+// Vortex used by "fully mix". A real forced-vortex velocity field (tangential
+// speed peaks near center, falls to zero at outer rim), plus `setRecipeTargetK`
+// + `RECIPE_PULL` so the canvas color converges toward analytical truth while
+// the paint physically swirls. A final `homogenize` locks in the truth color.
+const VORTEX_DURATION_MS = 1400;
+const VORTEX_TICKS = 28;
+const VORTEX_TICK_MS = Math.round(VORTEX_DURATION_MS / VORTEX_TICKS);
+const VORTEX_RINGS = 4;
+const VORTEX_RING_SAMPLES = 8;
+const VORTEX_RADIUS = 0.42;
+const VORTEX_PEAK_VELOCITY = 0.22;
 
 const KNIFE_SMEAR_GAIN_UI = 5;
 
@@ -374,28 +382,55 @@ export function ColorMatchScreen({
     const engine = engineRef.current;
     stirTimersRef.current.forEach((t) => clearTimeout(t));
     stirTimersRef.current = [];
-    if (engine != null) {
-      for (let i = 0; i < STIR_TICKS; i++) {
-        stirTimersRef.current.push(
-          setTimeout(() => {
-            const t = i / STIR_TICKS;
-            const ang = t * Math.PI * 4;
-            const r = 0.25 * (1 - 0.3 * t);
-            const cx = 0.5 + Math.cos(ang) * r;
-            const cy = 0.5 + Math.sin(ang) * r;
-            const tang = ang + Math.PI / 2;
-            const dx = Math.cos(tang) * STIR_VELOCITY;
-            const dy = Math.sin(tang) * STIR_VELOCITY;
-            engine.splat({ x: cx, y: cy, dx, dy, color: { r: 0, g: 0, b: 0 } }, false);
-          }, i * STIR_TICK_MS),
-        );
-      }
+    if (engine == null) {
+      stirTimersRef.current.push(
+        setTimeout(() => onStateChange(finalizeMix(stateRef.current)), 80),
+      );
+      return;
+    }
+
+    // Tell the engine where the canvas should converge: per-frame `RECIPE_PULL`
+    // lerps every painted pixel toward this K while the vortex spins.
+    const truthK = mixedTruthK(stateRef.current);
+    if (truthK != null) engine.setRecipeTargetK(truthK);
+
+    for (let tick = 0; tick < VORTEX_TICKS; tick++) {
+      stirTimersRef.current.push(
+        setTimeout(() => {
+          const tProgress = tick / VORTEX_TICKS;
+          // Ease-in / ease-out intensity envelope, peaks mid-stir.
+          const intensity = 4 * tProgress * (1 - tProgress);
+          // Phase shift per tick so the ring rotates between frames.
+          const phase = tProgress * Math.PI * 2;
+          for (let ring = 0; ring < VORTEX_RINGS; ring++) {
+            const r = VORTEX_RADIUS * ((ring + 0.5) / VORTEX_RINGS);
+            // Forced-vortex profile: tangential speed strongest near center,
+            // zero at outer rim. Real rigid-body rotation feel.
+            const vMag = VORTEX_PEAK_VELOCITY * (1 - r / VORTEX_RADIUS) * intensity;
+            for (let s = 0; s < VORTEX_RING_SAMPLES; s++) {
+              const ang = phase + (s / VORTEX_RING_SAMPLES) * Math.PI * 2;
+              const cx = 0.5 + Math.cos(ang) * r;
+              const cy = 0.5 + Math.sin(ang) * r;
+              const tang = ang + Math.PI / 2;
+              const dx = Math.cos(tang) * vMag;
+              const dy = Math.sin(tang) * vMag;
+              engine.splat({ x: cx, y: cy, dx, dy, color: { r: 0, g: 0, b: 0 } }, false);
+            }
+          }
+        }, tick * VORTEX_TICK_MS),
+      );
     }
 
     stirTimersRef.current.push(
       setTimeout(() => {
+        // Snap any residual non-uniformity to the analytical truth color, then
+        // disable the per-frame pull so subsequent gestures don't keep tugging.
+        if (truthK != null) {
+          engine.homogenize(truthK);
+          engine.setRecipeTargetK(null);
+        }
         onStateChange(finalizeMix(stateRef.current));
-      }, STIR_DURATION_MS),
+      }, VORTEX_DURATION_MS),
     );
   }, [onStateChange]);
 
