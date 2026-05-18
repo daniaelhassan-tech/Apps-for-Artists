@@ -101,7 +101,9 @@ If a check fails, fix it. Don't disable the hook. Don't `--no-verify`. The user 
 
 ## Worktrees
 
-For any task longer than a single small edit, create a git worktree at `~/Code/apps-for-artists-worktrees/<branch>`. Branch naming: `feat/<short>`, `fix/<short>`, `chore/<short>`, `docs/<short>`. Never `claude/<random>` for human-authored work. One PR per worktree, squash-merged into `main`.
+For any task longer than a single small edit, create a git worktree at `~/Code/apps-for-artists-worktrees/<area>/` using the area's persistent worktree (see Areas & Worktrees below). Branch naming: `feat/<short>`, `fix/<short>`, `chore/<short>`, `docs/<short>`. One PR per worktree, squash-merged into `main`.
+
+**`claude/<random>` branches are permanently banned.** They must never be pushed to origin, opened as PRs, or left on the remote. If Claude Code auto-creates one for an isolated task, it stays local and is deleted the moment the task is done. This convention was established during the 2026-05-18 cleanup; dozens of `claude/*` branches accumulated and required a full audit session to clear. That must not happen again.
 
 `main` is always green and always shippable.
 
