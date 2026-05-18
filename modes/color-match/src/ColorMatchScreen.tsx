@@ -39,6 +39,7 @@
 
 import { describeHex, nameForHex } from '@afa/color-engine';
 import {
+  DebugConfigPanel,
   FluidCanvas,
   MIX_PRESET,
   type FluidConfig,
@@ -135,6 +136,9 @@ export function ColorMatchScreen({
   onStateChange,
 }: GameModeProps<ColorMatchState, ColorMatchScore>) {
   const engineRef = useRef<FluidEngineHandle>(null);
+  // Re-render trigger so <DebugConfigPanel> mounts with a non-null engine
+  // prop once the canvas is ready. engineRef stays the hot-path source of truth.
+  const [debugEngine, setDebugEngine] = useState<FluidEngineHandle | null>(null);
   const pigmentIdsRef = useRef<Map<string, number>>(new Map());
   const stirTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const canvasDimsRef = useRef({ width: 1, height: 1 });
@@ -278,6 +282,7 @@ export function ColorMatchScreen({
     const map = new Map<string, number>();
     for (const swatch of PALETTE) map.set(swatch.id, engine.registerPigment(swatch.color));
     pigmentIdsRef.current = map;
+    setDebugEngine(engine);
   }, []);
 
   useEffect(() => {
@@ -518,6 +523,10 @@ export function ColorMatchScreen({
         onToggleKnife={onToggleKnife}
         onFullyMix={onFullyMix}
       />
+      {/* Tuning HUD. Web-only, gated by ?dev=1 query string. Hot-updates
+          the running engine; never renders on native. phase="mix" seeds
+          sliders from MIX_PRESET so rheology knobs match what's running. */}
+      <DebugConfigPanel engine={debugEngine} phase="mix" />
     </View>
   );
 }
