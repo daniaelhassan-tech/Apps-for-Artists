@@ -12,7 +12,7 @@ You are working in a pnpm monorepo that ships a calm, ASMR-style modular color-m
 ## Hard rules (do not violate)
 
 1. **Use pnpm, never npm or yarn.** This is a pnpm workspace; mixing package managers corrupts the lockfile.
-2. **Run `pnpm verify` before declaring a task complete.** That runs typecheck + lint + tests. If anything fails, the task is not done.
+2. **Run `pnpm verify` before declaring a task complete.** That runs typecheck + tests across all workspaces. Lint is enforced separately — by the PostToolUse hook on every Edit/Write and by `lint-staged` on every commit — so it isn't repeated in `verify`. If anything fails, the task is not done.
 3. **Never commit secrets or credentials.** Keystores, `.env`, Google service files are gitignored. If you generate one, do not stage it.
 4. **Don't modify `apps/mobile` or `packages/game-shell` when adding a new game mode.** Modes register themselves — see Architecture.
 5. **Conventional Commits.** Format: `feat:`, `fix:`, `chore:`, `refactor:`, `test:`, `docs:`, `ci:`. Optional scope: `feat(color-engine): ...`.
@@ -46,15 +46,35 @@ apps/mobile/             # The Expo app shell (Expo Router, navigation, IAP, ana
 packages/
   color-engine/          # Pigment mixing math (ColorMixer interface, SpectralJSMixer, KubelkaMunkMixer). Pure, no React.
   paint-data/            # Curated pigment palette as JSON (generic names, Color Index codes, reflectance curves)
-  game-shell/            # GameMode contract, mode registry types, shared scoring/save infra
-  ui-paint/              # Shared Skia/Reanimated paint-blob, palette, canvas components
-  audio/                 # ASMR sound system (expo-av wrapper)
+  fluid-engine/          # WebGL hybrid particle-pigment renderer (the visual surface)
+  game-shell/            # GameMode contract, ModeHost, MMKV persistence — mode-agnostic shell only
+  UI-assets/             # Shared image assets (palette knife PNG, future icons)
 modes/
-  color-match/           # First GameMode plugin
+  index.ts               # ALL_MODES registry — the only file that changes when adding a mode
+  color-match/           # First GameMode — UI (ColorMatchScreen.tsx), engine (state/reducer/scoring/feedback), palette
 .claude/                 # Project-scoped Claude config (subagents, hooks, slash commands)
 .github/workflows/       # CI
-docs/                    # ADRs, mode contract spec, store-listing copy, privacy policy source
+docs/                    # ADRs, mode contract spec, store-listing copy, privacy policy source, onboarding-flow.md
 ```
+
+## Where things live (the findability section)
+
+Frequent searches and where to land first:
+
+| If you're looking for…                                 | Open this                                    |
+| ------------------------------------------------------ | -------------------------------------------- |
+| Color-match game screen (the UI)                       | `modes/color-match/src/ColorMatchScreen.tsx` |
+| Color-match state, reducer, scoring, feedback copy     | `modes/color-match/src/engine/`              |
+| Pigment palette + caption rendering                    | `modes/color-match/src/palette.ts`           |
+| `GameMode<TState, TScore>` contract                    | `packages/game-shell/src/GameMode.ts`        |
+| Mode registry (`ALL_MODES`)                            | `modes/index.ts`                             |
+| Persistence (MMKV) + `<ModeHost>`                      | `packages/game-shell/src/`                   |
+| Fluid simulation + particle system + paint physics     | `packages/fluid-engine/src/`                 |
+| Pigment data (names, CI codes, masstones, reflectance) | `packages/paint-data/src/`                   |
+| Color math (Lab/RGB, ΔE2000, mixer)                    | `packages/color-engine/src/`                 |
+| Palette-knife asset (transparent-bg PNG)               | `packages/UI-assets/PaletteKnife.png`        |
+| Onboarding flow design (stubbed; build-out pending)    | `docs/onboarding-flow.md`                    |
+| App shell entry (mounts `<ModeHost>`)                  | `apps/mobile/App.tsx`                        |
 
 ## Package naming
 
@@ -81,9 +101,34 @@ If a check fails, fix it. Don't disable the hook. Don't `--no-verify`. The user 
 
 ## Worktrees
 
-For any task longer than a single small edit, create a git worktree at `~/Code/apps-for-artists-worktrees/<branch>`. Branch naming: `feat/<short>`, `fix/<short>`, `chore/<short>`. One PR per worktree, squash-merged into `main`.
+For any task longer than a single small edit, create a git worktree at `~/Code/apps-for-artists-worktrees/<branch>`. Branch naming: `feat/<short>`, `fix/<short>`, `chore/<short>`, `docs/<short>`. Never `claude/<random>` for human-authored work. One PR per worktree, squash-merged into `main`.
 
 `main` is always green and always shippable.
+
+## Areas & Worktrees
+
+This repo is organized into **areas** — logical work units that map to one or more package directories. Each currently-active area has a **persistent worktree** at `~/Code/apps-for-artists-worktrees/<area>/`. The canonical vocabulary lives in [CONTEXT.md](./CONTEXT.md) (single source of truth for terms); this section lists where each area's worktree lives and what it owns.
+
+| Area                 | Persistent worktree                                  | Owns                                                                                                                        |
+| -------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **color-engine**     | `~/Code/apps-for-artists-worktrees/color-engine`     | `packages/color-engine/`, `packages/paint-data/`                                                                            |
+| **color-match-game** | `~/Code/apps-for-artists-worktrees/color-match-game` | `modes/color-match/`                                                                                                        |
+| **fluid-engine**     | `~/Code/apps-for-artists-worktrees/fluid-engine`     | `packages/fluid-engine/`                                                                                                    |
+| **shell-mobile**     | `~/Code/apps-for-artists-worktrees/shell-mobile`     | `apps/mobile/` (incl. `eas.json`, `app.json`, `metro.config.js`), `packages/game-shell/`                                    |
+| **release-eng**      | `~/Code/apps-for-artists-worktrees/release-eng`      | `scripts/`, `docs/store/`, `docs/forbidden-brand-strings.txt`, `.github/workflows/`, `CLAUDE.md`, `CONTEXT.md`, `docs/adr/` |
+| _ad-hoc_             | spin up via `git worktree add`                       | Shell-only changes, new-mode scaffolding, isolated fixes                                                                    |
+| _future_ shell-web   | `~/Code/apps-for-artists-worktrees/shell-web`        | `apps/web/` + `packages/game-shell/` — when web actually ships                                                              |
+
+### Ownership rules
+
+- **By-location** — a file is owned by the area whose directory contains it. `eas.json` is shell-mobile, not release-eng, even though it's release-relevant. Worktree boundaries follow the filesystem.
+- **Cross-area PRs** — default is one PR per area. Cross-area PRs are allowed when changes are tightly coupled (e.g., a `ColorMixer` interface change that must ship with its consumer update). Pick the worktree where the _origin_ of the change lives; acknowledge the cross-area touch in the PR description.
+- **Mode worktree lifecycle** — a mode worktree exists while the mode is in active iteration. When the mode ships and stabilizes, `git worktree remove` it. Spin up an ad-hoc worktree for occasional follow-up edits.
+- **Registry edits** — a mode is added to `modes/index.ts` only when it has at least an empty rendering screen and one passing smoke test. Half-built modes never appear in `ALL_MODES`.
+
+### Platform divergence
+
+When the color-match-game's UX needs to differ between platforms (mobile vs. web), the divergence lives **in the mode dir**, not in a platform shell. Start with `react-native-web` so the same `ColorMatchScreen.tsx` renders everywhere; when a real UX wall is hit, add a sibling `ColorMatchScreen.web.tsx` next to the existing file. Metro picks the `.native.tsx`; the web bundler picks the `.web.tsx`. The shell never owns gameplay UI. See `docs/adr/0001-platform-divergence-in-mode-dir.md`.
 
 ## Things you do NOT need to ask before doing
 
@@ -96,7 +141,7 @@ For any task longer than a single small edit, create a git worktree at `~/Code/a
 
 - Changing the `GameMode` contract (`packages/game-shell/src/GameMode.ts`).
 - Adding a runtime dependency over ~50KB.
-- Touching anything in `apps/mobile/app/_layout.tsx` or the mode registry beyond adding modes.
+- Touching anything in `apps/mobile/App.tsx` (the shell mount) or the mode registry beyond adding modes.
 - Modifying store-listing copy, privacy policy, or anything that ships to users.
 - Changing CI gates or pre-commit hooks.
 

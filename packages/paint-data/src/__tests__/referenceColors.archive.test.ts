@@ -8,8 +8,14 @@ const HEX_RE = /^#[0-9A-F]{6}$/;
 // We still test it so the data stays well-formed for that future use.
 describe('ARCHIVED_REFERENCE_COLORS (paid-pack archive)', () => {
   test('archive is non-empty and reasonably sized', () => {
+    // Lower bound: catches accidental dataset wipe. Upper bound was 200
+    // when the archive held tube-color names only; raised in stages as
+    // the catalog grew (Wikipedia + W3C + standard paint-name expansion,
+    // then bulk Wikipedia "Lists of colors" import). 1000 is generous
+    // enough for future growth without requiring test churn for each
+    // new entry.
     expect(ARCHIVED_REFERENCE_COLORS.length).toBeGreaterThanOrEqual(80);
-    expect(ARCHIVED_REFERENCE_COLORS.length).toBeLessThanOrEqual(200);
+    expect(ARCHIVED_REFERENCE_COLORS.length).toBeLessThanOrEqual(1000);
   });
 
   test('every entry has a well-formed uppercase hex', () => {

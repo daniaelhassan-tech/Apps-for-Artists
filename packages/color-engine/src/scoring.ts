@@ -87,16 +87,22 @@ function normHue(deg: number): number {
 
 /**
  * Map ΔE → 0..100 game score. Exponential decay: forgiving for small errors,
- * harsh for large ones. ΔE=0 → 100, ΔE≈5 → ~82, ΔE≈25 → ~37, ΔE≈100 → ~2.
+ * harsh for large ones.
  *
- * The decay constant k=25 is a v0.1 calibration choice that will be revisited
- * by the `pigment-engine` subagent once we have real player feedback.
+ * Decay constant k = 35 (loosened from 25 after early-player feedback that
+ * the curve felt too stringent — a visually-close mix at ΔE 5–6 was reading
+ * as score ~79, which felt punitive for what was clearly a good attempt).
+ * Updated breakpoints:
+ *   ΔE=0  → 100        ΔE=2.2 → 94 (zen)
+ *   ΔE=3  → 92         ΔE=5.7 → 85 (praise)
+ *   ΔE=10 → 75         ΔE=12.5 → 70 (polish)
+ *   ΔE=25 → 49         ΔE=24.3 → 50 (direct cutoff)
  */
 export function scoreFromDeltaE(deltaE: number): number {
   if (!Number.isFinite(deltaE) || deltaE < 0) {
     throw new Error(`scoreFromDeltaE expected a non-negative finite number, got ${deltaE}`);
   }
-  return 100 * Math.exp(-deltaE / 25);
+  return 100 * Math.exp(-deltaE / 35);
 }
 
 /** Convenience: score(target, mixed) returns a 0..100 closeness score. */
