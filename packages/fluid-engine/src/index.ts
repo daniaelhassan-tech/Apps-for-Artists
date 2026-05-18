@@ -7,7 +7,7 @@
 
 export { FluidCanvas } from './FluidCanvas';
 export type { FluidCanvasProps } from './FluidCanvas';
-export { configForPhase, MIX_PRESET, PAINT_CONFIG, PLAY_PRESET } from './config';
+export { ADD_PRESET, configForPhase, MIX_PRESET, PAINT_CONFIG, PLAY_PRESET } from './config';
 export type { FluidConfig, Phase } from './config';
 export { DebugConfigPanel } from './debug/DebugConfigPanel';
 export type { DebugConfigPanelProps } from './debug/DebugConfigPanel';
