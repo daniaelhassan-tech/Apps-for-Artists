@@ -23,10 +23,11 @@ describe('getActiveNameCatalog', () => {
 
   test('builds a catalog spanning NAMED_RECIPES plus the curated archive', () => {
     const catalog = getActiveNameCatalog();
-    // 20 named recipes + 109 archive entries minus a few possible degenerate
-    // recipe drops. Should comfortably exceed 100.
+    // 50 named recipes + ~700 archive entries minus a few possible degenerate
+    // recipe drops. The upper bound is generous to allow further catalog
+    // growth without churn.
     expect(catalog.length).toBeGreaterThanOrEqual(100);
-    expect(catalog.length).toBeLessThanOrEqual(200);
+    expect(catalog.length).toBeLessThanOrEqual(1200);
   });
 
   test('every entry has a well-formed hex and a non-empty name', () => {
@@ -126,6 +127,98 @@ describe('describeHex', () => {
       const d = describeHex(h);
       expect(typeof d).toBe('string');
       expect(d.length).toBeGreaterThan(0);
+    }
+  });
+
+  test('saturated dark reds and magentas are NOT classified as brown', () => {
+    // Quinacridone Magenta darkened (visually fuchsia-toward-maroon, NOT brown).
+    // Chroma is around 40 here — the old C<48 brown rule used to swallow these.
+    expect(describeHex('#7A1E3F')).not.toContain('brown');
+    // Dark crimson — should read as a red, not brown.
+    expect(describeHex('#5C1414')).not.toContain('brown');
+    // Burgundy-toned wine — magenta-tinged, definitely not brown.
+    expect(describeHex('#6E1933')).not.toContain('brown');
+  });
+
+  test('real low-chroma warm earths classify as a warm-earth label', () => {
+    // Raw Umber masstone — should read as a warm earth descriptor.
+    // "brown" or "olive" are both acceptable; the algorithm splits by
+    // hue family (red/orange → brown, yellow → olive). What matters is
+    // it does NOT come out as "red" or "magenta" or "yellow".
+    for (const hex of ['#6B4423', '#5A3A20']) {
+      const desc = describeHex(hex);
+      expect(/\b(brown|olive)\b/.test(desc)).toBe(true);
+    }
+  });
+
+  test('red-leaning browns are WARM (not cool)', () => {
+    // User-flagged case: a 5×PG7 + 4×PR122 + 3×PR112 complementary mute
+    // mixes to something like #4A2B30 — dark muted reddish-brown. The
+    // old code labeled this "deep muted cool brown" because of a sign-
+    // direction bug in the warmth modifier. A red-leaning brown is warm
+    // to painters (burnt sienna, mahogany, van dyke brown territory).
+    for (const hex of ['#4A2B30', '#3D1F1A', '#5C2A1E']) {
+      const desc = describeHex(hex);
+      expect(desc).not.toMatch(/\bcool\b/);
+    }
+  });
+
+  test('yellow-leaning browns are COOL (not warm)', () => {
+    // Raw-umber-ish / olive-leaning browns (h around 60-80°). The hue
+    // angle puts these in "yellow" family which then re-classifies to
+    // "olive" via the C<30, L<50 rule. A yellow/green-leaning brown
+    // should be cool, never warm.
+    for (const hex of ['#4A4515', '#3E3A18']) {
+      const desc = describeHex(hex);
+      expect(desc).not.toMatch(/\bwarm\b/);
+    }
+  });
+
+  test('cool yellow / lemon (toward green) reads as cool', () => {
+    // Pale lemon-yellow with slight green tilt should be "cool" yellow,
+    // not "warm" yellow (warm yellow leans toward orange/red).
+    // #E7E055 — pale chartreuse-leaning yellow.
+    expect(describeHex('#E7E055')).toMatch(/cool|yellow/);
+    // The OLD bug: this used to label as "cool yellow" when leaning
+    // ORANGE (warm direction). Now it should only fire "cool" when
+    // genuinely leaning green.
+    expect(describeHex('#F2C040')).not.toMatch(/\bcool\b/); // warm yellow leaning orange
+  });
+
+  test('mid-tone yellow with green tilt classifies as olive (#7d7b39)', () => {
+    // User-flagged case: hex #7d7b39 is perceptually olive (yellow with
+    // a green tilt at mid-low L). The old C<30 brown rule didn't fire
+    // because its chroma is around 40. The new "yellow + L<60 + a≤0"
+    // arm catches this case.
+    expect(describeHex('#7d7b39')).toMatch(/\bolive\b/);
+    // Slight variants of the same olive territory.
+    expect(describeHex('#8A8740')).toMatch(/\bolive\b/);
+    // Bright yellow (L>60) stays yellow — must not over-broaden.
+    expect(describeHex('#FFEC1F')).toMatch(/\byellow\b/);
+    expect(describeHex('#FFEC1F')).not.toMatch(/\bolive\b/);
+  });
+
+  test('warmth modifier never inverts within a family pair', () => {
+    // Each pair is [warm-side hex, cool-side hex] for a given family.
+    // The directional invariant: the warm hex must not be labeled "cool",
+    // and the cool hex must not be labeled "warm". They may both be
+    // unlabeled (when tilt is within tolerance of center) but they must
+    // never be flipped. Picks are restricted to families where the Lab
+    // hue-angle math aligns cleanly with painter perception (yellow,
+    // green, magenta, brown). Blue/indigo intentionally omitted: most
+    // visually-cool blues sit at h>240 in Lab and naturally fire as
+    // the warm side per the algorithm's hue-angle center.
+    const cases: Array<{ family: string; warm: string; cool: string }> = [
+      // Yellow: warm leans orange (cad yellow medium), cool leans green (lemon).
+      { family: 'yellow', warm: '#FFB820', cool: '#D0E020' },
+      // Brown: warm = red-leaning earth (burnt sienna), cool = yellow/olive-leaning.
+      { family: 'brown', warm: '#5C2A1E', cool: '#4A4515' },
+    ];
+    for (const c of cases) {
+      const warmDesc = describeHex(c.warm);
+      const coolDesc = describeHex(c.cool);
+      expect(coolDesc, `${c.family} cool ${c.cool} → ${coolDesc}`).not.toMatch(/\bwarm\b/);
+      expect(warmDesc, `${c.family} warm ${c.warm} → ${warmDesc}`).not.toMatch(/\bcool\b/);
     }
   });
 });

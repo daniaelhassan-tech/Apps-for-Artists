@@ -1,42 +1,41 @@
 /*
  * Color-match game engine — pure TypeScript, no React, no rendering.
  *
- * Owns: the state machine (phase, dollops, swatched, hint, showRecipe),
- * pure reducers, target generation, analytical scoring (deltaE2000 +
- * scoreFromDeltaE via @afa/color-engine), hint generation. The mode
- * package (modes/color-match) wires this engine to a renderer
- * (@afa/fluid-engine via <FluidCanvas>) and the UI surface.
+ * Owns: the state machine (phase, dollops, swatched, hint, showRecipe,
+ * mixesCompleted, lastZenIndex), pure reducers, target generation,
+ * analytical scoring (deltaE2000 + scoreFromDeltaE), painter's-vocab
+ * feedback generation. This module is renderer-agnostic — the mode UI
+ * (`../ColorMatchScreen.tsx`) wires it to a renderer and gestures.
  *
  * Phases:
  *   placing  — player adds dollops; no score visible.
  *   mixing   — knife committed; brief stir transition. The renderer
  *              chooses how long; the engine doesn't time-step itself.
- *   revealed — final mix laid down, score + hint shown, recipe-compare
- *              toggle available. Pigments + knife disabled until reset.
+ *   revealed — final mix laid down, score + hint shown. Player can keep
+ *              painting (gestures call addDollopStamp again) and re-press
+ *              fully-mix to update the score in place.
  *
- * Score is intentionally NOT computed during `placing`. The user
- * explicitly commits by tapping the knife → renderer animates the stir
- * → renderer calls finalizeMix → score reveals.
+ * Re-mix flow: after the first reveal, `addDollopStamp` continues to
+ * accept new stamps. `beginMix` accepts `revealed` as a valid start phase
+ * (in addition to `placing`), kicks off another stir, then `finalizeMix`
+ * recomputes hex + score + hint and increments `mixesCompleted`.
  *
- * This module is renderer-agnostic. The mode package decides how to
- * deposit pigment visually (FluidCanvas, Skia, 2D canvas, …); this
- * engine only cares about the *recipe* the player accumulates.
+ * Pure module — no I/O. The mode package persists state via the
+ * game-shell `ModeHost` wrapper.
  */
 
 import {
   deltaE2000,
   hexToLab,
-  hexToRgb,
   labToHex,
   pickRandomAchievableTarget,
   scoreFromDeltaE,
-  srgbToLinear,
   SubtractiveMixer,
-  suggestHintForMix,
-  type LinearRGB,
   type MixInput,
   type RandomTarget,
 } from '@afa/color-engine';
+
+import { feedbackFor } from './feedback';
 
 const MIXER = new SubtractiveMixer();
 
@@ -67,10 +66,14 @@ export interface ColorMatchState {
   readonly swatchedHex: string | null;
   /** 0..100 closeness score, set after finalizeMix. */
   readonly swatchedScore: number | null;
-  /** Contextual coaching hint from suggestHintForMix; nullable. */
+  /** Contextual coaching feedback from feedbackFor; nullable. */
   readonly hint: string | null;
   /** Whether the "compare recipes" overlay is open. */
   readonly showRecipe: boolean;
+  /** Total finalized mixes ever; drives the painter-vocab skill tier. */
+  readonly mixesCompleted: number;
+  /** Index of the last zen-band string used; prevents consecutive repeats. */
+  readonly lastZenIndex: number | null;
 }
 
 export interface ColorMatchScore {
@@ -96,20 +99,6 @@ export function mixInputsFromDollops(dollops: ReadonlyArray<ColorMatchDollop>): 
     .map((d) => ({ pigmentId: d.pigmentId, grams: d.stamps }));
 }
 
-/**
- * Compute the analytical SubtractiveMixer truth color for the current dollops
- * as a linear-RGB triple. Returns null when no dollops are present. Used by
- * the renderer to feed `engine.setRecipeTargetK()` so the canvas can pull
- * toward the analytical mix during knife strokes.
- */
-export function currentMixLinearRgb(state: ColorMatchState): LinearRGB | null {
-  const inputs = mixInputsFromDollops(state.dollops);
-  if (inputs.length === 0) return null;
-  const lab = MIXER.mix(inputs);
-  const hex = labToHex(lab);
-  return srgbToLinear(hexToRgb(hex));
-}
-
 /** Render the dollops as a "PB15:0 60% · PR112 40%" parts string. */
 export function recipePartsString(inputs: ReadonlyArray<MixInput>): string {
   const total = inputs.reduce((s, m) => s + m.grams, 0);
@@ -133,6 +122,8 @@ export function initialColorMatchState(seed: number): ColorMatchState {
     swatchedScore: null,
     hint: null,
     showRecipe: false,
+    mixesCompleted: 0,
+    lastZenIndex: null,
   };
 }
 
@@ -152,9 +143,13 @@ export function scoreColorMatchState(state: ColorMatchState): ColorMatchScore {
 
 // ─── reducers (pure) ────────────────────────────────────────────────────────
 
-/** Append a stamp to the named pigment's dollop. No-op outside placing. */
+/**
+ * Append a stamp to the named pigment's dollop. Accepts both `placing`
+ * and `revealed` — the user can keep painting after a reveal and re-mix.
+ * Blocked only during the `mixing` stir animation.
+ */
 export function addDollopStamp(state: ColorMatchState, pigmentId: string): ColorMatchState {
-  if (state.phase !== 'placing') return state;
+  if (state.phase === 'mixing') return state;
   const existing = state.dollops.find((d) => d.pigmentId === pigmentId);
   if (existing) {
     return {
@@ -167,15 +162,22 @@ export function addDollopStamp(state: ColorMatchState, pigmentId: string): Color
   return { ...state, dollops: [...state.dollops, { pigmentId, stamps: 1 }] };
 }
 
-/** Begin the mix commit: phase→'mixing'. Renderer schedules the reveal. */
+/**
+ * Begin the mix commit: phase → 'mixing'. Accepts `placing` OR `revealed`
+ * (re-mix path). Renderer schedules the reveal via finalizeMix.
+ */
 export function beginMix(state: ColorMatchState): ColorMatchState {
-  if (state.phase !== 'placing') return state;
+  if (state.phase === 'mixing') return state;
   const inputs = mixInputsFromDollops(state.dollops);
   if (inputs.length === 0) return state;
   return { ...state, phase: 'mixing' };
 }
 
-/** Finalize the mix: compute hex+score+hint, phase→'revealed'. */
+/**
+ * Finalize the mix: compute hex+score+feedback, phase→'revealed'. Bumps
+ * mixesCompleted (drives the painter-vocab skill tier) and records
+ * lastZenIndex so consecutive zen-band reveals don't repeat the same line.
+ */
 export function finalizeMix(state: ColorMatchState): ColorMatchState {
   if (state.phase !== 'mixing') return state;
   const inputs = mixInputsFromDollops(state.dollops);
@@ -185,17 +187,22 @@ export function finalizeMix(state: ColorMatchState): ColorMatchState {
   const targetLab = hexToLab(state.target.hex);
   const dE = deltaE2000(lab, targetLab);
   const score = scoreFromDeltaE(dE);
-  const hint = suggestHintForMix(state.target.hex, state.target.recipe, inputs, MIXER);
+  const fb = feedbackFor(score, state.target.hex, hex, {
+    mixesCompleted: state.mixesCompleted,
+    lastZenIndex: state.lastZenIndex,
+  });
   return {
     ...state,
     phase: 'revealed',
     swatchedHex: hex,
     swatchedScore: score,
-    hint,
+    hint: fb.text,
+    mixesCompleted: state.mixesCompleted + 1,
+    lastZenIndex: fb.zenIndex ?? state.lastZenIndex,
   };
 }
 
-/** Re-roll the target. Resets all reveal state. */
+/** Re-roll the target. Resets dollops + reveal state; preserves mixesCompleted + lastZenIndex. */
 export function newTarget(state: ColorMatchState, seed: number): ColorMatchState {
   const target = pickRandomAchievableTarget(MIXER, {
     rng: makeRng(seed),
@@ -203,6 +210,7 @@ export function newTarget(state: ColorMatchState, seed: number): ColorMatchState
     excludeDeltaE: 12,
   });
   return {
+    ...state,
     target,
     phase: 'placing',
     dollops: [],
@@ -213,7 +221,7 @@ export function newTarget(state: ColorMatchState, seed: number): ColorMatchState
   };
 }
 
-/** Same target, reset dollops + reveal state. */
+/** Same target, reset dollops + reveal state. Preserves player progression. */
 export function tryAgain(state: ColorMatchState): ColorMatchState {
   return {
     ...state,
@@ -226,10 +234,17 @@ export function tryAgain(state: ColorMatchState): ColorMatchState {
   };
 }
 
-/** Clear dollops (only meaningful during placing). */
+/** Clear dollops (accepts placing OR revealed — clears any in-flight work). */
 export function clearDollops(state: ColorMatchState): ColorMatchState {
-  if (state.phase !== 'placing') return state;
-  return { ...state, dollops: [] };
+  if (state.phase === 'mixing') return state;
+  return {
+    ...state,
+    dollops: [],
+    phase: 'placing',
+    hint: null,
+    swatchedHex: null,
+    swatchedScore: null,
+  };
 }
 
 /** Toggle the "your recipe vs target recipe" overlay (only after reveal). */

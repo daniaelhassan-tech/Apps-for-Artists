@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MOBILE_DIR = join(REPO_ROOT, 'apps/mobile');
 const STAGING_DIR = join(REPO_ROOT, 'apps/staging');
-const COLOR_MATCH_ENGINE = join(REPO_ROOT, 'packages/game-shell/src/color-match/index.ts');
+const COLOR_MATCH_ENGINE = join(REPO_ROOT, 'modes/color-match/src/engine/index.ts');
 const COLOR_MATCH_MODE = join(REPO_ROOT, 'modes/color-match/src/ColorMatchScreen.tsx');
 const HTML_OUT = join(STAGING_DIR, 'website.html');
 const PID_FILE = join(STAGING_DIR, '.demo-pid');
