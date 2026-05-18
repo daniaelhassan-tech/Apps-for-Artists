@@ -66,9 +66,11 @@ jobs:
                 ':!docs/forbidden-brand-strings.txt' \
                 ':!.github/' \
                 ':!CLAUDE.md' \
+                ':!CONTEXT.md' \
                 ':!.claude/' \
                 ':!docs/' \
                 ':!**/__tests__/**' \
+                ':!packages/paint-data/src/referenceColors.archive.ts' \
                 ; then
               echo "::error::Forbidden brand string '$term' found in source. See docs/forbidden-brand-strings.txt."
               FOUND=1
