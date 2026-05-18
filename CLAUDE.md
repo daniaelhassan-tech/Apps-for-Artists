@@ -101,9 +101,18 @@ If a check fails, fix it. Don't disable the hook. Don't `--no-verify`. The user 
 
 ## Worktrees
 
-For any task longer than a single small edit, create a git worktree at `~/Code/apps-for-artists-worktrees/<area>/` using the area's persistent worktree (see Areas & Worktrees below). Branch naming: `feat/<short>`, `fix/<short>`, `chore/<short>`, `docs/<short>`. One PR per worktree, squash-merged into `main`.
+Each area has a **permanent worktree directory** at `~/Code/apps-for-artists-worktrees/<area>/`. The directory name never changes. The branch inside it changes with each task.
 
-**`claude/<random>` branches are permanently banned.** They must never be pushed to origin, opened as PRs, or left on the remote. If Claude Code auto-creates one for an isolated task, it stays local and is deleted the moment the task is done. This convention was established during the 2026-05-18 cleanup; dozens of `claude/*` branches accumulated and required a full audit session to clear. That must not happen again.
+**How Claude maps a task to an area and worktree:**
+
+1. Read the user's request. Identify which area owns the relevant files (see the Areas table below).
+2. Locate the area's worktree: `git worktree list | grep <area>`. If missing, create it: `git worktree add ~/Code/apps-for-artists-worktrees/<area> --detach origin/main`.
+3. Check the worktree's current branch: `git -C ~/Code/apps-for-artists-worktrees/<area> branch --show-current`. Empty output means idle (detached HEAD).
+4. If **idle**: propose a branch name (`feat/<short>`, `fix/<short>`, etc.) and confirm before creating it. E.g. _"This is a fluid-engine task. I'll create `feat/impasto-depth-cue` — ok?"_
+5. If **on a named branch**: ask whether to continue that work or start a fresh branch.
+6. Do all work from that area worktree. Commit, push, open PR with a human-readable name.
+
+**`claude/<random>` names are permanently banned** — for worktrees, branches, and PRs. Every branch and worktree that touches this repo must be human-readable and auditable. `claude/*` branches accumulated to 25+ during the pre-2026-05-18 period and required a full audit session to clear; this must not happen again. If Claude Code auto-generates a `claude/<random>` worktree for an isolated background task, delete it and its branch as soon as the task completes — never push to origin.
 
 `main` is always green and always shippable.
 
@@ -128,25 +137,26 @@ This repo is organized into **areas** — logical work units that map to one or 
 - **Mode worktree lifecycle** — a mode worktree exists while the mode is in active iteration. When the mode ships and stabilizes, `git worktree remove` it. Spin up an ad-hoc worktree for occasional follow-up edits.
 - **Registry edits** — a mode is added to `modes/index.ts` only when it has at least an empty rendering screen and one passing smoke test. Half-built modes never appear in `ALL_MODES`.
 
-### How to start a session in an area worktree (for Claude and humans)
+### Area worktree states
 
-When you open a new Claude session from inside `~/Code/apps-for-artists-worktrees/<area>/`, the area is identified by the directory name. Claude reads this table, knows which packages it owns, and checks the current branch state before doing anything.
+**Idle** — detached HEAD, pointing at latest main. No branch = nothing to clean up. This is the resting state between tasks.
 
-**If the worktree is in detached HEAD or on `main` (idle state):**
-Claude must ask: _"What's the task? I'll create `feat/<short>` off `origin/main` before touching any files."_ Do not start editing until the branch name is confirmed.
+**Active** — on a named `feat/*`, `fix/*`, `chore/*`, or `docs/*` branch. One branch = one PR in progress.
 
-**If the worktree is on a named `feat/*` branch (active work):**
-Claude continues that branch's work. If the task seems to have changed from what the branch name implies, Claude asks to confirm before proceeding.
+**How Claude works across sessions:**
 
-**Idle worktrees use detached HEAD — not a placeholder branch.** A worktree with no active task points at the latest main commit in detached HEAD. No branch name = no stale branch to clean up later. To check idle state: `git branch --show-current` prints nothing when detached.
+Claude identifies the area from the task description — _not_ from which directory was opened. Mapping examples: "tune the fluid engine" → `fluid-engine`, "fix the score hint" → `color-match-game`, "update the release notes script" → `release-eng`. Claude then locates the worktree, checks its state, and proposes a branch name before touching any files.
 
-**Starting a new task from an idle worktree:**
+Claude determines state by running `git -C ~/Code/apps-for-artists-worktrees/<area> branch --show-current` at the start of any session. Empty = idle, propose a branch name and confirm. Non-empty = active, ask whether to continue or start fresh.
+
+**Finishing a task:**
+After the PR merges, return the worktree to idle:
 
 ```bash
 cd ~/Code/apps-for-artists-worktrees/<area>
 git fetch origin main
-git checkout -b feat/<short-task-name> origin/main
-# now start work
+git checkout --detach origin/main
+git branch -d feat/<finished-task>
 ```
 
 ### Platform divergence
