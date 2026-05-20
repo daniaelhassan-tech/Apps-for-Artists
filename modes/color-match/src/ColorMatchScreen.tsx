@@ -437,10 +437,14 @@ export function ColorMatchScreen({
 
     stirTimersRef.current.push(
       setTimeout(() => {
-        // Snap any residual non-uniformity to the analytical truth color, then
-        // disable the per-frame pull so subsequent gestures don't keep tugging.
+        // Disable the per-frame pull so subsequent gestures don't keep tugging.
+        // We deliberately do NOT call engine.homogenize() here — that would
+        // snap every painted pixel to a single uniform K, wiping out the
+        // HEIGHT_NOISE impasto texture and knife-mix streaks. The vortex +
+        // ambient recipe-pull have already brought the canvas close to the
+        // analytical truth; we keep the texture and let the score reflect
+        // what's actually on the canvas.
         if (truthK != null) {
-          engine.homogenize(truthK);
           engine.setRecipeTargetK(null);
         }
         onStateChange(finalizeMix(stateRef.current));
