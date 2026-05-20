@@ -74,6 +74,17 @@ const KNOBS: readonly KnobDef[] = [
   // Per-frame pull toward the analytical mix truth during knife strokes.
   // 0 = no pull (visual = pure particle K-avg); ~0.1 = converges in ~0.5s.
   { key: 'RECIPE_PULL', label: 'recipe pull', min: 0, max: 0.3, step: 0.005 },
+  // Knife-mix: per-frame local subtractive blend under the moving knife.
+  // 0 = off (no in-place mixing); ~0.25 = visible streaky mix after a few
+  // passes. Composes with recipe-pull (which biases toward analytical truth).
+  { key: 'KNIFE_MIX_RATE', label: 'knife mix rate', min: 0, max: 1, step: 0.02 },
+  // Streak amplitude on the knife-mix rate. 0 = uniform mix across the knife
+  // footprint; 1 = strongly mottled with visible streaks. ~0.4 = palette-knife.
+  { key: 'KNIFE_MIX_STREAK', label: 'knife mix streak', min: 0, max: 1, step: 0.02 },
+  // Length of the knife-mix sample line in UV units, oriented perpendicular
+  // to motion. 0.05 ≈ 50 px at 1024 dye res. Shorter = tighter, more visible
+  // streaks; longer = broader cross-knife averaging.
+  { key: 'KNIFE_MIX_LENGTH', label: 'knife mix length', min: 0, max: 0.2, step: 0.005 },
   { key: 'CURL', label: 'curl (vorticity)', min: 0, max: 50, step: 0.5 },
   { key: 'MASS_DECAY', label: 'mass decay', min: 0, max: 4, step: 0.05 },
   { key: 'SPRITE_PX', label: 'sprite px', min: 2, max: 24, step: 1 },

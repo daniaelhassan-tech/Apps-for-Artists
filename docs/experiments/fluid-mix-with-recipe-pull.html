@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Experiment: fluid-mix-with-recipe-pull — Apps for Artists</title>
+    <meta
+      name="description"
+      content="Hypothesis, mechanism, and verification plan for the knife-mediated subtractive mixing experiment on the ketchupy fluid engine."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #fbf7f1;
+        --paper-deep: #f3ece0;
+        --ink: #1f1a14;
+        --ink-soft: #4a4136;
+        --ink-faint: #847868;
+        --rule: #e6dccc;
+        --accent: #b04a2f;
+        --accent-soft: #d97757;
+        --ok: #46896f;
+        --warn: #b58a2a;
+        --err: #b04a2f;
+        --code-bg: #f6efe2;
+        --code-rule: #e6dccc;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); }
+      body {
+        font-family: 'Inter', system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 56px 28px 96px;
+      }
+      h1, h2, h3 {
+        font-family: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+        color: var(--ink);
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      h1 {
+        font-size: 38px;
+        line-height: 1.15;
+        margin: 0 0 12px;
+      }
+      h2 {
+        font-size: 26px;
+        margin: 56px 0 16px;
+        padding-top: 28px;
+        border-top: 1px solid var(--rule);
+      }
+      h3 {
+        font-size: 18px;
+        margin: 28px 0 8px;
+        color: var(--ink-soft);
+      }
+      .subtitle {
+        color: var(--ink-faint);
+        font-style: italic;
+        font-family: 'Fraunces', Georgia, serif;
+        font-size: 17px;
+        margin: 0 0 36px;
+      }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin: 0 0 28px;
+        padding: 14px 18px;
+        background: var(--paper-deep);
+        border-left: 3px solid var(--accent);
+        font-size: 14px;
+      }
+      .meta dl { margin: 0; display: contents; }
+      .meta dt {
+        font-weight: 600;
+        color: var(--ink-soft);
+        margin-right: 6px;
+        text-transform: uppercase;
+        font-size: 12px;
+        letter-spacing: 0.05em;
+      }
+      .meta dd { margin: 0 16px 0 0; }
+      .meta code {
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-size: 13px;
+        background: var(--paper);
+        padding: 1px 6px;
+        border-radius: 3px;
+        border: 1px solid var(--rule);
+      }
+      p { margin: 0 0 14px; }
+      ul, ol { margin: 0 0 18px; padding-left: 24px; }
+      li { margin-bottom: 6px; }
+      code {
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-size: 14px;
+        background: var(--code-bg);
+        padding: 1px 5px;
+        border-radius: 3px;
+      }
+      pre {
+        background: var(--code-bg);
+        border: 1px solid var(--code-rule);
+        border-radius: 4px;
+        padding: 14px 16px;
+        overflow-x: auto;
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-size: 13px;
+        line-height: 1.55;
+      }
+      .callout {
+        background: var(--paper-deep);
+        border-left: 3px solid var(--accent);
+        padding: 14px 18px;
+        margin: 18px 0;
+        border-radius: 0 4px 4px 0;
+      }
+      .callout.bad { border-left-color: var(--err); }
+      .callout.good { border-left-color: var(--ok); }
+      .callout strong { color: var(--ink); }
+      .pill {
+        display: inline-block;
+        font-size: 12px;
+        padding: 2px 8px;
+        border-radius: 10px;
+        background: var(--paper-deep);
+        border: 1px solid var(--rule);
+        margin-right: 6px;
+        font-weight: 500;
+        color: var(--ink-soft);
+      }
+      .pill.bad { background: #f5e3da; color: #8b2e18; border-color: #ecc8b8; }
+      .pill.good { background: #def0e5; color: #2e6649; border-color: #c0e0ce; }
+      .checklist {
+        list-style: none;
+        padding-left: 0;
+        margin: 0 0 18px;
+      }
+      .checklist li {
+        padding: 8px 0 8px 28px;
+        position: relative;
+        border-bottom: 1px dashed var(--rule);
+      }
+      .checklist li:last-child { border-bottom: 0; }
+      .checklist li::before {
+        content: "□";
+        position: absolute;
+        left: 4px;
+        top: 8px;
+        font-size: 18px;
+        color: var(--ink-faint);
+        line-height: 1;
+      }
+      .glossary dt {
+        font-weight: 600;
+        font-family: 'Fraunces', Georgia, serif;
+        font-size: 17px;
+        color: var(--ink);
+        margin-top: 18px;
+      }
+      .glossary dd {
+        margin: 4px 0 12px;
+        color: var(--ink-soft);
+      }
+      .mechanism {
+        margin: 24px 0;
+        padding: 0;
+        list-style: none;
+        counter-reset: mech;
+      }
+      .mechanism > li {
+        counter-increment: mech;
+        position: relative;
+        padding: 18px 18px 18px 56px;
+        margin-bottom: 14px;
+        background: var(--paper-deep);
+        border-radius: 6px;
+      }
+      .mechanism > li::before {
+        content: counter(mech);
+        position: absolute;
+        left: 16px;
+        top: 18px;
+        width: 28px;
+        height: 28px;
+        line-height: 28px;
+        text-align: center;
+        background: var(--accent);
+        color: var(--paper);
+        border-radius: 50%;
+        font-family: 'Fraunces', Georgia, serif;
+        font-weight: 600;
+        font-size: 15px;
+      }
+      .mechanism h3 { margin-top: 0; color: var(--ink); }
+      .mechanism .knob {
+        display: inline-block;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 12px;
+        background: var(--paper);
+        border: 1px solid var(--rule);
+        padding: 2px 8px;
+        border-radius: 3px;
+        margin: 6px 6px 0 0;
+      }
+      footer {
+        margin-top: 64px;
+        padding-top: 24px;
+        border-top: 1px solid var(--rule);
+        color: var(--ink-faint);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>fluid-mix-with-recipe-pull</h1>
+      <p class="subtitle">
+        Can the ketchupy fluid engine produce chemically true paint mixing during
+        the add and mix phases — without watercolor curl, without re-introducing
+        the old pre-particle engine, and without auto-homogenization at rest?
+      </p>
+
+      <div class="meta">
+        <dl>
+          <dt>Branch</dt>
+          <dd><code>feat/fluid-mix-with-recipe-pull</code></dd>
+          <dt>Area</dt>
+          <dd>fluid-engine</dd>
+          <dt>Archival tag if rejected</dt>
+          <dd><code>experiment/fluid-mix-with-recipe-pull</code></dd>
+        </dl>
+      </div>
+
+      <h2>What this tests</h2>
+      <p>
+        The current engine already has a ketchupy <em>visual feel</em>
+        (impasto height noise, no curl, low sheen) and already runs ambient
+        recipe-pull during the mix phase. What it does <em>not</em> do is mix
+        paint <em>locally</em> in a chemically correct way as the knife passes
+        over it — paint smears on top of paint instead of blending into it.
+      </p>
+      <p>The experiment layers three orthogonal changes on top of that engine:</p>
+      <ol>
+        <li>
+          <strong>Rheology tuning.</strong> Drop the
+          mix-phase yield stress and shear-thinning so the knife <em>yields and
+          flows</em> instead of locking up. Goal: heavy-body acrylic, not paste.
+        </li>
+        <li>
+          <strong>Knife-mediated subtractive mix.</strong> Under the moving
+          knife — and <em>only</em> under it — paint is mass-weighted-K-averaged
+          with its immediate neighborhood, in streaks. This is the chemical
+          mixing event.
+        </li>
+        <li>
+          <strong>Dynamic recipe-pull target.</strong> The analytical truth K
+          is refreshed in <code>ColorMatchScreen</code> after every dollop change,
+          so the ambient pull always chases the current recipe, not a stale one.
+        </li>
+      </ol>
+
+      <p>
+        Falsifiable hypothesis: with these three changes, a player can drop a
+        recipe, work it with the knife for a few seconds, and converge to within
+        the target's acceptable ΔE band <em>without</em> ever tapping
+        “fully mix” — while the visible feel stays inside the impasto /
+        heavy-body-acrylic envelope.
+      </p>
+
+      <h2>Why diffusion was the wrong primitive</h2>
+      <div class="callout bad">
+        <p><strong>Rejected:</strong> enabling the existing <code>DIFFUSION_RATE</code> shader.</p>
+        <ul>
+          <li>
+            It averages <strong>linear RGB arithmetically</strong>, weighted by
+            neighbor alpha. That's the additive-light mean. For paint, it gives
+            the wrong color: yellow + blue → gray, not green.
+          </li>
+          <li>
+            It is <strong>not mass-weighted</strong>. Alpha encodes paint
+            presence, not thickness, so a heavy pile mixes the same as a thin
+            edge.
+          </li>
+          <li>
+            It runs <strong>every frame regardless of mechanical action</strong>.
+            Real pigments touching at rest don't homogenize over seconds.
+          </li>
+        </ul>
+      </div>
+      <p>
+        The new <code>knifeMixShader</code> fixes all three: subtractive
+        mass-weighted K-average in the canvas's native <code>(K·T, T)</code>
+        format, gated by local velocity magnitude so only paint under the
+        moving knife mixes.
+      </p>
+
+      <h2>How it works</h2>
+      <p>
+        Inside each frame of <code>FluidSimulation.step()</code>, four GPU
+        passes compose to produce the mixing behavior:
+      </p>
+
+      <ol class="mechanism">
+        <li>
+          <h3>Rheology gate</h3>
+          <p>
+            The velocity-injection shader skips pixels where local force is
+            under <code>YIELD_STRESS</code>; the advection shader scales
+            transported velocity down by <code>SHEAR_THIN</code> at low speeds.
+            Together they determine whether paint <em>can</em> move at all.
+            Loosening these knobs is what lets the knife yield and flow.
+          </p>
+          <span class="knob">YIELD_STRESS: 25 (was 80)</span>
+          <span class="knob">SHEAR_THIN: 1.5 (was 4)</span>
+          <span class="knob">VELOCITY_DISSIPATION: 1.6 (held)</span>
+        </li>
+        <li>
+          <h3>Knife smear (advection)</h3>
+          <p>
+            On any frame where the last splat was a knife stroke
+            (<code>addDye=false</code>), the persistent paint canvas is advected
+            by the velocity field one extra time. Paint physically drags into
+            new neighborhoods along the stroke direction. This is the mechanic
+            that <em>brings</em> two pigments adjacent — but on its own, the
+            two stay layered, not mixed.
+          </p>
+          <span class="knob">KNIFE_SMEAR_GAIN: 0.85</span>
+        </li>
+        <li>
+          <h3>Knife-mix (new)</h3>
+          <p>
+            Per pixel, gated by velocity magnitude
+            (<code>smoothstep(5, 50, speed)</code>), the shader takes an 8-tap
+            disc sample of the (K·T, T) canvas around the current pixel, computes
+            the <strong>mass-weighted K-average</strong>
+            (<code>sum(K·T) / sum(T)</code>), and lerps each pixel's K toward
+            that local average. A per-pixel hash modulates the lerp rate so the
+            mix emerges as <strong>streaks</strong>, not a uniform smear.
+          </p>
+          <p>
+            Net behavior: where the knife is, paint mixes chemically and
+            locally, with palette-knife streaks. Where the knife isn't, nothing
+            happens — pigments at rest stay separate.
+          </p>
+          <span class="knob">KNIFE_MIX_RATE: 0.25</span>
+          <span class="knob">KNIFE_MIX_STREAK: 0.4</span>
+          <span class="knob">uSampleRadius: 0.04 UV</span>
+        </li>
+        <li>
+          <h3>Recipe-pull (existing, now dynamic)</h3>
+          <p>
+            After knife-mix, painted pixels are gently lerped toward an
+            externally-set analytical truth K — same gate, same velocity
+            mask. The truth K is now <em>refreshed in
+            <code>ColorMatchScreen.handleDeposit</code> on every dollop
+            change</em>, so the pull always chases the current recipe.
+          </p>
+          <p>
+            Knife-mix homogenizes paint with whatever's <em>locally adjacent</em>;
+            recipe-pull then nudges the locally-mixed result toward the
+            analytical truth for the whole recipe. The two compose: knife-mix
+            handles correctness inside the contact patch, recipe-pull keeps
+            the canvas-wide trajectory honest.
+          </p>
+          <span class="knob">RECIPE_PULL: 0.075</span>
+        </li>
+      </ol>
+
+      <div class="callout good">
+        <p>
+          <strong>Why this composes well:</strong>
+          Advection (drag) → knife-mix (subtractive blend in streaks) →
+          recipe-pull (drift toward truth). Each pass is gated by velocity, so
+          all three only act where the user is currently working the knife.
+          Paint at rest is preserved. Brush deposits stay pure.
+        </p>
+      </div>
+
+      <h2>Verification scenarios</h2>
+      <p>Run from the fluid-engine worktree on this branch:</p>
+      <pre>cd ~/Code/apps-for-artists-worktrees/fluid-engine
+pnpm install &amp;&amp; pnpm verify
+pnpm demo</pre>
+
+      <ul class="checklist">
+        <li>
+          <strong>At-rest stability.</strong> Drop two dollops of distinctly
+          different pigments adjacent on the canvas. Don't touch the knife. After
+          5 s the boundary should still look crisp — colors do <em>not</em> drift
+          toward a mid-color. Confirms diffusion is correctly absent.
+        </li>
+        <li>
+          <strong>Knife-streak mix.</strong> Drag the knife across the boundary
+          at moderate speed. The swept band should blend toward green in
+          <em>streaks</em> (per-pixel variance), not uniformly. Pixels outside
+          the swept band stay separate.
+        </li>
+        <li>
+          <strong>Chemical correctness.</strong> With equal-mass dollops of two
+          complementary pigments, work the knife back and forth 5–10 times. The
+          swept band's color should land within ΔE ~5 of the analytical
+          SubtractiveMixer result — <em>not</em> the additive-light midpoint.
+        </li>
+        <li>
+          <strong>Moving-target recipe-pull.</strong> Drop one dollop, observe.
+          Drop a second different one. The whole painted region (including the
+          first dollop, unstirred) should re-orient toward the new mix truth at
+          the RECIPE_PULL rate. Confirms the truth K refreshes per dollop change.
+        </li>
+        <li>
+          <strong>Knife feel under loose rheology.</strong> Drag the knife over
+          a fresh pile. Stroke should yield and flow without locking up, leave a
+          flat-fronted impasto trail, pick up and spread chunks. Tune
+          YIELD_STRESS / SHEAR_THIN until it reads as heavy-body acrylic.
+        </li>
+        <li>
+          <strong>No-fully-mix test.</strong> Tap a target, drop the analytical
+          recipe for it, work the knife. Canvas color should converge to within
+          the target's acceptable ΔE band purely from knife-mix + ambient
+          recipe-pull — without pressing "fully mix."
+        </li>
+      </ul>
+
+      <h2>Glossary</h2>
+      <dl class="glossary">
+        <dt>Rheology</dt>
+        <dd>
+          The three-knob bundle that governs how paint resists flow:
+          viscosity (<code>VELOCITY_DISSIPATION</code>), yield stress
+          (<code>YIELD_STRESS</code>), shear thinning (<code>SHEAR_THIN</code>).
+          Places the paint on the spectrum water → oil → ketchup → paste → wax.
+        </dd>
+
+        <dt>Recipe-pull</dt>
+        <dd>
+          Per-frame lerp of every painted dye-field pixel toward an externally-
+          set analytical truth K. Dye-field operation, not particle-layer.
+          Controlled by <code>RECIPE_PULL</code> + <code>setRecipeTargetK(...)</code>.
+        </dd>
+
+        <dt>Truth K</dt>
+        <dd>
+          The Beer-Lambert absorption-coefficient triple computed from the
+          current dollop recipe by <code>SubtractiveMixer</code>. Returned by
+          <code>mixedTruthK(state)</code>.
+        </dd>
+
+        <dt>Homogenize</dt>
+        <dd>
+          One-shot snap of the dye field to a target K. Used by the fully-mix
+          vortex finalization. Distinct from continuous recipe-pull.
+        </dd>
+
+        <dt>Knife-mix (new)</dt>
+        <dd>
+          Per-frame local subtractive blend under the moving knife footprint,
+          with per-pixel streak variance. The chemical mixing event in this
+          engine. Mechanically gated — paint at rest does not mix. Controlled
+          by <code>KNIFE_MIX_RATE</code> + <code>KNIFE_MIX_STREAK</code>.
+        </dd>
+
+        <dt>Impasto</dt>
+        <dd>
+          The heavy-body, ketchup-like target visual: peaks-and-valleys via
+          <code>HEIGHT_NOISE</code>, low sheen, no curl. Distinct from
+          watercolor (curl-driven) and from paste (locked-up yield-stress).
+        </dd>
+
+        <dt>Subtractive mixing</dt>
+        <dd>
+          Weighted geometric mean in linear RGB, the family used by
+          <code>@afa/color-engine</code>'s <code>SubtractiveMixer</code>, the
+          existing <code>paintSplatShader</code>, and the new
+          <code>knifeMixShader</code>. The chemically correct paint mix;
+          contrasts with arithmetic-mean RGB averaging (additive-light).
+        </dd>
+
+        <dt>Diffusion <span class="pill bad">rejected for paint</span></dt>
+        <dd>
+          The existing <code>diffusionShader</code> in
+          <code>packages/fluid-engine/src/shaders.ts</code>: linear arithmetic
+          mean of RGB across neighbors. Wrong color space (additive), not
+          mass-weighted, runs at rest. Not used by this experiment;
+          <code>DIFFUSION_RATE</code> stays at 0.
+        </dd>
+      </dl>
+
+      <footer>
+        Companion plan: <code>~/.claude/plans/cached-pondering-willow.md</code>.
+        Updates to this doc land alongside the experiment branch.
+      </footer>
+    </main>
+  </body>
+</html>

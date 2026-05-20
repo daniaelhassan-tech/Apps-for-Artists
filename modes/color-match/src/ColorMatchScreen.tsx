@@ -299,6 +299,14 @@ export function ColorMatchScreen({
     }
   }, [state.dollops.length, state.phase]);
 
+  // Tool ↔ engine wiring. When the user picks up the knife, suspend particle
+  // deposition so paint from earlier brushwork doesn't keep re-dumping its
+  // original pigment K into the canvas every frame and undo the knife's mix.
+  // When they pick the brush back up, resume.
+  useEffect(() => {
+    engineRef.current?.setPigmentEmission(tool === 'brush');
+  }, [tool]);
+
   useEffect(() => {
     return () => {
       stirTimersRef.current.forEach((t) => clearTimeout(t));
@@ -331,7 +339,13 @@ export function ColorMatchScreen({
       } else {
         engine.splatPigment({ x: xN, y: yN, dx: 0, dy: 0, pigmentId: pigId });
       }
-      onStateChange(addDollopStamp(stateRef.current, swatch.id));
+      const nextState = addDollopStamp(stateRef.current, swatch.id);
+      onStateChange(nextState);
+      // Refresh the analytical truth-K for the new recipe so ambient recipe-pull
+      // during knife strokes drifts toward the up-to-date mix — not the stale
+      // target frozen at vortex start. `mixedTruthK` returns null when the
+      // recipe is empty; passing null disables the pull.
+      engine.setRecipeTargetK(mixedTruthK(nextState));
     },
     [onStateChange],
   );
@@ -423,10 +437,14 @@ export function ColorMatchScreen({
 
     stirTimersRef.current.push(
       setTimeout(() => {
-        // Snap any residual non-uniformity to the analytical truth color, then
-        // disable the per-frame pull so subsequent gestures don't keep tugging.
+        // Disable the per-frame pull so subsequent gestures don't keep tugging.
+        // We deliberately do NOT call engine.homogenize() here — that would
+        // snap every painted pixel to a single uniform K, wiping out the
+        // HEIGHT_NOISE impasto texture and knife-mix streaks. The vortex +
+        // ambient recipe-pull have already brought the canvas close to the
+        // analytical truth; we keep the texture and let the score reflect
+        // what's actually on the canvas.
         if (truthK != null) {
-          engine.homogenize(truthK);
           engine.setRecipeTargetK(null);
         }
         onStateChange(finalizeMix(stateRef.current));

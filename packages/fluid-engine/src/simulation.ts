@@ -39,6 +39,7 @@ import { PigmentRegistry, type LinearRGB } from './particles/PigmentRegistry';
 import {
   depositionDisplayShader,
   homogenizePaintShader,
+  knifeMixShader,
   recipePullShader,
   saturatePaintShader,
 } from './particles/particleShaders';
@@ -137,6 +138,8 @@ export class FluidSimulation {
   private saturateProgram!: ProgramHandle;
   /** Recipe pull: nudge painted pixels' K toward an analytical truth K. */
   private recipePullProgram!: ProgramHandle;
+  /** Knife-mix: per-pixel local subtractive blend with streak variance. */
+  private knifeMixProgram!: ProgramHandle;
   /**
    * Externally-set analytical truth K for the current recipe, or null when
    * no recipe is active. Driven by the mode via `setRecipeTargetK()`. The
@@ -235,6 +238,7 @@ export class FluidSimulation {
     const fsHomogenize = compileShader(gl, gl.FRAGMENT_SHADER, homogenizePaintShader);
     const fsSaturate = compileShader(gl, gl.FRAGMENT_SHADER, saturatePaintShader);
     const fsRecipePull = compileShader(gl, gl.FRAGMENT_SHADER, recipePullShader);
+    const fsKnifeMix = compileShader(gl, gl.FRAGMENT_SHADER, knifeMixShader);
 
     this.clearProgram = createProgram(gl, vs, fsClear);
     this.splatProgram = createProgram(gl, vs, fsSplat);
@@ -248,6 +252,7 @@ export class FluidSimulation {
     this.homogenizeProgram = createProgram(gl, vs, fsHomogenize);
     this.saturateProgram = createProgram(gl, vs, fsSaturate);
     this.recipePullProgram = createProgram(gl, vs, fsRecipePull);
+    this.knifeMixProgram = createProgram(gl, vs, fsKnifeMix);
   }
 
   private initFramebuffers(): void {
@@ -397,9 +402,21 @@ export class FluidSimulation {
   }
 
   /**
-   * Toggle whether brush/segment splats deposit new pigment. Velocity is
-   * still injected when emission is off, so gestures keep moving paint —
-   * what changes is that no fresh K is added on top of the existing canvas.
+   * Toggle whether ANY new pigment K is added to the canvas. Two effects when
+   * `enabled = false`:
+   *   1. New brush/segment splats inject velocity only — no fresh particles
+   *      are emitted (existing behavior).
+   *   2. Already-alive particles stop depositing into the persistent paint
+   *      canvas. Their state textures still advect/decay, but they no longer
+   *      add K. This prevents the "flash back to prior color" effect during
+   *      knife strokes that follow brushwork — without it, particles from
+   *      recent brushwork keep re-dumping their original pigment K into the
+   *      canvas every frame and fight the smear.
+   *
+   * Velocity is still injected on splats when emission is off, so gestures
+   * keep moving paint. The mode should call `setPigmentEmission(false)` when
+   * the user switches to a knife/mixing tool, and back to `true` when they
+   * pick up a brush.
    */
   setPigmentEmission(enabled: boolean): void {
     this.pigmentEmissionEnabled = enabled;
@@ -604,8 +621,15 @@ export class FluidSimulation {
     this.particles.advect(velocity.read, velocity.texelSizeX, velocity.texelSizeY, dt, this.blit);
 
     // 10. Deposit live particles into the persistent paint canvas (additive).
+    // When pigment emission is off (e.g., the mode has switched to the knife
+    // tool), suspend deposit too — otherwise particles emitted by earlier
+    // brushwork keep dumping pure-pigment K into the canvas every frame at
+    // their current positions, fighting the knife smear and producing a
+    // visible "flash back to prior color" along the knife's trail.
     if (this.quadVbo == null) throw new Error('quadVbo not initialized');
-    this.particles.deposit(this.paint.read, this.quadVbo);
+    if (this.pigmentEmissionEnabled) {
+      this.particles.deposit(this.paint.read, this.quadVbo);
+    }
 
     // 10b. Saturate cap. With MASS_DECAY=0 each particle keeps depositing
     // every frame for its ring-buffer lifetime, which causes dep.a (and
@@ -644,13 +668,40 @@ export class FluidSimulation {
       // moves LESS in thick / slow regions but isn't erased — conservation of
       // mass under knife motion.
       gl.uniform1f(this.advectionProgram.uniforms.uShearThin, this.config.SHEAR_THIN);
-      gl.uniform1f(this.advectionProgram.uniforms.uStickyAlpha, 0.0);
+      // Sticky alpha is REQUIRED for the paint canvas (advection shader's own
+      // contract — shaders.ts:259). With sticky=0 the trailing edge of the
+      // knife back-traces onto bare canvas and the destination's alpha gets
+      // backfilled with 0, so paint vanishes behind the blade and the
+      // canvas-bare or under-layer shows through. Sticky=1 takes alpha =
+      // max(current, advected) and blends RGB by alpha contribution, so the
+      // knife drags paint mass with it instead of displacing it into bare.
+      gl.uniform1f(this.advectionProgram.uniforms.uStickyAlpha, 1.0);
       gl.uniform1f(this.advectionProgram.uniforms.uThicknessDrag, this.config.THICKNESS_DRAG);
       gl.uniform1f(this.advectionProgram.uniforms.uDragAttenuatesDt, 1.0);
       this.blit(this.paint.write);
       this.paint.swap();
 
-      // 11b. Recipe-pull: during active knife mixing, lerp each painted
+      // 11b. Knife-mix: per-pixel local subtractive blend under the moving
+      // knife. Samples an 8-tap disc around each pixel, takes the mass-
+      // weighted K-average (chemically correct subtractive mix), and lerps
+      // the pixel toward that average — gated by velocity (so only paint
+      // currently under the knife mixes) and modulated by per-pixel noise
+      // (so the mix emerges as streaks). Runs BEFORE recipe-pull so that
+      // pull then drifts the locally-mixed result toward analytical truth.
+      if (this.config.KNIFE_MIX_RATE > 0) {
+        this.knifeMixProgram.bind();
+        gl.uniform1i(this.knifeMixProgram.uniforms.uSource, this.paint.read.attach(0));
+        gl.uniform1i(this.knifeMixProgram.uniforms.uVelocity, velocity.read.attach(1));
+        gl.uniform1f(this.knifeMixProgram.uniforms.uRate, this.config.KNIFE_MIX_RATE);
+        gl.uniform1f(this.knifeMixProgram.uniforms.uStreak, this.config.KNIFE_MIX_STREAK);
+        // Edge length in UV units. Drives the perpendicular-to-motion sample
+        // line in knifeMixShader (kernel is anisotropic, not isotropic).
+        gl.uniform1f(this.knifeMixProgram.uniforms.uLength, this.config.KNIFE_MIX_LENGTH);
+        this.blit(this.paint.write);
+        this.paint.swap();
+      }
+
+      // 11c. Recipe-pull: during active knife mixing, lerp each painted
       // pixel's K_avg toward the analytical truth K — but only at pixels
       // where the velocity field is currently pushing (i.e., directly under
       // the moving knife). Pixels outside the touch zone are left alone so
