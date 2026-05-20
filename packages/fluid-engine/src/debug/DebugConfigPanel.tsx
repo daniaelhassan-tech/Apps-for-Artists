@@ -81,6 +81,10 @@ const KNOBS: readonly KnobDef[] = [
   // Streak amplitude on the knife-mix rate. 0 = uniform mix across the knife
   // footprint; 1 = strongly mottled with visible streaks. ~0.4 = palette-knife.
   { key: 'KNIFE_MIX_STREAK', label: 'knife mix streak', min: 0, max: 1, step: 0.02 },
+  // Length of the knife-mix sample line in UV units, oriented perpendicular
+  // to motion. 0.05 ≈ 50 px at 1024 dye res. Shorter = tighter, more visible
+  // streaks; longer = broader cross-knife averaging.
+  { key: 'KNIFE_MIX_LENGTH', label: 'knife mix length', min: 0, max: 0.2, step: 0.005 },
   { key: 'CURL', label: 'curl (vorticity)', min: 0, max: 50, step: 0.5 },
   { key: 'MASS_DECAY', label: 'mass decay', min: 0, max: 4, step: 0.05 },
   { key: 'SPRITE_PX', label: 'sprite px', min: 2, max: 24, step: 1 },

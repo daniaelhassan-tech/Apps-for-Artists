@@ -101,6 +101,14 @@ export type FluidConfig = {
    */
   KNIFE_MIX_STREAK: number;
   /**
+   * Length of the knife-mix sample kernel in UV units. The kernel is a 1D line
+   * oriented PERPENDICULAR to local motion — i.e., it samples paint to the
+   * left and right of the blade direction, not in front of or behind it.
+   * Larger values = longer "edge" = mixing spans more of the knife's width
+   * per frame. ~0.05 ≈ 50 px at 1024 dye resolution.
+   */
+  KNIFE_MIX_LENGTH: number;
+  /**
    * Amplitude of the multi-scale value noise added to the surface heightfield
    * used for shading and sheen. 0 disables (pure sqrt heightfield); ~0.4–0.6
    * gives palette-knife "mountain" texture with peaks-and-valleys in dense
@@ -175,6 +183,7 @@ export const PAINT_CONFIG: FluidConfig = {
   RECIPE_PULL: 0,
   KNIFE_MIX_RATE: 0,
   KNIFE_MIX_STREAK: 0,
+  KNIFE_MIX_LENGTH: 0,
   HEIGHT_NOISE: 0,
 
   // Particle pigment — "loaded brush" defaults (lots of paint per stroke).
@@ -279,6 +288,12 @@ export const MIX_PRESET: Partial<FluidConfig> = {
   // (no diffusion), only paint the knife is currently touching.
   KNIFE_MIX_RATE: 0.25,
   KNIFE_MIX_STREAK: 0.82,
+  // Knife-mix kernel length, in UV units. ≈ 50 px at 1024 dye resolution —
+  // shorter than the previous hardcoded 80 px to address the "mountain of
+  // mixing in front of the blade" symptom; combined with the new
+  // perpendicular-to-motion orientation, mixing now reads as streaks along
+  // the knife edge instead of an isotropic diffusion halo.
+  KNIFE_MIX_LENGTH: 0.05,
   // Aggressive per-particle mass decay to limit canvas "memory" — total
   // deposit per particle is bounded at SPLAT_INTENSITY / MASS_DECAY, so
   // higher decay means each stroke adds less cumulative K to the canvas.

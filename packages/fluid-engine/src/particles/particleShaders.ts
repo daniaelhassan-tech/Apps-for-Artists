@@ -238,7 +238,7 @@ uniform sampler2D uSource;
 uniform sampler2D uVelocity;
 uniform float uRate;
 uniform float uStreak;
-uniform float uSampleRadius;
+uniform float uLength;
 
 float hash21(vec2 p) {
   return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -258,21 +258,31 @@ void main () {
     return;
   }
 
-  // 8-tap octogonal disc sample of the (K*T, T) canvas. Manually unrolled to
-  // keep the shader portable across WebGL1 drivers that don't optimize loops
-  // with non-const-friendly indexing.
-  float r = uSampleRadius;
+  // Anisotropic kernel: sample along the line PERPENDICULAR to motion, which
+  // is the orientation of a real palette knife's edge. Mixing happens across
+  // the edge (left↔right of the blade), NOT in front of or behind it — so
+  // strokes look streaky and directional instead of diffusive.
+  //
+  // dir   = motion direction (unit)
+  // edge  = perpendicular to motion (the knife edge orientation)
+  vec2 dir = v / speed;
+  vec2 edge = vec2(-dir.y, dir.x);
+
+  // 8 samples along the edge, spaced evenly across uLength UV units total.
+  // Symmetric around the current pixel: offsets -3.5..+3.5 of (uLength/8).
+  // Skip pixel 0 (that's the source) — it's already in sumKT/sumT.
+  float step = uLength / 8.0;
   vec3 sumKT = c.rgb;
   float sumT = c.a;
 
-  vec4 s0 = texture2D(uSource, vUv + vec2( r,      0.0));
-  vec4 s1 = texture2D(uSource, vUv + vec2( 0.7071, 0.7071) * r);
-  vec4 s2 = texture2D(uSource, vUv + vec2( 0.0,    r));
-  vec4 s3 = texture2D(uSource, vUv + vec2(-0.7071, 0.7071) * r);
-  vec4 s4 = texture2D(uSource, vUv + vec2(-r,      0.0));
-  vec4 s5 = texture2D(uSource, vUv + vec2(-0.7071,-0.7071) * r);
-  vec4 s6 = texture2D(uSource, vUv + vec2( 0.0,   -r));
-  vec4 s7 = texture2D(uSource, vUv + vec2( 0.7071,-0.7071) * r);
+  vec4 s0 = texture2D(uSource, vUv + edge * ( 3.5 * step));
+  vec4 s1 = texture2D(uSource, vUv + edge * ( 2.5 * step));
+  vec4 s2 = texture2D(uSource, vUv + edge * ( 1.5 * step));
+  vec4 s3 = texture2D(uSource, vUv + edge * ( 0.5 * step));
+  vec4 s4 = texture2D(uSource, vUv + edge * (-0.5 * step));
+  vec4 s5 = texture2D(uSource, vUv + edge * (-1.5 * step));
+  vec4 s6 = texture2D(uSource, vUv + edge * (-2.5 * step));
+  vec4 s7 = texture2D(uSource, vUv + edge * (-3.5 * step));
 
   sumKT += s0.rgb + s1.rgb + s2.rgb + s3.rgb + s4.rgb + s5.rgb + s6.rgb + s7.rgb;
   sumT  += s0.a   + s1.a   + s2.a   + s3.a   + s4.a   + s5.a   + s6.a   + s7.a;

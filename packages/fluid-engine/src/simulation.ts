@@ -694,9 +694,9 @@ export class FluidSimulation {
         gl.uniform1i(this.knifeMixProgram.uniforms.uVelocity, velocity.read.attach(1));
         gl.uniform1f(this.knifeMixProgram.uniforms.uRate, this.config.KNIFE_MIX_RATE);
         gl.uniform1f(this.knifeMixProgram.uniforms.uStreak, this.config.KNIFE_MIX_STREAK);
-        // Sample radius in UV (~knife half-width at 1024 paint res). 0.04 UV
-        // ≈ 40 px at 1024 res, covering roughly the knife's contact zone.
-        gl.uniform1f(this.knifeMixProgram.uniforms.uSampleRadius, 0.04);
+        // Edge length in UV units. Drives the perpendicular-to-motion sample
+        // line in knifeMixShader (kernel is anisotropic, not isotropic).
+        gl.uniform1f(this.knifeMixProgram.uniforms.uLength, this.config.KNIFE_MIX_LENGTH);
         this.blit(this.paint.write);
         this.paint.swap();
       }
