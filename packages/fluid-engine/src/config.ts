@@ -278,28 +278,29 @@ export const MIX_PRESET: Partial<FluidConfig> = {
   SHEAR_THIN: 17,
   YIELD_STRESS: 170,
   THICKNESS_DRAG: 2.3,
-  // Per-frame pull toward the analytical SubtractiveMixer truth. Held low
-  // here because KNIFE_MIX (below) carries most of the local mixing work
-  // already; RECIPE_PULL just nudges the long-tail drift toward truth.
-  RECIPE_PULL: 0.055,
+  // Per-frame pull toward the analytical SubtractiveMixer truth. Held very
+  // low — the knife-mix below carries virtually all the chemistry, with
+  // RECIPE_PULL just adding a quiet long-tail drift toward truth so an
+  // unstirred region eventually converges.
+  RECIPE_PULL: 0.02,
   // Knife-mediated local subtractive blend: under the moving knife, paint
   // mixes toward its neighborhood K-average with streak variance. The
   // chemical mixing event in this engine — paint at rest does NOT mix
   // (no diffusion), only paint the knife is currently touching.
-  KNIFE_MIX_RATE: 0.25,
+  KNIFE_MIX_RATE: 0.44,
   KNIFE_MIX_STREAK: 0.82,
-  // Knife-mix kernel length, in UV units. ≈ 50 px at 1024 dye resolution —
-  // shorter than the previous hardcoded 80 px to address the "mountain of
-  // mixing in front of the blade" symptom; combined with the new
-  // perpendicular-to-motion orientation, mixing now reads as streaks along
-  // the knife edge instead of an isotropic diffusion halo.
-  KNIFE_MIX_LENGTH: 0.05,
+  // Knife-mix kernel length, in UV units. ≈ 115 px at 1024 dye resolution —
+  // sampled along the perpendicular-to-motion axis, so mixing reads as
+  // streaks along the blade edge instead of a diffusion halo. Longer here
+  // gives a more authoritative "the whole edge mixes" feel than the initial
+  // 50 px starting point.
+  KNIFE_MIX_LENGTH: 0.115,
   // Aggressive per-particle mass decay to limit canvas "memory" — total
   // deposit per particle is bounded at SPLAT_INTENSITY / MASS_DECAY, so
   // higher decay means each stroke adds less cumulative K to the canvas.
   // The canvas itself never fades (additive conservation buffer), but
   // this keeps repeat strokes from saturating the canvas opaque.
-  MASS_DECAY: 2.8,
+  MASS_DECAY: 3.4,
   // Pronounced wet-look specular highlight on thickness gradients — sells
   // the impasto / heavy-body read.
   WET_SHEEN: 0.75,
