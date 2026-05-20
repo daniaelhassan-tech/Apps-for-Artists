@@ -253,33 +253,44 @@ export const MIX_PRESET: Partial<FluidConfig> = {
   // are visibly felt during normal painting. Stamps still land roughly
   // where placed for the realistic-stacking read.
   PARTICLE_VELOCITY_GAIN: 0.08,
-  // Strong knife smear: when the user is dragging, paint travels with the
-  // blade. Combined with the high YIELD_STRESS / SHEAR_THIN below, paint
-  // only moves when the user *means* it to — but when it does, it goes.
-  KNIFE_SMEAR_GAIN: 1.75,
-  // Aggressive dissipation: motion dies off promptly when the knife stops,
-  // so the canvas doesn't keep drifting on its own after release.
-  VELOCITY_DISSIPATION: 4.8,
-  // Heavy-body acrylic paste rheology. With the knife-mix and recipe-pull
-  // passes carrying the chemistry independent of velocity-driven advection,
-  // rheology can be thick again — paint only responds to deliberate
-  // pressure (high YIELD_STRESS), thickens further at low speed (SHEAR_THIN),
-  // and resists harder where it's already piled (THICKNESS_DRAG).
-  SHEAR_THIN: 5.5,
+  // Moderate knife smear gain. Combined with the rheology gates below
+  // (high yield + high shear-thin + high thickness drag), paint resists
+  // most casual nudges but flows under a real knife stroke.
+  KNIFE_SMEAR_GAIN: 0.85,
+  // Modest dissipation: velocity persists long enough through a stroke
+  // for the knife to build motion, fast enough that paint stops promptly
+  // on release.
+  VELOCITY_DISSIPATION: 1.6,
+  // Heavy-body acrylic paste rheology — knife-mix and recipe-pull carry
+  // chemistry independent of advection, so rheology is free to be paste-like.
+  // High SHEAR_THIN: very strong thickening at low speed (paint locks up
+  // when not being actively worked). High YIELD_STRESS: only deliberate
+  // pressure moves paint. High THICKNESS_DRAG: thicker piles resist harder.
+  SHEAR_THIN: 17,
   YIELD_STRESS: 170,
-  THICKNESS_DRAG: 1.3,
-  // Knife strokes pull the canvas toward the analytical SubtractiveMixer
-  // truth — the longer you mix with the knife, the closer you get to the
-  // true mix color, no need to press "fully mix" first.
-  RECIPE_PULL: 0.235,
+  THICKNESS_DRAG: 2.3,
+  // Per-frame pull toward the analytical SubtractiveMixer truth. Held low
+  // here because KNIFE_MIX (below) carries most of the local mixing work
+  // already; RECIPE_PULL just nudges the long-tail drift toward truth.
+  RECIPE_PULL: 0.055,
   // Knife-mediated local subtractive blend: under the moving knife, paint
-  // mixes toward its own neighborhood K-average with streak variance. This
-  // is the chemical mixing event in the engine — paint at rest does NOT mix
-  // (no diffusion), only paint the knife is currently touching. STREAK=1.0
-  // gives palette-knife mottling: some pixels mix at full rate, others
-  // barely, producing the characteristic streaky-not-uniform blend.
-  KNIFE_MIX_RATE: 0.84,
-  KNIFE_MIX_STREAK: 1.0,
+  // mixes toward its neighborhood K-average with streak variance. The
+  // chemical mixing event in this engine — paint at rest does NOT mix
+  // (no diffusion), only paint the knife is currently touching.
+  KNIFE_MIX_RATE: 0.25,
+  KNIFE_MIX_STREAK: 0.82,
+  // Aggressive per-particle mass decay to limit canvas "memory" — total
+  // deposit per particle is bounded at SPLAT_INTENSITY / MASS_DECAY, so
+  // higher decay means each stroke adds less cumulative K to the canvas.
+  // The canvas itself never fades (additive conservation buffer), but
+  // this keeps repeat strokes from saturating the canvas opaque.
+  MASS_DECAY: 2.8,
+  // Pronounced wet-look specular highlight on thickness gradients — sells
+  // the impasto / heavy-body read.
+  WET_SHEEN: 0.75,
+  // Snappier idle-freeze so the velocity field zeroes out faster after
+  // the user lifts their finger; paint stops dead instead of drifting.
+  IDLE_FREEZE_MS: 180,
   // Heavy palette-knife mountain texture: thickness-scaled noise on the
   // surface heightfield gives dense piles real peaks-and-valleys instead
   // of a smooth dome. 2.75 is the user-picked impasto level — strong
