@@ -402,9 +402,21 @@ export class FluidSimulation {
   }
 
   /**
-   * Toggle whether brush/segment splats deposit new pigment. Velocity is
-   * still injected when emission is off, so gestures keep moving paint —
-   * what changes is that no fresh K is added on top of the existing canvas.
+   * Toggle whether ANY new pigment K is added to the canvas. Two effects when
+   * `enabled = false`:
+   *   1. New brush/segment splats inject velocity only — no fresh particles
+   *      are emitted (existing behavior).
+   *   2. Already-alive particles stop depositing into the persistent paint
+   *      canvas. Their state textures still advect/decay, but they no longer
+   *      add K. This prevents the "flash back to prior color" effect during
+   *      knife strokes that follow brushwork — without it, particles from
+   *      recent brushwork keep re-dumping their original pigment K into the
+   *      canvas every frame and fight the smear.
+   *
+   * Velocity is still injected on splats when emission is off, so gestures
+   * keep moving paint. The mode should call `setPigmentEmission(false)` when
+   * the user switches to a knife/mixing tool, and back to `true` when they
+   * pick up a brush.
    */
   setPigmentEmission(enabled: boolean): void {
     this.pigmentEmissionEnabled = enabled;
@@ -609,8 +621,15 @@ export class FluidSimulation {
     this.particles.advect(velocity.read, velocity.texelSizeX, velocity.texelSizeY, dt, this.blit);
 
     // 10. Deposit live particles into the persistent paint canvas (additive).
+    // When pigment emission is off (e.g., the mode has switched to the knife
+    // tool), suspend deposit too — otherwise particles emitted by earlier
+    // brushwork keep dumping pure-pigment K into the canvas every frame at
+    // their current positions, fighting the knife smear and producing a
+    // visible "flash back to prior color" along the knife's trail.
     if (this.quadVbo == null) throw new Error('quadVbo not initialized');
-    this.particles.deposit(this.paint.read, this.quadVbo);
+    if (this.pigmentEmissionEnabled) {
+      this.particles.deposit(this.paint.read, this.quadVbo);
+    }
 
     // 10b. Saturate cap. With MASS_DECAY=0 each particle keeps depositing
     // every frame for its ring-buffer lifetime, which causes dep.a (and

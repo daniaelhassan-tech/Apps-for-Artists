@@ -299,6 +299,14 @@ export function ColorMatchScreen({
     }
   }, [state.dollops.length, state.phase]);
 
+  // Tool ↔ engine wiring. When the user picks up the knife, suspend particle
+  // deposition so paint from earlier brushwork doesn't keep re-dumping its
+  // original pigment K into the canvas every frame and undo the knife's mix.
+  // When they pick the brush back up, resume.
+  useEffect(() => {
+    engineRef.current?.setPigmentEmission(tool === 'brush');
+  }, [tool]);
+
   useEffect(() => {
     return () => {
       stirTimersRef.current.forEach((t) => clearTimeout(t));

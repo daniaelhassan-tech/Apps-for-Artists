@@ -127,9 +127,15 @@ export interface FluidEngineHandle {
   setPhase(phase: Phase): void;
 
   /**
-   * Toggle whether brush splats deposit new pigment. When off, gestures still
-   * inject velocity (paint moves) but no fresh K is added — used during the
-   * play phase so the user can swish the homogenized mix without re-painting.
+   * Toggle whether ANY new pigment K is added to the canvas. When off:
+   *   - New brush/segment splats inject velocity only (no particles emit).
+   *   - Already-alive particles stop depositing into the paint canvas.
+   * Velocity is still injected on splats, so gestures keep moving paint.
+   *
+   * Use cases:
+   *   - Play phase: user swishes the homogenized mix without re-painting.
+   *   - Knife/mixing tool: stops particles from re-dumping original-color K
+   *     into the canvas during the smear, which otherwise fights the mix.
    */
   setPigmentEmission(enabled: boolean): void;
 
