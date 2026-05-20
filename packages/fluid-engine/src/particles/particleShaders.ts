@@ -201,6 +201,97 @@ void main () {
 `;
 
 /**
+ * Knife-mix pass: per-pixel local subtractive blend of paint that's currently
+ * under the moving knife.
+ *
+ * Why this exists (and why diffusion was the wrong primitive):
+ *   - A neighbor-diffusion shader operating on linear RGB would average colors
+ *     additively (yellow + blue → gray, not green) and would run at rest,
+ *     homogenizing paint that isn't being touched. Neither matches real paint.
+ *   - This shader instead samples the (K*T, T) paint canvas — the chemically
+ *     correct subtractive format — and computes a **mass-weighted K-average**
+ *     across an 8-tap disc around each pixel. That's the same family of math
+ *     as @afa/color-engine's SubtractiveMixer.
+ *   - The pass is gated by local velocity magnitude (same smoothstep as
+ *     recipe-pull), so only pixels actually under the moving knife mix. Paint
+ *     at rest stays separate.
+ *   - Per-pixel value noise modulates the lerp rate so the mix emerges as
+ *     STREAKS, not uniform homogenization — matches the "mixing happens in
+ *     stages" feel of a real palette knife.
+ *
+ * Composes with the other passes:
+ *   - Advection (existing): the knife drags paint into new neighborhoods.
+ *   - Knife-mix (this pass): under the knife, the newly-adjacent pixels mix
+ *     subtractively toward their local mass-weighted average, in streaks.
+ *   - Recipe-pull (existing): after knife-mix, the now-locally-mixed canvas
+ *     gently drifts toward the analytical truth K for the full recipe.
+ *
+ * Math: canvas stores (K*T, T). Mass-weighted K across an N-tap neighborhood
+ *   is sum(K_i * T_i) / sum(T_i) = sum(dep_i.rgb) / sum(dep_i.a). To lerp the
+ *   pixel's K toward that average by `rate`, we lerp dep.rgb toward
+ *   `localK * dep.a` and leave dep.a (thickness) untouched.
+ */
+export const knifeMixShader = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uSource;
+uniform sampler2D uVelocity;
+uniform float uRate;
+uniform float uStreak;
+uniform float uSampleRadius;
+
+float hash21(vec2 p) {
+  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void main () {
+  vec4 c = texture2D(uSource, vUv);
+  if (c.a < 1e-4) {
+    gl_FragColor = c;
+    return;
+  }
+  vec2 v = texture2D(uVelocity, vUv).xy;
+  float speed = length(v);
+  float localGate = smoothstep(5.0, 50.0, speed);
+  if (localGate < 1e-3) {
+    gl_FragColor = c;
+    return;
+  }
+
+  // 8-tap octogonal disc sample of the (K*T, T) canvas. Manually unrolled to
+  // keep the shader portable across WebGL1 drivers that don't optimize loops
+  // with non-const-friendly indexing.
+  float r = uSampleRadius;
+  vec3 sumKT = c.rgb;
+  float sumT = c.a;
+
+  vec4 s0 = texture2D(uSource, vUv + vec2( r,      0.0));
+  vec4 s1 = texture2D(uSource, vUv + vec2( 0.7071, 0.7071) * r);
+  vec4 s2 = texture2D(uSource, vUv + vec2( 0.0,    r));
+  vec4 s3 = texture2D(uSource, vUv + vec2(-0.7071, 0.7071) * r);
+  vec4 s4 = texture2D(uSource, vUv + vec2(-r,      0.0));
+  vec4 s5 = texture2D(uSource, vUv + vec2(-0.7071,-0.7071) * r);
+  vec4 s6 = texture2D(uSource, vUv + vec2( 0.0,   -r));
+  vec4 s7 = texture2D(uSource, vUv + vec2( 0.7071,-0.7071) * r);
+
+  sumKT += s0.rgb + s1.rgb + s2.rgb + s3.rgb + s4.rgb + s5.rgb + s6.rgb + s7.rgb;
+  sumT  += s0.a   + s1.a   + s2.a   + s3.a   + s4.a   + s5.a   + s6.a   + s7.a;
+
+  vec3 localK = sumKT / max(sumT, 1e-4);
+  vec3 targetKT = localK * c.a;
+
+  // Per-pixel deterministic noise → streak pattern. Streak amplitude controls
+  // how much the rate varies from pixel to pixel. At uStreak=0 the mix is
+  // uniform; at uStreak=1 some pixels barely mix while others mix at full rate.
+  float n = hash21(vUv * 137.0);
+  float rateMod = mix(1.0 - uStreak, 1.0, n);
+  float rate = uRate * rateMod * localGate;
+
+  gl_FragColor = vec4(mix(c.rgb, targetKT, rate), c.a);
+}
+`;
+
+/**
  * Saturate pass for the persistent paint canvas.
  *
  * The canvas accumulates additively in RGBA16F (max ≈ 65504). With

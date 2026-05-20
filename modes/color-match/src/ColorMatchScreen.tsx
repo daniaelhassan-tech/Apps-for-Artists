@@ -331,7 +331,13 @@ export function ColorMatchScreen({
       } else {
         engine.splatPigment({ x: xN, y: yN, dx: 0, dy: 0, pigmentId: pigId });
       }
-      onStateChange(addDollopStamp(stateRef.current, swatch.id));
+      const nextState = addDollopStamp(stateRef.current, swatch.id);
+      onStateChange(nextState);
+      // Refresh the analytical truth-K for the new recipe so ambient recipe-pull
+      // during knife strokes drifts toward the up-to-date mix — not the stale
+      // target frozen at vortex start. `mixedTruthK` returns null when the
+      // recipe is empty; passing null disables the pull.
+      engine.setRecipeTargetK(mixedTruthK(nextState));
     },
     [onStateChange],
   );

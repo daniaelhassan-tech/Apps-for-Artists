@@ -78,6 +78,29 @@ export type FluidConfig = {
    */
   RECIPE_PULL: number;
   /**
+   * Per-frame fraction by which painted pixels lerp their K toward the
+   * mass-weighted subtractive K-average of paint in an 8-tap disc around the
+   * pixel — but only at pixels under active knife motion (same velocity gate
+   * as recipe-pull). This is the "knife picks up paint and deposits it back
+   * closer to the mixed color" mechanic: chemically correct subtractive
+   * mixing of paint actually under the blade, separate from recipe-pull
+   * (which biases toward an externally-set analytical truth).
+   *
+   * Brush strokes never trigger this branch, so adding paint stays a pure-
+   * pigment deposit. Set 0 to disable; ~0.25 gives a visible streaky mix
+   * after 5–10 passes of the knife.
+   */
+  KNIFE_MIX_RATE: number;
+  /**
+   * Per-pixel streak amplitude on the knife-mix rate. At 0 the mix rate is
+   * uniform across the knife footprint (every touched pixel mixes equally).
+   * At 1 some pixels mix at zero rate and others at full rate, producing
+   * visible streaks where the knife passed unevenly. Tunes how "mottled"
+   * the local mix reads vs. a smooth wash. ~0.4 reads as palette-knife
+   * variance without looking noisy.
+   */
+  KNIFE_MIX_STREAK: number;
+  /**
    * Amplitude of the multi-scale value noise added to the surface heightfield
    * used for shading and sheen. 0 disables (pure sqrt heightfield); ~0.4–0.6
    * gives palette-knife "mountain" texture with peaks-and-valleys in dense
@@ -150,6 +173,8 @@ export const PAINT_CONFIG: FluidConfig = {
   YIELD_STRESS: 0,
   THICKNESS_DRAG: 0,
   RECIPE_PULL: 0,
+  KNIFE_MIX_RATE: 0,
+  KNIFE_MIX_STREAK: 0,
   HEIGHT_NOISE: 0,
 
   // Particle pigment — "loaded brush" defaults (lots of paint per stroke).
@@ -235,16 +260,23 @@ export const MIX_PRESET: Partial<FluidConfig> = {
   // that the knife builds real motion, decays fast enough that paint
   // doesn't keep drifting after release.
   VELOCITY_DISSIPATION: 1.6,
-  // Bingham-plastic feel, dialed responsive: paint thickens at low
-  // speed but the boost is moderate; only truly tiny nudges fail the
-  // yield gate; thick piles still resist meaningfully under the knife.
-  SHEAR_THIN: 4,
-  YIELD_STRESS: 80,
+  // Ketchup, not paste. Previous tuning (YIELD_STRESS=80, SHEAR_THIN=4) locked
+  // the knife up — paint resisted moving at all. These looser values keep
+  // body at rest (thick piles still hold shape) but let the knife yield and
+  // flow once it's actually pushing.
+  SHEAR_THIN: 1.5,
+  YIELD_STRESS: 25,
   THICKNESS_DRAG: 1.3,
   // Knife strokes pull the canvas toward the analytical SubtractiveMixer
   // truth — the longer you mix with the knife, the closer you get to the
   // true mix color, no need to press "fully mix" first.
   RECIPE_PULL: 0.075,
+  // Knife-mediated local subtractive blend: under the moving knife, paint
+  // mixes toward its own neighborhood K-average with streak variance. This
+  // is the chemical mixing event in the engine — paint at rest does NOT mix
+  // (no diffusion), only paint the knife is currently touching.
+  KNIFE_MIX_RATE: 0.25,
+  KNIFE_MIX_STREAK: 0.4,
   // Heavy palette-knife mountain texture: thickness-scaled noise on the
   // surface heightfield gives dense piles real peaks-and-valleys instead
   // of a smooth dome. 2.75 is the user-picked impasto level — strong

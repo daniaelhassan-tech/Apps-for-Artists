@@ -39,6 +39,7 @@ import { PigmentRegistry, type LinearRGB } from './particles/PigmentRegistry';
 import {
   depositionDisplayShader,
   homogenizePaintShader,
+  knifeMixShader,
   recipePullShader,
   saturatePaintShader,
 } from './particles/particleShaders';
@@ -137,6 +138,8 @@ export class FluidSimulation {
   private saturateProgram!: ProgramHandle;
   /** Recipe pull: nudge painted pixels' K toward an analytical truth K. */
   private recipePullProgram!: ProgramHandle;
+  /** Knife-mix: per-pixel local subtractive blend with streak variance. */
+  private knifeMixProgram!: ProgramHandle;
   /**
    * Externally-set analytical truth K for the current recipe, or null when
    * no recipe is active. Driven by the mode via `setRecipeTargetK()`. The
@@ -235,6 +238,7 @@ export class FluidSimulation {
     const fsHomogenize = compileShader(gl, gl.FRAGMENT_SHADER, homogenizePaintShader);
     const fsSaturate = compileShader(gl, gl.FRAGMENT_SHADER, saturatePaintShader);
     const fsRecipePull = compileShader(gl, gl.FRAGMENT_SHADER, recipePullShader);
+    const fsKnifeMix = compileShader(gl, gl.FRAGMENT_SHADER, knifeMixShader);
 
     this.clearProgram = createProgram(gl, vs, fsClear);
     this.splatProgram = createProgram(gl, vs, fsSplat);
@@ -248,6 +252,7 @@ export class FluidSimulation {
     this.homogenizeProgram = createProgram(gl, vs, fsHomogenize);
     this.saturateProgram = createProgram(gl, vs, fsSaturate);
     this.recipePullProgram = createProgram(gl, vs, fsRecipePull);
+    this.knifeMixProgram = createProgram(gl, vs, fsKnifeMix);
   }
 
   private initFramebuffers(): void {
@@ -650,7 +655,27 @@ export class FluidSimulation {
       this.blit(this.paint.write);
       this.paint.swap();
 
-      // 11b. Recipe-pull: during active knife mixing, lerp each painted
+      // 11b. Knife-mix: per-pixel local subtractive blend under the moving
+      // knife. Samples an 8-tap disc around each pixel, takes the mass-
+      // weighted K-average (chemically correct subtractive mix), and lerps
+      // the pixel toward that average — gated by velocity (so only paint
+      // currently under the knife mixes) and modulated by per-pixel noise
+      // (so the mix emerges as streaks). Runs BEFORE recipe-pull so that
+      // pull then drifts the locally-mixed result toward analytical truth.
+      if (this.config.KNIFE_MIX_RATE > 0) {
+        this.knifeMixProgram.bind();
+        gl.uniform1i(this.knifeMixProgram.uniforms.uSource, this.paint.read.attach(0));
+        gl.uniform1i(this.knifeMixProgram.uniforms.uVelocity, velocity.read.attach(1));
+        gl.uniform1f(this.knifeMixProgram.uniforms.uRate, this.config.KNIFE_MIX_RATE);
+        gl.uniform1f(this.knifeMixProgram.uniforms.uStreak, this.config.KNIFE_MIX_STREAK);
+        // Sample radius in UV (~knife half-width at 1024 paint res). 0.04 UV
+        // ≈ 40 px at 1024 res, covering roughly the knife's contact zone.
+        gl.uniform1f(this.knifeMixProgram.uniforms.uSampleRadius, 0.04);
+        this.blit(this.paint.write);
+        this.paint.swap();
+      }
+
+      // 11c. Recipe-pull: during active knife mixing, lerp each painted
       // pixel's K_avg toward the analytical truth K — but only at pixels
       // where the velocity field is currently pushing (i.e., directly under
       // the moving knife). Pixels outside the touch zone are left alone so
