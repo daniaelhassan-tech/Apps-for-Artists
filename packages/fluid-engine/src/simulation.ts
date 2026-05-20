@@ -649,7 +649,14 @@ export class FluidSimulation {
       // moves LESS in thick / slow regions but isn't erased — conservation of
       // mass under knife motion.
       gl.uniform1f(this.advectionProgram.uniforms.uShearThin, this.config.SHEAR_THIN);
-      gl.uniform1f(this.advectionProgram.uniforms.uStickyAlpha, 0.0);
+      // Sticky alpha is REQUIRED for the paint canvas (advection shader's own
+      // contract — shaders.ts:259). With sticky=0 the trailing edge of the
+      // knife back-traces onto bare canvas and the destination's alpha gets
+      // backfilled with 0, so paint vanishes behind the blade and the
+      // canvas-bare or under-layer shows through. Sticky=1 takes alpha =
+      // max(current, advected) and blends RGB by alpha contribution, so the
+      // knife drags paint mass with it instead of displacing it into bare.
+      gl.uniform1f(this.advectionProgram.uniforms.uStickyAlpha, 1.0);
       gl.uniform1f(this.advectionProgram.uniforms.uThicknessDrag, this.config.THICKNESS_DRAG);
       gl.uniform1f(this.advectionProgram.uniforms.uDragAttenuatesDt, 1.0);
       this.blit(this.paint.write);
