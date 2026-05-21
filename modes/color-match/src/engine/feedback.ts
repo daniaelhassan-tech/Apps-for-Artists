@@ -313,10 +313,15 @@ export function feedbackFor(
 ): Feedback {
   const tier = skillTierFor(opts.mixesCompleted);
 
-  if (score >= 94) {
+  // Score bands tuned 2026-05-20: 85–89 used to land in praise ("Beautiful.")
+  // but the player at 88 can still see real gaps in their mix — that range
+  // deserves an actionable polish hint. Praise now starts at 90, and zen
+  // ("Right on.", "Perfect.") starts at 95 instead of 94 so the top band
+  // genuinely reads as near-perfection.
+  if (score >= 95) {
     return zen(opts.lastZenIndex);
   }
-  if (score >= 85) {
+  if (score >= 90) {
     return praise(tier);
   }
 

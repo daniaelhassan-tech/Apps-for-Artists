@@ -14,7 +14,7 @@ import { feedbackFor, ZEN_STRINGS } from '../engine/feedback';
 // ─── Score-band classification ─────────────────────────────────────────────
 
 describe('feedbackFor — score-band routing', () => {
-  it('returns a zen string for score ≥ 94', () => {
+  it('returns a zen string for score ≥ 95', () => {
     const fb = feedbackFor(96, '#888888', '#888888', { mixesCompleted: 0, lastZenIndex: null });
     expect(fb.tier).toBe('zen');
     expect(ZEN_STRINGS).toContain(fb.text);
@@ -22,18 +22,23 @@ describe('feedbackFor — score-band routing', () => {
     expect(fb.zenIndex).not.toBeNull();
   });
 
-  it('returns a praise string in [85, 94)', () => {
-    const fb = feedbackFor(88, '#888888', '#888888', { mixesCompleted: 0, lastZenIndex: null });
+  it('returns a praise string in [90, 95)', () => {
+    const fb = feedbackFor(92, '#888888', '#888888', { mixesCompleted: 0, lastZenIndex: null });
     expect(fb.tier).toBe('praise');
     expect(['So close.', 'Beautiful.', 'Almost.']).toContain(fb.text);
   });
 
-  it('returns a polish hint in [70, 85)', () => {
+  it('returns a polish hint in [70, 90) — including the previously-praised 85–89 range', () => {
     // dark target (#222), bright mix (#bbb) → mix is much lighter → "darken it"
     const fb = feedbackFor(75, '#222222', '#bbbbbb', { mixesCompleted: 0, lastZenIndex: null });
     expect(fb.tier).toBe('polish');
     expect(fb.axis).toBe('value');
     expect(fb.text).toMatch(/dark/i);
+
+    // 88 used to be praise; it should now be a polish hint.
+    const fb88 = feedbackFor(88, '#222222', '#bbbbbb', { mixesCompleted: 0, lastZenIndex: null });
+    expect(fb88.tier).toBe('polish');
+    expect(fb88.axis).toBe('value');
   });
 
   it('returns a direct hint in [50, 70)', () => {
