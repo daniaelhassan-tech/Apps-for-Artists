@@ -289,6 +289,18 @@ export function bestRecipeMove(
  *
  * Returns null when `mixInputs` is empty (no hint to give yet).
  */
+// Pigment ids treated as chroma-flatteners — adding them lifts L but drops C.
+const WHITE_IDS = new Set(['PW6', 'PW6:1']);
+
+// Chroma gap (target C* minus current C*) above which the mix reads as "flat"
+// against the target. Tuned so a target at C*≈40 with current C*≈30 still
+// trips the path — i.e., a ~25% chroma loss is enough to surface flatness.
+const FLAT_CHROMA_GAP = 8;
+
+function chromaOf(lab: Lab): number {
+  return Math.hypot(lab.a, lab.b);
+}
+
 export function suggestHintForMix(
   targetHex: string,
   targetRecipe: ReadonlyArray<MixInput>,
@@ -302,17 +314,34 @@ export function suggestHintForMix(
   if (currentDE < 1.5) return 'A whisper from here.';
 
   const move = bestRecipeMove(targetHex, targetRecipe, mixInputs, mixer);
-  const frame = warmthValueFraming(currentLab, targetLab);
+  const chromaGap = chromaOf(targetLab) - chromaOf(currentLab);
+  const isFlat = chromaGap > FLAT_CHROMA_GAP;
+  const frame = isFlat ? 'Losing chroma.' : warmthValueFraming(currentLab, targetLab);
 
   if (!move) {
-    // No single ±1g move reduces ΔE — the mix is in an overshoot region
-    // where the player likely needs to start over with different ratios.
     return frame
       ? `${frame} Try a different balance — this one has overshot.`
       : 'Try a different balance — this one has overshot.';
   }
 
   const pigmentName = requirePigment(move.pigmentId).name;
+
+  // Flat-path copy: when the chroma gap dominates, prefer copy that names
+  // white as the cause when white is in the mix but NOT in the target recipe
+  // (i.e., the player tinted a chromatic target with white — the classic
+  // value/chroma-coupling mistake this hint is meant to teach).
+  if (isFlat) {
+    const moveIsWhiteSubtraction = move.delta < 0 && WHITE_IDS.has(move.pigmentId);
+    if (moveIsWhiteSubtraction) {
+      return `Losing chroma. Less ${pigmentName}.`;
+    }
+    const recipeHasWhite = targetRecipe.some((r) => WHITE_IDS.has(r.pigmentId));
+    const mixHasWhite = mixInputs.some((i) => WHITE_IDS.has(i.pigmentId) && i.grams > 0);
+    if (move.delta > 0 && mixHasWhite && !recipeHasWhite) {
+      return `Losing chroma. Try a touch of ${pigmentName} instead of white.`;
+    }
+  }
+
   const action = move.delta > 0 ? `A touch more ${pigmentName}.` : `Less ${pigmentName}.`;
   return frame ? `${frame} ${action}` : action;
 }
