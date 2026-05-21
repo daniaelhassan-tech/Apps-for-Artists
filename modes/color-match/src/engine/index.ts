@@ -213,6 +213,7 @@ export function finalizeMix(state: ColorMatchState): ColorMatchState {
   const fb = feedbackFor(score, state.target.hex, hex, {
     mixesCompleted: state.mixesCompleted,
     lastZenIndex: state.lastZenIndex,
+    mixInputs: inputs,
   });
   return {
     ...state,
