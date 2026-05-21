@@ -101,34 +101,62 @@ If a check fails, fix it. Don't disable the hook. Don't `--no-verify`. The user 
 
 ## Worktrees
 
-Each area has a **permanent worktree directory** at `~/Code/apps-for-artists-worktrees/<area>/`. The directory name never changes. The branch inside it changes with each task.
+**All worktrees live at `/Users/dania/Code/apps-for-artists/worktrees/<sensible-name>/`** — that is, inside this repo's root, in a top-level `worktrees/` directory (gitignored), named for the work. The directory name is the human-readable slug of the work (the area, the goal, or the feature). The branch inside it changes with each task.
 
-**How Claude maps a task to an area and worktree:**
+### Path conventions — what is allowed and what is banned
 
-1. Read the user's request. Identify which area owns the relevant files (see the Areas table below).
-2. Locate the area's worktree: `git worktree list | grep <area>`. If missing, create it: `git worktree add ~/Code/apps-for-artists-worktrees/<area> --detach origin/main`.
-3. Check the worktree's current branch: `git -C ~/Code/apps-for-artists-worktrees/<area> branch --show-current`. Empty output means idle (detached HEAD).
-4. If **idle**: propose a branch name (`feat/<short>`, `fix/<short>`, etc.) and confirm before creating it. E.g. _"This is a fluid-engine task. I'll create `feat/impasto-depth-cue` — ok?"_
+**Allowed:**
+
+- Area worktrees: `worktrees/<area>/` — e.g. `worktrees/color-engine/`, `worktrees/fluid-engine/`. Persistent; one per active area.
+- Goal worktrees (multi-session exploration): `worktrees/<goal-slug>/` — e.g. `worktrees/game-progression-goal/`. Tied to a long-lived `experiment/<slug>` branch.
+- Ad-hoc feature worktrees: `worktrees/<feat-slug>/` — e.g. `worktrees/per-axis-delta-api/`. Removed after merge.
+
+**Permanently banned:**
+
+- Any path under `.claude/worktrees/` — never. Claude cannot audit what it cannot find, and Dania has been unable to locate her own in-flight work because of this.
+- Any sibling directory like `~/Code/apps-for-artists-worktrees/` — replaced by the in-repo `worktrees/` directory.
+- Auto-generated random names: `claude/<random>`, `eloquent-germain-<hex>`, `mystifying-euclid-<hex>`, any adjective-noun-hex slug. These pre-2026-05-20 accumulated to 25+ random-name branches and 13+ random-name worktrees and made the repo impossible to audit. **Never again.**
+
+### Branch naming
+
+- `feat/<slug>`, `fix/<slug>`, `chore/<slug>`, `docs/<slug>`, `refactor/<slug>`, `test/<slug>`, `ci/<slug>` — standard work branches that intend to merge.
+- `experiment/<slug>` — **live branches** for long-lived exploratory work that may or may not merge. Distinct from the `experiment/<name>` _tag_ convention used for archived dead branches (see CONTEXT.md): live branches with the `experiment/` prefix are distinguished by being branches, not tags.
+- Never `claude/<anything>`. Never a random adjective-noun-hex slug.
+
+### How Claude maps a task to a worktree
+
+1. Read the user's request. Identify which area owns the relevant files (see the Areas table below), or whether the work is a goal (multi-session exploration) or a one-off ad-hoc feature.
+2. Locate the worktree: `git worktree list | grep <slug>`. If missing, create it at the correct path from the repo root:
+   - `git worktree add worktrees/<slug> -b <branch-prefix>/<slug> origin/main`
+3. Check the worktree's current branch: `git -C worktrees/<slug> branch --show-current`. Empty output means idle (detached HEAD).
+4. If **idle**: propose a branch name (`feat/<short>`, `fix/<short>`, etc.) and confirm before creating it.
 5. If **on a named branch**: ask whether to continue that work or start a fresh branch.
-6. Do all work from that area worktree. Commit, push, open PR with a human-readable name.
+6. Do all work from that worktree. Commit, push, open PR with a human-readable name.
 
-**`claude/<random>` names are permanently banned** — for worktrees, branches, and PRs. Every branch and worktree that touches this repo must be human-readable and auditable. `claude/*` branches accumulated to 25+ during the pre-2026-05-18 period and required a full audit session to clear; this must not happen again. If Claude Code auto-generates a `claude/<random>` worktree for an isolated background task, delete it and its branch as soon as the task completes — never push to origin.
+### Audit step — run at the start of every session
+
+```bash
+git worktree list
+```
+
+Every entry must live under `/Users/dania/Code/apps-for-artists/worktrees/` (or be the repo root itself). Any worktree under `.claude/worktrees/`, under a sibling `apps-for-artists-worktrees/` directory, or with a random adjective-noun-hex slug is a bug. Report it and prepare a cleanup: get any in-flight work onto a sensibly-named branch, then `git worktree remove <path>` and `git branch -D <random-name>` (and delete from origin if pushed).
 
 `main` is always green and always shippable.
 
 ## Areas & Worktrees
 
-This repo is organized into **areas** — logical work units that map to one or more package directories. Each currently-active area has a **persistent worktree** at `~/Code/apps-for-artists-worktrees/<area>/`. The canonical vocabulary lives in [CONTEXT.md](./CONTEXT.md) (single source of truth for terms); this section lists where each area's worktree lives and what it owns.
+This repo is organized into **areas** — logical work units that map to one or more package directories. Each currently-active area has a **persistent worktree** at `worktrees/<area>/`. The canonical vocabulary lives in [CONTEXT.md](./CONTEXT.md) (single source of truth for terms); this section lists where each area's worktree lives and what it owns.
 
-| Area                 | Persistent worktree                                  | Owns                                                                                                                        |
-| -------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| **color-engine**     | `~/Code/apps-for-artists-worktrees/color-engine`     | `packages/color-engine/`, `packages/paint-data/`                                                                            |
-| **color-match-game** | `~/Code/apps-for-artists-worktrees/color-match-game` | `modes/color-match/`                                                                                                        |
-| **fluid-engine**     | `~/Code/apps-for-artists-worktrees/fluid-engine`     | `packages/fluid-engine/`                                                                                                    |
-| **shell-mobile**     | `~/Code/apps-for-artists-worktrees/shell-mobile`     | `apps/mobile/` (incl. `eas.json`, `app.json`, `metro.config.js`), `packages/game-shell/`                                    |
-| **release-eng**      | `~/Code/apps-for-artists-worktrees/release-eng`      | `scripts/`, `docs/store/`, `docs/forbidden-brand-strings.txt`, `.github/workflows/`, `CLAUDE.md`, `CONTEXT.md`, `docs/adr/` |
-| _ad-hoc_             | spin up via `git worktree add`                       | Shell-only changes, new-mode scaffolding, isolated fixes                                                                    |
-| _future_ shell-web   | `~/Code/apps-for-artists-worktrees/shell-web`        | `apps/web/` + `packages/game-shell/` — when web actually ships                                                              |
+| Area                 | Persistent worktree          | Owns                                                                                                                        |
+| -------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **color-engine**     | `worktrees/color-engine`     | `packages/color-engine/`, `packages/paint-data/`                                                                            |
+| **color-match-game** | `worktrees/color-match-game` | `modes/color-match/`                                                                                                        |
+| **fluid-engine**     | `worktrees/fluid-engine`     | `packages/fluid-engine/`                                                                                                    |
+| **shell-mobile**     | `worktrees/shell-mobile`     | `apps/mobile/` (incl. `eas.json`, `app.json`, `metro.config.js`), `packages/game-shell/`                                    |
+| **release-eng**      | `worktrees/release-eng`      | `scripts/`, `docs/store/`, `docs/forbidden-brand-strings.txt`, `.github/workflows/`, `CLAUDE.md`, `CONTEXT.md`, `docs/adr/` |
+| _ad-hoc feature_     | `worktrees/<feat-slug>`      | Shell-only changes, new-mode scaffolding, isolated fixes. Removed at merge.                                                 |
+| _goal (long-lived)_  | `worktrees/<goal-slug>`      | Multi-session exploration on an `experiment/<slug>` branch. e.g. `worktrees/game-progression-goal/`.                        |
+| _future_ shell-web   | `worktrees/shell-web`        | `apps/web/` + `packages/game-shell/` — when web actually ships                                                              |
 
 ### Ownership rules
 
@@ -147,13 +175,13 @@ This repo is organized into **areas** — logical work units that map to one or 
 
 Claude identifies the area from the task description — _not_ from which directory was opened. Mapping examples: "tune the fluid engine" → `fluid-engine`, "fix the score hint" → `color-match-game`, "update the release notes script" → `release-eng`. Claude then locates the worktree, checks its state, and proposes a branch name before touching any files.
 
-Claude determines state by running `git -C ~/Code/apps-for-artists-worktrees/<area> branch --show-current` at the start of any session. Empty = idle, propose a branch name and confirm. Non-empty = active, ask whether to continue or start fresh.
+Claude determines state by running `git -C worktrees/<area> branch --show-current` from the repo root at the start of any session. Empty = idle, propose a branch name and confirm. Non-empty = active, ask whether to continue or start fresh.
 
 **Finishing a task:**
 After the PR merges, return the worktree to idle:
 
 ```bash
-cd ~/Code/apps-for-artists-worktrees/<area>
+cd /Users/dania/Code/apps-for-artists/worktrees/<area>
 git fetch origin main
 git checkout --detach origin/main
 git branch -d feat/<finished-task>

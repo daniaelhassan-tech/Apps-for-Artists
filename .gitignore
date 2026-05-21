@@ -67,3 +67,8 @@ coverage/
 RELEASE_NOTES.md
 apps/staging/preview.html
 apps/staging/preview/
+
+# Worktrees — each is a separate git checkout of this repo; never commit
+# their contents back to the parent. Path convention is repo-rooted at
+# /worktrees/<sensible-name>/; see CLAUDE.md "Worktrees" section.
+/worktrees/
