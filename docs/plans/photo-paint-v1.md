@@ -65,9 +65,11 @@ Five-to-six small PRs, mostly parallel, each shippable on its own.
 **Files:** `packages/color-engine/src/gamutSnap.ts` (+ tests)
 
 Pure function. Signature:
+
 ```ts
 gamutSnap(target: Lab, palette: Pigment[]): { snapped: Lab; recipe: Recipe } | null
 ```
+
 Returns `null` when no recipe lands within an acceptable ΔE bound (signals "library expansion needed" to caller). Suggest delegating implementation details to the `pigment-engine` subagent — K–M projection, reachability LUT, or forward-search are all valid; the subagent picks.
 
 **Definition of done:** `pnpm verify` green; tests cover (i) target in-gamut → snaps near-identity, (ii) target out-of-gamut → returns the closest reachable, (iii) target way out-of-gamut → returns null.
@@ -79,6 +81,7 @@ Returns `null` when no recipe lands within an acceptable ΔE bound (signals "lib
 **Files:** `packages/color-engine/src/describePaletteHarmony.ts` (+ tests)
 
 Pure function. Signature:
+
 ```ts
 describePaletteHarmony(colors: Lab[]): {
   headline: string;             // "A warm, harmonious palette."
@@ -87,6 +90,7 @@ describePaletteHarmony(colors: Lab[]): {
 ```
 
 Computes three axes:
+
 - **Value** — `L*_max − L*_min`. Bands: narrow / moderate / wide. Phrase pattern: "wide contrast" etc.
 - **Chroma** — mean and range of `C* = √(a*² + b*²)`. Bands: muted / medium / bold. Phrase pattern: "medium intensity" etc.
 - **Hue** — chroma-weighted hue center and angular spread. Bands: warm-dominant / cool-dominant / balanced. Phrase pattern: "warm tones" etc.
@@ -152,18 +156,23 @@ After scaffold lands on main: create the persistent worktree at `worktrees/photo
 All in `worktrees/photo-paint-game`.
 
 ### 2a — image picker + downsample
+
 **Branch:** `feat/photo-input`. Adds `expo-image-picker` (verify size budget; <50KB rule may not apply since it's already in the Expo SDK). Downsample selected image to 256×256 in a Lab-friendly format before passing on.
 
 ### 2b — k-means in Lab with elbow selection
+
 **Branch:** `feat/kmeans-clustering`. Pure function: `clusterImage(pixels: Lab[]) → { k: number; centroids: Lab[]; labels: Uint8Array }`. Iterates candidate k ∈ {4,6,8,10,12}, picks the elbow by within-cluster variance or silhouette. Returns the winner.
 
 ### 2c — "too simple" rejection
+
 **Branch:** `feat/too-simple-rejection`. If the k=4 candidate has any cluster with average distance < threshold to another, surface "too simple — pick another photo" before play begins.
 
 ### 2d — gamut snap → target cards
+
 **Branch:** `feat/cluster-to-cards`. Run each centroid through `gamutSnap` (Phase 0a). Build the card stack with snapped colors. When `gamutSnap` returns null for any card, defer to Phase 4's library-expansion flow at play time (don't pre-block).
 
 ### 2e — card stack ordering
+
 **Branch:** `feat/card-stack-ordering`. v1: sort by area-fraction descending (largest region first). Encapsulate ordering behind a function so the v2 background-to-foreground algorithm can replace it without touching call sites.
 
 ## Phase 3 — single-card play
@@ -171,12 +180,15 @@ All in `worktrees/photo-paint-game`.
 All in `worktrees/photo-paint-game`.
 
 ### 3a — embed `ColorMatchScreen` with `externalTarget`
+
 **Branch:** `feat/single-card-host`. The photo-paint mode renders the active card by passing its snapped color to `ColorMatchScreen`'s new `externalTarget` prop (from 0f).
 
 ### 3b — "done" handler advances cards
+
 **Branch:** `feat/card-advance`. Captures the achieved color from the trial canvas at the moment of submit. Pushes it onto the painting palette (Phase 5). Advances to next card.
 
 ### 3c — card state machine
+
 **Branch:** `feat/card-state-machine`. `pending → active → done`. One card active at a time. Reducer is testable in isolation.
 
 ## Phase 4 — palette growth
@@ -184,12 +196,15 @@ All in `worktrees/photo-paint-game`.
 All in `worktrees/photo-paint-game` (plus one shared-engine touch).
 
 ### 4a — "add a paint" affordance
+
 **Branch:** `feat/add-paint-affordance`. Persistent button visible during active card. Tap → opens library picker (4b).
 
 ### 4b — library picker with gamut-driven suggestions
+
 **Branch:** `feat/library-picker`. Lists pigments in `pigment library` not yet in `active palette`. For the currently-active card's target, compute which library pigment would most close the gamut gap; highlight that pigment. (Suggestion logic is a small helper in `color-engine`, additive; may need a tiny 0g cross-area touch.)
 
 ### 4c — activePalette growth
+
 **Branch:** `feat/active-palette-grow`. On pigment selection, call `addPigment` (Phase 0d). Dock updates. Player continues the active card with the new pigment available; trial canvas persists.
 
 ## Phase 5 — painting palette artifact
@@ -197,12 +212,15 @@ All in `worktrees/photo-paint-game` (plus one shared-engine touch).
 All in `worktrees/photo-paint-game`.
 
 ### 5a — painting-palette data model
+
 **Branch:** `feat/painting-palette-data`. Array of `(cardIndex, achievedColor, recipe)`. Lives in photo-paint's `TState`. Persisted via game-shell.
 
 ### 5b — painting-palette UI
+
 **Branch:** `feat/painting-palette-ui`. Renders `packages/UI-assets/palette.jpg` with dabs of each achieved color overlaid. Dab layout: v1 picks reasonable positions algorithmically (e.g. arc around the thumb-hole); not a design-system commitment.
 
 ### 5c — dab-tap drill-down
+
 **Branch:** `feat/dab-tap-drilldown`. Tap a dab → modal showing source card + pigment recipe. Recipe rendering: pigment-stripe under the swatch, scaled to mix proportions.
 
 ## Phase 6 — reward + scoring
@@ -210,12 +228,15 @@ All in `worktrees/photo-paint-game`.
 All in `worktrees/photo-paint-game`.
 
 ### 6a — session-complete trigger
+
 **Branch:** `feat/session-complete`. When all cards done → trigger reward screen.
 
 ### 6b — harmony headline + chips
+
 **Branch:** `feat/reward-harmony`. Calls `describePaletteHarmony` (Phase 0b) on the achieved colors. Renders headline + painter-language chips per the CONTEXT.md spec.
 
 ### 6c — color accuracy drill-down
+
 **Branch:** `feat/color-accuracy-drilldown`. Per-card ΔE2000 list reachable from the reward screen. Same drill-down as 5c, viewed cumulatively.
 
 ## Phase 7 — session lifecycle
@@ -223,12 +244,15 @@ All in `worktrees/photo-paint-game`.
 All in `worktrees/photo-paint-game`.
 
 ### 7a — persist in-flight session
+
 **Branch:** `feat/session-persistence`. Photo-paint's `TState` (source image reference, card stack with progress, painting palette) persists across app restarts via game-shell's MMKV.
 
 ### 7b — resume / start-new affordance
+
 **Branch:** `feat/resume-or-new`. Home screen shows "resume painting" CTA when an in-flight session exists; otherwise "new painting." Touches shell-mobile minimally if at all (the home screen is the shell's responsibility; consider whether photo-paint's manifest needs a `hasInFlightSession` signal for the shell to read).
 
 ### 7c — start-new confirm dialog
+
 **Branch:** `feat/start-new-confirm`. Confirm before discarding an in-flight session.
 
 ## Phase 8 — store + tubes (parallel track)
@@ -236,14 +260,17 @@ All in `worktrees/photo-paint-game`.
 Independent of phases 1–7. Can ship anytime after Phase 0d.
 
 ### 8a — crop 12 paint-tube assets
+
 **Worktree:** ad-hoc.
 **Branch:** `feat/paint-tube-assets`. Crop the source PNG (path TBD — user saving) into 12 transparent-bg PNGs named per pigment id, placed at `packages/UI-assets/paint-tubes/`. Filenames match `paint-data` pigment ids exactly.
 
 ### 8b — wire tube imagery into dock
+
 **Worktree:** `worktrees/color-match-game`.
 **Branch:** `feat/dock-tubes`. The dock pigment buttons render the matching tube PNG instead of a flat color circle. Falls back to a flat-color rendering for any pigment without an image asset.
 
 ### 8c — stub store surface
+
 **Worktree:** ad-hoc (new mode-agnostic feature; probably in shell-mobile).
 **Branch:** `feat/store-stub`. Lists library pigments not in active palette using the tube template. No purchase flow yet — surfaces "coming soon" or similar. Establishes the data model and route.
 

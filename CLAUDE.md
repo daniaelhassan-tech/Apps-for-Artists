@@ -147,17 +147,17 @@ Every entry must live under `/Users/dania/Code/apps-for-artists/worktrees/` (or 
 
 This repo is organized into **areas** — logical work units that map to one or more package directories. Each currently-active area has a **persistent worktree** at `worktrees/<area>/`. The canonical vocabulary lives in [CONTEXT.md](./CONTEXT.md) (single source of truth for terms); this section lists where each area's worktree lives and what it owns.
 
-| Area                 | Persistent worktree          | Owns                                                                                                                        |
-| -------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| **color-engine**     | `worktrees/color-engine`     | `packages/color-engine/`, `packages/paint-data/`                                                                            |
-| **color-match-game** | `worktrees/color-match-game` | `modes/color-match/`                                                                                                        |
-| **fluid-engine**     | `worktrees/fluid-engine`     | `packages/fluid-engine/`                                                                                                    |
-| **shell-mobile**     | `worktrees/shell-mobile`     | `apps/mobile/` (incl. `eas.json`, `app.json`, `metro.config.js`), `packages/game-shell/`                                    |
-| **release-eng**      | `worktrees/release-eng`      | `scripts/`, `docs/store/`, `docs/forbidden-brand-strings.txt`, `.github/workflows/`                                         |
+| Area                 | Persistent worktree          | Owns                                                                                                                                |
+| -------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| **color-engine**     | `worktrees/color-engine`     | `packages/color-engine/`, `packages/paint-data/`                                                                                    |
+| **color-match-game** | `worktrees/color-match-game` | `modes/color-match/`                                                                                                                |
+| **fluid-engine**     | `worktrees/fluid-engine`     | `packages/fluid-engine/`                                                                                                            |
+| **shell-mobile**     | `worktrees/shell-mobile`     | `apps/mobile/` (incl. `eas.json`, `app.json`, `metro.config.js`), `packages/game-shell/`                                            |
+| **release-eng**      | `worktrees/release-eng`      | `scripts/`, `docs/store/`, `docs/forbidden-brand-strings.txt`, `.github/workflows/`                                                 |
 | **planning**         | `worktrees/planning`         | `CLAUDE.md`, `CONTEXT.md`, `docs/adr/`, `docs/plans/` — the cross-cutting planning and convention surface that any area may consult |
-| _ad-hoc feature_     | `worktrees/<feat-slug>`      | Shell-only changes, new-mode scaffolding, isolated fixes. Removed at merge.                                                 |
-| _goal (long-lived)_  | `worktrees/<goal-slug>`      | Multi-session exploration on an `experiment/<slug>` branch. e.g. `worktrees/game-progression-goal/`.                        |
-| _future_ shell-web   | `worktrees/shell-web`        | `apps/web/` + `packages/game-shell/` — when web actually ships                                                              |
+| _ad-hoc feature_     | `worktrees/<feat-slug>`      | Shell-only changes, new-mode scaffolding, isolated fixes. Removed at merge.                                                         |
+| _goal (long-lived)_  | `worktrees/<goal-slug>`      | Multi-session exploration on an `experiment/<slug>` branch. e.g. `worktrees/game-progression-goal/`.                                |
+| _future_ shell-web   | `worktrees/shell-web`        | `apps/web/` + `packages/game-shell/` — when web actually ships                                                                      |
 
 ### Ownership rules
 
