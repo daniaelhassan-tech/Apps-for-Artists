@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Archetype: Studio Pass + Loose IAP — wireframe mocks</title>
+<style>
+  :root {
+    --ink: #1f1f1d;
+    --ink-soft: #555149;
+    --ink-quiet: #8a8579;
+    --paper: #f8f6f1;
+    --paper-warm: #efebe0;
+    --line: #d8d3c5;
+    --accent: #1b4fb4;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #ece8dd; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; font-size: 16px; line-height: 1.5; }
+  body { padding: 32px 24px 80px; max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 0 0 6px; }
+  p.intro { color: var(--ink-soft); margin: 0 0 20px; }
+  .placeholder-banner {
+    background: var(--paper); border: 1px solid var(--line);
+    border-left: 3px solid var(--accent); padding: 12px 14px;
+    font-size: 14px; color: var(--ink-soft); font-style: italic; margin-bottom: 32px;
+  }
+  section.mock { margin-bottom: 48px; padding: 20px; background: var(--paper); border: 1px solid var(--line); }
+  .caption { margin: 6px 0 18px; color: var(--ink-soft); font-size: 14px; max-width: 520px; }
+  .phone-frame {
+    width: 320px; height: 640px; background: var(--paper);
+    border: 1px solid var(--line); border-radius: 28px;
+    overflow: hidden; margin: 0 auto; display: flex; flex-direction: column;
+  }
+  .status-bar {
+    height: 28px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 18px; font-size: 11px; color: var(--ink-quiet);
+    border-bottom: 1px solid var(--line); flex-shrink: 0;
+  }
+  .screen-body { flex: 1; padding: 16px; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* daily banner */
+  .sp-daily {
+    background: var(--paper-warm); border: 1px solid var(--line);
+    padding: 14px; margin-bottom: 16px;
+  }
+  .sp-daily-row {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 6px;
+  }
+  .sp-daily-label { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-quiet); }
+  .sp-daily-tag { font-size: 10px; color: var(--accent); border: 1px solid var(--accent); padding: 2px 6px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .sp-daily-title { font-size: 16px; margin: 0 0 10px; }
+  .sp-daily-cta {
+    display: inline-block; background: var(--ink); color: var(--paper);
+    padding: 10px 16px; font-size: 13px; min-height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    text-decoration: none;
+  }
+
+  .sp-section-h {
+    font-size: 11px; color: var(--ink-quiet); letter-spacing: 0.1em;
+    text-transform: uppercase; margin: 0 0 8px;
+  }
+
+  .sp-wall {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    overflow-y: auto; flex: 1;
+  }
+  .sp-page {
+    background: var(--paper-warm); border: 1px solid var(--line); padding: 8px;
+  }
+  .sp-page-swatches {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
+  }
+  .sp-page-swatches .s { aspect-ratio: 1; border: 1px solid var(--line); }
+  .sp-page-swatches .s.empty { background: var(--paper); border-style: dashed; }
+  .sp-page-title { font-size: 11px; margin: 6px 0 0; }
+  .sp-page-tag { font-size: 10px; color: var(--ink-quiet); }
+
+  /* header strip */
+  .sp-header-strip {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 14px; border-bottom: 1px solid var(--line);
+    font-size: 12px; color: var(--ink-soft);
+  }
+  .sp-header-pill {
+    background: var(--accent); color: var(--paper);
+    font-size: 10px; padding: 2px 6px; letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .canvas-placeholder {
+    flex: 1; background: repeating-linear-gradient(0deg, transparent, transparent 11px, rgba(0,0,0,0.04) 11px, rgba(0,0,0,0.04) 12px);
+    border: 1px dashed var(--line); color: var(--ink-quiet);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; margin: 12px; border-radius: 4px;
+  }
+
+  /* reward */
+  .sp-reward { flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 24px; text-align: center; }
+  .sp-reward-swatch {
+    width: 100px; height: 100px;
+    background: #6f5b7a; border: 1px solid var(--line);
+    margin-bottom: 16px;
+  }
+  .sp-reward-h { font-size: 17px; margin: 0 0 6px; }
+  .sp-reward-body { font-size: 14px; color: var(--ink-soft); margin: 0 0 20px; max-width: 240px; }
+  .sp-reward-cta-row { display: flex; gap: 8px; }
+  .sp-reward-btn {
+    border: 1px solid var(--line); padding: 10px 14px;
+    font-size: 13px; min-height: 44px; display: inline-flex; align-items: center;
+  }
+  .sp-reward-btn.primary {
+    background: var(--ink); color: var(--paper); border-color: var(--ink);
+  }
+  .sp-reward-iap-hint {
+    margin-top: 24px; font-size: 11px; color: var(--ink-quiet);
+    text-align: center; max-width: 220px;
+  }
+
+  /* paywall = pass */
+  .sp-paywall { flex: 1; padding: 20px; display: flex; flex-direction: column; }
+  .sp-paywall-h { font-size: 20px; margin: 0 0 4px; text-align: center; }
+  .sp-paywall-sub { font-size: 13px; color: var(--ink-quiet); text-align: center; margin: 0 0 18px; }
+  .sp-paywall-primary {
+    border: 1px solid var(--accent); padding: 14px;
+    background: var(--paper-warm); margin-bottom: 14px;
+  }
+  .sp-paywall-primary-label { font-size: 10px; color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 4px; }
+  .sp-paywall-primary-h { font-size: 16px; margin: 0; }
+  .sp-paywall-bonus-list { list-style: none; padding: 0; margin: 0 0 16px; }
+  .sp-paywall-bonus-list li {
+    padding: 10px 0; border-bottom: 1px solid var(--line);
+    font-size: 13px; color: var(--ink-soft);
+  }
+  .sp-paywall-row {
+    display: flex; justify-content: space-between;
+    padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px;
+  }
+  .sp-paywall-row.accent { color: var(--accent); }
+  .sp-paywall-cta {
+    margin-top: auto; background: var(--ink); color: var(--paper);
+    padding: 14px; text-align: center; font-size: 14px; min-height: 44px;
+  }
+  .sp-paywall-iap-foot {
+    text-align: center; font-size: 11px; color: var(--ink-quiet); padding-top: 10px;
+  }
+
+  /* constraint = pass-gated mode entry */
+  .sp-constraint { flex: 1; padding: 20px; display: flex; flex-direction: column; }
+  .sp-constraint-card {
+    border: 1px solid var(--line); padding: 16px;
+    margin-bottom: 12px;
+  }
+  .sp-constraint-card.locked {
+    background: var(--paper-warm);
+  }
+  .sp-constraint-card-h { font-size: 16px; margin: 0 0 4px; }
+  .sp-constraint-card-desc { font-size: 13px; color: var(--ink-soft); margin: 0 0 10px; }
+  .sp-pass-badge {
+    font-size: 10px; color: var(--accent); border: 1px solid var(--accent);
+    padding: 2px 6px; letter-spacing: 0.08em; text-transform: uppercase;
+    display: inline-block;
+  }
+  .sp-constraint-cta {
+    display: block; background: var(--ink); color: var(--paper);
+    padding: 14px; text-align: center; font-size: 14px; min-height: 44px;
+    text-decoration: none; margin-top: auto;
+  }
+  .sp-constraint-iap-link {
+    margin-top: 10px; text-align: center; font-size: 12px; color: var(--ink-quiet);
+  }
+</style>
+</head>
+<body>
+  <h1>Archetype: Studio Pass + Loose IAP</h1>
+  <p class="intro">A hybrid. Small subscription ("Ultramarine Studio") gates the constraint hard mode and the daily-fresh-target feature; loose à-la-carte IAP sells cosmetics (paper textures, swatch frame styles). Free users get every chapter and the full spine. The most graceful-failing model.</p>
+  <div class="placeholder-banner">Wireframe fidelity — visual styling is placeholder pending Phase B redesign. Evaluate structure and layout, not finish.</div>
+
+  <section class="mock">
+    <h2>1. Home / skill-tree</h2>
+    <p class="caption">Launch view is the sketchbook (like Palette Collection) with a today's-target banner pinned at top. The banner carries a "Studio" tag when the user has the pass — without it, the daily refreshes once a week.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:41</span><span>Ultramarine</span></div>
+      <div class="screen-body">
+        <div class="sp-daily">
+          <div class="sp-daily-row">
+            <span class="sp-daily-label">Today · Thursday</span>
+            <span class="sp-daily-tag">Studio · fresh</span>
+          </div>
+          <p class="sp-daily-title">A muted sage, just past noon</p>
+          <a class="sp-daily-cta" href="#">Paint today</a>
+        </div>
+        <p class="sp-section-h">Your sketchbook · 23 pages</p>
+        <div class="sp-wall">
+          <div class="sp-page">
+            <div class="sp-page-swatches">
+              <div class="s" style="background:#1a1a1a;"></div>
+              <div class="s" style="background:#3c3c3c;"></div>
+              <div class="s" style="background:#6c6c6c;"></div>
+              <div class="s" style="background:#9c9c9c;"></div>
+              <div class="s" style="background:#c8c8c8;"></div>
+              <div class="s" style="background:#e8e6e0;"></div>
+              <div class="s" style="background:#f3eee2;"></div>
+              <div class="s empty"></div>
+            </div>
+            <p class="sp-page-title">Greyscale ladder</p>
+            <p class="sp-page-tag">Brightness</p>
+          </div>
+          <div class="sp-page">
+            <div class="sp-page-swatches">
+              <div class="s" style="background:#6a4a3a;"></div>
+              <div class="s" style="background:#8a5e4a;"></div>
+              <div class="s" style="background:#b8866a;"></div>
+              <div class="s" style="background:#d8b48a;"></div>
+              <div class="s" style="background:#e8c89a;"></div>
+              <div class="s empty"></div>
+              <div class="s empty"></div>
+              <div class="s empty"></div>
+            </div>
+            <p class="sp-page-title">Warm earths</p>
+            <p class="sp-page-tag">Hue</p>
+          </div>
+          <div class="sp-page">
+            <div class="sp-page-swatches">
+              <div class="s" style="background:#3a4a3a;"></div>
+              <div class="s" style="background:#5a6a5a;"></div>
+              <div class="s" style="background:#7a8a6a;"></div>
+              <div class="s" style="background:#9aa88a;"></div>
+              <div class="s empty"></div>
+              <div class="s empty"></div>
+              <div class="s empty"></div>
+              <div class="s empty"></div>
+            </div>
+            <p class="sp-page-title">Olive light</p>
+            <p class="sp-page-tag">No black · Studio</p>
+          </div>
+          <div class="sp-page">
+            <div class="sp-page-swatches">
+              <div class="s" style="background:#2a3a5a;"></div>
+              <div class="s" style="background:#3a5a7a;"></div>
+              <div class="s" style="background:#5a7a9a;"></div>
+              <div class="s empty"></div>
+              <div class="s empty"></div>
+              <div class="s empty"></div>
+              <div class="s empty"></div>
+              <div class="s empty"></div>
+            </div>
+            <p class="sp-page-title">Cool blues</p>
+            <p class="sp-page-tag">Hue</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>2. In-mode header strip</h2>
+    <p class="caption">Inside a round. The strip carries a small Studio pill when the player is in a pass-gated mode (daily fresh target, constraint mode). The pill is the only place the subscription state surfaces during play.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:42</span><span></span></div>
+      <div class="sp-header-strip">
+        <span>Today's target · multi-axis</span>
+        <span class="sp-header-pill">Studio</span>
+      </div>
+      <div class="canvas-placeholder">[mixing canvas]</div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>3. Post-session reward</h2>
+    <p class="caption">Round cleared. Mixed swatch large; two CTAs: continue painting (back to the sketchbook) or browse cosmetics. The IAP nudge is a small text link below — never a hard sell. The single primary action stays painterly.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:46</span><span></span></div>
+      <div class="sp-reward">
+        <div class="sp-reward-swatch"></div>
+        <p class="sp-reward-h">A muted sage lands.</p>
+        <p class="sp-reward-body">Saved to today's page. Three more fresh targets this week.</p>
+        <div class="sp-reward-cta-row">
+          <div class="sp-reward-btn primary">Back to sketchbook</div>
+          <div class="sp-reward-btn">Name it</div>
+        </div>
+        <p class="sp-reward-iap-hint">New this week in the cover shelf — three letterpress paper textures.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>4. Locked-state / paywall</h2>
+    <p class="caption">Studio Pass pitch. ONE primary benefit (daily fresh target) carries the headline; constraint mode and insights are secondary. The Loose IAP catalog is a separate surface entirely — not bundled here.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:43</span><span></span></div>
+      <div class="sp-paywall">
+        <p class="sp-paywall-h">A fresh target each day</p>
+        <p class="sp-paywall-sub">Ultramarine Studio · the small subscription that opens daily.</p>
+        <div class="sp-paywall-primary">
+          <p class="sp-paywall-primary-label">The main thing</p>
+          <p class="sp-paywall-primary-h">Every day a new daily target, curated to your level</p>
+        </div>
+        <ul class="sp-paywall-bonus-list">
+          <li>And · the constraint mode (mix without black)</li>
+          <li>And · insights on how your eye is changing</li>
+          <li>And · early access to new modes</li>
+        </ul>
+        <div class="sp-paywall-row accent"><span>Monthly</span><span>$3.99</span></div>
+        <div class="sp-paywall-row"><span>Yearly</span><span>$29.99 · save 38%</span></div>
+        <div class="sp-paywall-cta">Try Studio</div>
+        <p class="sp-paywall-iap-foot">Looking for paper textures? They're in the cover shelf.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>5. Constraint-mode entry</h2>
+    <p class="caption">Constraint mode is a Studio-gated mode card. The "Studio" badge is the only conversion cue; tapping the locked card opens the paywall above. A tiny text link at the bottom points to the IAP catalog so the two surfaces stay distinct.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:50</span><span></span></div>
+      <div class="sp-constraint">
+        <h3 style="font-size:18px; margin:0 0 12px;">Choose a mode</h3>
+        <div class="sp-constraint-card">
+          <p class="sp-constraint-card-h">Brightness · value only</p>
+          <p class="sp-constraint-card-desc">Match light and dark. Free.</p>
+        </div>
+        <div class="sp-constraint-card">
+          <p class="sp-constraint-card-h">Hue Tuner</p>
+          <p class="sp-constraint-card-desc">Which colour is it. Free.</p>
+        </div>
+        <div class="sp-constraint-card locked">
+          <span class="sp-pass-badge">Studio</span>
+          <p class="sp-constraint-card-h" style="margin-top: 8px;">Without black</p>
+          <p class="sp-constraint-card-desc">The constraint that teaches the chroma habit no book can.</p>
+        </div>
+        <div class="sp-constraint-card locked">
+          <span class="sp-pass-badge">Studio</span>
+          <p class="sp-constraint-card-h" style="margin-top: 8px;">Without black or white</p>
+          <p class="sp-constraint-card-desc">Hardest tier. Pure pigment-on-pigment.</p>
+        </div>
+        <p class="sp-constraint-iap-link">Sketchbook covers and paper textures · cover shelf</p>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

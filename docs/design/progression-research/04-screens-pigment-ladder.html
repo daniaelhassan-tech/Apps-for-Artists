@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Archetype: Pigment Ladder — wireframe mocks</title>
+<style>
+  :root {
+    --ink: #1f1f1d;
+    --ink-soft: #555149;
+    --ink-quiet: #8a8579;
+    --paper: #f8f6f1;
+    --paper-warm: #efebe0;
+    --line: #d8d3c5;
+    --accent: #1b4fb4;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #ece8dd; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; font-size: 16px; line-height: 1.5; }
+  body { padding: 32px 24px 80px; max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 0 0 6px; letter-spacing: -0.005em; }
+  p.intro { color: var(--ink-soft); margin: 0 0 20px; }
+  .placeholder-banner {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    padding: 12px 14px;
+    font-size: 14px;
+    color: var(--ink-soft);
+    font-style: italic;
+    margin-bottom: 32px;
+  }
+  section.mock {
+    margin-bottom: 48px;
+    padding: 20px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+  }
+  .caption {
+    margin: 6px 0 18px;
+    color: var(--ink-soft);
+    font-size: 14px;
+    max-width: 520px;
+  }
+  .phone-frame {
+    width: 320px;
+    height: 640px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    overflow: hidden;
+    position: relative;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  /* shared in-mock primitives */
+  .status-bar {
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 18px;
+    font-size: 11px;
+    color: var(--ink-quiet);
+    border-bottom: 1px solid var(--line);
+    flex-shrink: 0;
+  }
+  .screen-body {
+    flex: 1;
+    overflow: hidden;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* === Pigment Ladder specific === */
+  .pl-greeting { font-size: 14px; color: var(--ink-quiet); margin: 0 0 4px; }
+  .pl-title { font-size: 20px; margin: 0 0 20px; letter-spacing: -0.01em; }
+  .pl-strip {
+    display: flex;
+    gap: 8px;
+    padding: 12px;
+    background: var(--paper-warm);
+    border: 1px solid var(--line);
+    margin-bottom: 20px;
+  }
+  .pl-swatch {
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--line);
+    position: relative;
+  }
+  .pl-swatch.locked { background: repeating-linear-gradient(45deg, var(--paper), var(--paper) 4px, var(--paper-warm) 4px, var(--paper-warm) 8px); }
+  .pl-swatch-label { font-size: 10px; color: var(--ink-quiet); text-align: center; margin-top: 4px; line-height: 1.2; }
+  .pl-strip-col { display: flex; flex-direction: column; align-items: center; width: 44px; }
+  .pl-chapter-card {
+    border: 1px solid var(--line);
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .pl-chapter-card.current { border-color: var(--accent); border-width: 1px; }
+  .pl-chapter-title { font-size: 16px; margin: 0 0 4px; }
+  .pl-chapter-meta { font-size: 13px; color: var(--ink-quiet); margin: 0; }
+  .pl-cta {
+    display: block;
+    margin-top: 12px;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 14px;
+    text-align: center;
+    font-size: 14px;
+    min-height: 44px;
+    text-decoration: none;
+    border: none;
+  }
+
+  /* header strip mock */
+  .pl-header-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .pl-header-swatch {
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--line);
+  }
+  .pl-header-current {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--ink-quiet);
+  }
+  .canvas-placeholder {
+    flex: 1;
+    background: repeating-linear-gradient(0deg, transparent, transparent 11px, rgba(0,0,0,0.04) 11px, rgba(0,0,0,0.04) 12px);
+    border: 1px dashed var(--line);
+    color: var(--ink-quiet);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    margin: 12px;
+    border-radius: 4px;
+  }
+
+  /* reward mock */
+  .pl-reward {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 30px;
+    text-align: center;
+  }
+  .pl-reward-swatch {
+    width: 120px;
+    height: 120px;
+    background: #6f5b7a;
+    border: 1px solid var(--line);
+    margin-bottom: 24px;
+  }
+  .pl-reward-headline { font-size: 18px; margin: 0 0 8px; }
+  .pl-reward-body { color: var(--ink-soft); font-size: 14px; margin: 0 0 24px; max-width: 220px; }
+  .pl-reward-strip {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 24px;
+  }
+  .pl-reward-strip .pl-swatch { width: 28px; height: 28px; }
+  .pl-reward-strip .pl-swatch.new {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* paywall mock */
+  .pl-paywall {
+    flex: 1;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+  }
+  .pl-paywall-swatch {
+    width: 80px;
+    height: 80px;
+    background: repeating-linear-gradient(45deg, var(--paper-warm), var(--paper-warm) 6px, var(--paper) 6px, var(--paper) 12px);
+    border: 1px solid var(--line);
+    margin: 0 auto 16px;
+  }
+  .pl-paywall h3 { font-size: 18px; margin: 0 0 4px; text-align: center; }
+  .pl-paywall .pl-paywall-sub { font-size: 13px; color: var(--ink-quiet); text-align: center; margin: 0 0 24px; }
+  .pl-paywall-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+  }
+  .pl-paywall-row .accent { color: var(--accent); }
+  .pl-paywall-cta {
+    margin-top: auto;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 14px;
+    text-align: center;
+    font-size: 14px;
+    min-height: 44px;
+  }
+
+  /* constraint entry */
+  .pl-constraint {
+    flex: 1;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+  }
+  .pl-constraint-banner {
+    background: var(--paper-warm);
+    border: 1px solid var(--line);
+    padding: 14px;
+    font-size: 13px;
+    color: var(--ink-soft);
+    margin-bottom: 18px;
+  }
+  .pl-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 15px;
+  }
+  .pl-toggle {
+    width: 44px;
+    height: 26px;
+    background: var(--paper-warm);
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    position: relative;
+  }
+  .pl-toggle.on { background: var(--accent); border-color: var(--accent); }
+  .pl-toggle::after {
+    content: '';
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 20px; height: 20px;
+    background: var(--paper);
+    border-radius: 50%;
+  }
+  .pl-toggle.on::after { left: 20px; }
+  .pl-constraint-swatches {
+    display: flex;
+    gap: 6px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+  .pl-constraint-swatches .pl-swatch.removed {
+    position: relative;
+    opacity: 0.4;
+  }
+  .pl-constraint-swatches .pl-swatch.removed::after {
+    content: '';
+    position: absolute;
+    inset: 50% 0 auto 0;
+    height: 1px;
+    background: var(--ink);
+  }
+</style>
+</head>
+<body>
+  <h1>Archetype: Pigment Ladder</h1>
+  <p class="intro">A linear ladder of named pigments. Clearing the current pigment's chapter unlocks the next pigment, which adds a perceptual axis to the player's available palette. The visible artifact is a growing horizontal row of unlocked pigment swatches at the top of the home screen.</p>
+  <div class="placeholder-banner">Wireframe fidelity — visual styling is placeholder pending Phase B redesign. Evaluate structure and layout, not finish.</div>
+
+  <section class="mock">
+    <h2>1. Home / skill-tree</h2>
+    <p class="caption">Launch state. The pigment strip at the top is the entire progression artifact — a row of swatches, some filled, some hatched-locked. The current chapter card sits below it with a single primary CTA.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:41</span><span>Ultramarine</span></div>
+      <div class="screen-body">
+        <p class="pl-greeting">Good morning, painter.</p>
+        <p class="pl-title">Your pigments</p>
+        <div class="pl-strip">
+          <div class="pl-strip-col">
+            <div class="pl-swatch" style="background:#f3eee2;"></div>
+            <div class="pl-swatch-label">Titanium White</div>
+          </div>
+          <div class="pl-strip-col">
+            <div class="pl-swatch" style="background:#1b3a86;"></div>
+            <div class="pl-swatch-label">Ultramarine</div>
+          </div>
+          <div class="pl-strip-col">
+            <div class="pl-swatch locked"></div>
+            <div class="pl-swatch-label">Yellow Medium</div>
+          </div>
+          <div class="pl-strip-col">
+            <div class="pl-swatch locked"></div>
+            <div class="pl-swatch-label">Alizarin</div>
+          </div>
+          <div class="pl-strip-col">
+            <div class="pl-swatch locked"></div>
+            <div class="pl-swatch-label">Phthalo</div>
+          </div>
+          <div class="pl-strip-col">
+            <div class="pl-swatch locked"></div>
+            <div class="pl-swatch-label">Cadmium</div>
+          </div>
+        </div>
+        <div class="pl-chapter-card current">
+          <p class="pl-chapter-title">Brightness — Ultramarine + White</p>
+          <p class="pl-chapter-meta">Match value only · 1 of 3 cleared</p>
+        </div>
+        <div class="pl-chapter-card">
+          <p class="pl-chapter-title">Hue — adds Yellow Medium</p>
+          <p class="pl-chapter-meta">Locked · clear Brightness to unlock</p>
+        </div>
+        <div class="pl-chapter-card">
+          <p class="pl-chapter-title">Chroma — adds Alizarin</p>
+          <p class="pl-chapter-meta">Locked</p>
+        </div>
+        <a class="pl-cta" href="#">Resume Brightness</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>2. In-mode header strip</h2>
+    <p class="caption">Inside a round. A thin row at the top shows the current pigment-ladder context — which pigments are in play, which round of the chapter. Nothing competes with the mixing canvas below.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:42</span><span></span></div>
+      <div class="pl-header-strip">
+        <div class="pl-header-swatch" style="background:#f3eee2;"></div>
+        <div class="pl-header-swatch" style="background:#1b3a86;"></div>
+        <span style="font-size:12px; color: var(--ink-soft);">Brightness · round 2 of 3</span>
+        <span class="pl-header-current">ΔE 8.4</span>
+      </div>
+      <div class="canvas-placeholder">[mixing canvas]</div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>3. Post-session reward</h2>
+    <p class="caption">Round cleared. The mixed swatch is shown large; the pigment strip below highlights the newly-unlocked slot with a soft accent ring. No XP number, no level-up sound; the artifact itself is the reward.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:46</span><span></span></div>
+      <div class="pl-reward">
+        <div class="pl-reward-swatch"></div>
+        <p class="pl-reward-headline">A new pigment opens.</p>
+        <p class="pl-reward-body">Yellow Medium joins your palette. Hue chapter is yours when you're ready.</p>
+        <div class="pl-reward-strip">
+          <div class="pl-swatch" style="background:#f3eee2;"></div>
+          <div class="pl-swatch" style="background:#1b3a86;"></div>
+          <div class="pl-swatch new" style="background:#e6c34a;"></div>
+          <div class="pl-swatch locked"></div>
+          <div class="pl-swatch locked"></div>
+          <div class="pl-swatch locked"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>4. Locked-state / paywall</h2>
+    <p class="caption">Tapping a hatched pigment opens this sheet. Two paths: keep grinding the free spine, or buy the full pigment set in one go. Accent only on the price.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:43</span><span></span></div>
+      <div class="pl-paywall">
+        <div class="pl-paywall-swatch"></div>
+        <h3>Alizarin Crimson</h3>
+        <p class="pl-paywall-sub">The third pigment opens the Chroma chapter.</p>
+        <div class="pl-paywall-row"><span>Unlock by grinding</span><span>Clear 6 Hue rounds</span></div>
+        <div class="pl-paywall-row"><span>Full pigment set</span><span class="accent">$9.99 once</span></div>
+        <div class="pl-paywall-row"><span>Includes</span><span>3 more pigments + constraint mode</span></div>
+        <div class="pl-paywall-cta">Unlock the full set</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>5. Constraint-mode entry</h2>
+    <p class="caption">Constraint hard mode sits as a terminal lane after the full ladder clears. Toggling it removes black (and optionally white) from the dock; the affected swatches strike through in the preview.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:50</span><span></span></div>
+      <div class="pl-constraint">
+        <h3 style="margin:0 0 12px; font-size:18px;">Without black</h3>
+        <div class="pl-constraint-banner">Reach low-chroma neutrals by dulling complements against each other. Black is set aside.</div>
+        <div class="pl-toggle-row">
+          <span>Remove black</span>
+          <div class="pl-toggle on"></div>
+        </div>
+        <div class="pl-toggle-row">
+          <span>Also remove white</span>
+          <div class="pl-toggle"></div>
+        </div>
+        <p style="font-size:13px; color: var(--ink-quiet); margin: 18px 0 8px;">Your dock for this round:</p>
+        <div class="pl-constraint-swatches">
+          <div class="pl-swatch" style="background:#f3eee2;"></div>
+          <div class="pl-swatch" style="background:#1b3a86;"></div>
+          <div class="pl-swatch" style="background:#e6c34a;"></div>
+          <div class="pl-swatch" style="background:#9a2c3a;"></div>
+          <div class="pl-swatch" style="background:#0e6b4f;"></div>
+          <div class="pl-swatch removed" style="background:#1f1f1d;"></div>
+        </div>
+        <a class="pl-cta" href="#" style="margin-top:auto;">Begin</a>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

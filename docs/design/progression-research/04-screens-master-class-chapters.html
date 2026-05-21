@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Archetype: Master Class Chapters — wireframe mocks</title>
+<style>
+  :root {
+    --ink: #1f1f1d;
+    --ink-soft: #555149;
+    --ink-quiet: #8a8579;
+    --paper: #f8f6f1;
+    --paper-warm: #efebe0;
+    --line: #d8d3c5;
+    --accent: #1b4fb4;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #ece8dd; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; font-size: 16px; line-height: 1.5; }
+  body { padding: 32px 24px 80px; max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 0 0 6px; }
+  p.intro { color: var(--ink-soft); margin: 0 0 20px; }
+  .placeholder-banner {
+    background: var(--paper); border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    padding: 12px 14px; font-size: 14px;
+    color: var(--ink-soft); font-style: italic; margin-bottom: 32px;
+  }
+  section.mock { margin-bottom: 48px; padding: 20px; background: var(--paper); border: 1px solid var(--line); }
+  .caption { margin: 6px 0 18px; color: var(--ink-soft); font-size: 14px; max-width: 520px; }
+  .phone-frame {
+    width: 320px; height: 640px; background: var(--paper);
+    border: 1px solid var(--line); border-radius: 28px;
+    overflow: hidden; margin: 0 auto; display: flex; flex-direction: column;
+  }
+  .status-bar {
+    height: 28px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 18px; font-size: 11px; color: var(--ink-quiet);
+    border-bottom: 1px solid var(--line); flex-shrink: 0;
+  }
+  .screen-body { flex: 1; padding: 16px; display: flex; flex-direction: column; overflow: hidden; }
+
+  .mcc-greeting { font-size: 12px; color: var(--ink-quiet); letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 2px; }
+  .mcc-title { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .mcc-sub { font-size: 13px; color: var(--ink-quiet); margin: 0 0 18px; }
+
+  .mcc-card {
+    border: 1px solid var(--line);
+    padding: 14px;
+    margin-bottom: 10px;
+    position: relative;
+  }
+  .mcc-card.in-progress { border-color: var(--accent); }
+  .mcc-card-num { font-size: 11px; color: var(--ink-quiet); letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 4px; }
+  .mcc-card-title { font-size: 16px; margin: 0 0 4px; }
+  .mcc-card-desc { font-size: 13px; color: var(--ink-soft); margin: 0 0 8px; }
+  .mcc-card-meta { font-size: 12px; color: var(--ink-quiet); }
+  .mcc-lock-badge {
+    position: absolute; top: 14px; right: 14px;
+    font-size: 10px; color: var(--ink-quiet); border: 1px solid var(--line);
+    padding: 2px 6px; letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .mcc-lock-badge.paid { color: var(--accent); border-color: var(--accent); }
+
+  .mcc-progress-bar {
+    height: 2px; background: var(--paper-warm);
+    margin-top: 8px; position: relative;
+  }
+  .mcc-progress-bar::after {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+    background: var(--ink);
+    width: 50%;
+  }
+
+  /* in-mode header */
+  .mcc-header {
+    padding: 12px 14px; border-bottom: 1px solid var(--line);
+    font-size: 12px; color: var(--ink-soft);
+  }
+  .mcc-header-title { color: var(--ink); font-size: 14px; margin: 0 0 2px; }
+  .mcc-header-meta { display: flex; justify-content: space-between; }
+  .canvas-placeholder {
+    flex: 1; background: repeating-linear-gradient(0deg, transparent, transparent 11px, rgba(0,0,0,0.04) 11px, rgba(0,0,0,0.04) 12px);
+    border: 1px dashed var(--line); color: var(--ink-quiet);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; margin: 12px; border-radius: 4px;
+  }
+
+  /* reward — chapter exercise cleared */
+  .mcc-reward { flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 24px; text-align: center; }
+  .mcc-reward-plate {
+    width: 200px; padding: 18px;
+    background: var(--paper-warm); border: 1px solid var(--line);
+    margin-bottom: 20px;
+  }
+  .mcc-reward-plate-label { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-quiet); margin: 0 0 8px; }
+  .mcc-reward-plate-swatches {
+    display: flex; gap: 4px; justify-content: center;
+  }
+  .mcc-reward-plate-swatches .s {
+    width: 28px; height: 28px; border: 1px solid var(--line);
+  }
+  .mcc-reward-plate-swatches .s.new {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  .mcc-reward-headline { font-size: 18px; margin: 0 0 8px; }
+  .mcc-reward-body { color: var(--ink-soft); font-size: 14px; margin: 0 0 24px; max-width: 240px; }
+  .mcc-reward-next {
+    border: 1px solid var(--line); padding: 12px 18px;
+    font-size: 13px; min-height: 44px; display: inline-flex; align-items: center;
+  }
+
+  /* paywall */
+  .mcc-paywall { flex: 1; padding: 20px; display: flex; flex-direction: column; }
+  .mcc-paywall-plate {
+    border: 1px solid var(--line); padding: 16px;
+    background: var(--paper-warm); margin-bottom: 18px;
+  }
+  .mcc-paywall-plate-num { font-size: 11px; color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 4px; }
+  .mcc-paywall-plate-title { font-size: 18px; margin: 0 0 6px; }
+  .mcc-paywall-plate-desc { font-size: 13px; color: var(--ink-soft); margin: 0; }
+  .mcc-paywall-row {
+    display: flex; justify-content: space-between;
+    padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px;
+  }
+  .mcc-paywall-row.accent { color: var(--accent); }
+  .mcc-paywall-cta {
+    margin-top: auto; background: var(--ink); color: var(--paper);
+    padding: 14px; text-align: center; font-size: 14px; min-height: 44px;
+  }
+  .mcc-paywall-foot {
+    text-align: center; font-size: 12px; color: var(--ink-quiet);
+    padding-top: 10px;
+  }
+
+  /* constraint = its own chapter */
+  .mcc-constraint { flex: 1; padding: 20px; display: flex; flex-direction: column; }
+  .mcc-constraint-plaque {
+    border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink);
+    padding: 14px 0; text-align: center; margin-bottom: 18px;
+  }
+  .mcc-constraint-plaque-num { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-quiet); margin: 0 0 4px; }
+  .mcc-constraint-plaque-title { font-size: 20px; margin: 0; font-style: italic; }
+  .mcc-constraint-body { font-size: 14px; color: var(--ink-soft); margin: 0 0 18px; }
+  .mcc-constraint-ex-list { list-style: none; padding: 0; margin: 0 0 auto; }
+  .mcc-constraint-ex-list li {
+    padding: 12px 0; border-bottom: 1px solid var(--line);
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 14px;
+  }
+  .mcc-constraint-ex-list .num {
+    font-size: 11px; color: var(--ink-quiet); width: 24px;
+  }
+  .mcc-constraint-ex-list .title { flex: 1; }
+  .mcc-constraint-ex-list .meta { font-size: 12px; color: var(--ink-quiet); }
+  .mcc-cta {
+    display: block; background: var(--ink); color: var(--paper);
+    padding: 14px; text-align: center; font-size: 14px; min-height: 44px;
+    text-decoration: none; margin-top: 16px;
+  }
+</style>
+</head>
+<body>
+  <h1>Archetype: Master Class Chapters</h1>
+  <p class="intro">A vertical list of named chapters — "On Value," "On Hue," "On Chroma," "On Mixing Without Black" — each containing 4–8 exercises. The player works through chapters; chapters can be paywalled individually. The structure closest to how art is actually taught.</p>
+  <div class="placeholder-banner">Wireframe fidelity — visual styling is placeholder pending Phase B redesign. Evaluate structure and layout, not finish.</div>
+
+  <section class="mock">
+    <h2>1. Home / skill-tree</h2>
+    <p class="caption">Launch view. Stacked chapter cards with museum-placard titles. The current chapter shows a quiet progress hairline; locked chapters carry a small label badge.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:41</span><span>Ultramarine</span></div>
+      <div class="screen-body">
+        <p class="mcc-greeting">Master class</p>
+        <p class="mcc-title">A short course in mixing</p>
+        <p class="mcc-sub">Six chapters. Take them in order, or wander.</p>
+
+        <div class="mcc-card in-progress">
+          <p class="mcc-card-num">Chapter I</p>
+          <p class="mcc-card-title">On Value</p>
+          <p class="mcc-card-desc">Match light and dark before you worry about color.</p>
+          <p class="mcc-card-meta">3 of 6 exercises cleared</p>
+          <div class="mcc-progress-bar"></div>
+        </div>
+        <div class="mcc-card">
+          <p class="mcc-card-num">Chapter II</p>
+          <p class="mcc-card-title">On Hue</p>
+          <p class="mcc-card-desc">Pick which color it is when value is settled.</p>
+          <p class="mcc-card-meta">0 of 6</p>
+        </div>
+        <div class="mcc-card">
+          <span class="mcc-lock-badge paid">Studio</span>
+          <p class="mcc-card-num">Chapter III</p>
+          <p class="mcc-card-title">On Chroma</p>
+          <p class="mcc-card-desc">Find a colour's distance from neutral grey.</p>
+          <p class="mcc-card-meta">8 exercises</p>
+        </div>
+        <div class="mcc-card">
+          <span class="mcc-lock-badge paid">Studio</span>
+          <p class="mcc-card-num">Chapter IV</p>
+          <p class="mcc-card-title">On Mixing Without Black</p>
+          <p class="mcc-card-desc">The constraint that teaches the most.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>2. In-mode header strip</h2>
+    <p class="caption">Inside an exercise. The header names the chapter, the exercise, and the position in the chapter sequence. It functions like a chapter heading on a book page.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:42</span><span></span></div>
+      <div class="mcc-header">
+        <p class="mcc-header-title">High-key brightness</p>
+        <div class="mcc-header-meta">
+          <span>Chapter I · On Value</span>
+          <span>Exercise 4 of 6</span>
+        </div>
+      </div>
+      <div class="canvas-placeholder">[mixing canvas]</div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>3. Post-session reward</h2>
+    <p class="caption">Exercise cleared. The chapter's collective artifact — a small swatch plate the chapter is building — gains the new swatch. The reward is "your chapter accrues evidence."</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:46</span><span></span></div>
+      <div class="mcc-reward">
+        <div class="mcc-reward-plate">
+          <p class="mcc-reward-plate-label">Chapter I · plate so far</p>
+          <div class="mcc-reward-plate-swatches">
+            <div class="s" style="background:#1a1a1a;"></div>
+            <div class="s" style="background:#4a4a4a;"></div>
+            <div class="s" style="background:#7a7a7a;"></div>
+            <div class="s new" style="background:#bababa;"></div>
+            <div class="s" style="background:#ececec; border-color: var(--ink-quiet);"></div>
+            <div class="s" style="background:#f3eee2; border-color: var(--ink-quiet);"></div>
+          </div>
+        </div>
+        <p class="mcc-reward-headline">A high key lands.</p>
+        <p class="mcc-reward-body">Two more high-key exercises and chapter one closes.</p>
+        <div class="mcc-reward-next">Next exercise</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>4. Locked-state / paywall</h2>
+    <p class="caption">Tapping a Studio-locked chapter opens this. The plate frames the chapter as already-bound content; conversion is per-chapter or full Studio.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:43</span><span></span></div>
+      <div class="mcc-paywall">
+        <div class="mcc-paywall-plate">
+          <p class="mcc-paywall-plate-num">Chapter III</p>
+          <p class="mcc-paywall-plate-title">On Chroma</p>
+          <p class="mcc-paywall-plate-desc">Eight exercises on saturation — the most subtle of the three axes.</p>
+        </div>
+        <div class="mcc-paywall-row"><span>This chapter only</span><span>$3.99 once</span></div>
+        <div class="mcc-paywall-row accent"><span>Ultramarine Studio</span><span>$6.99 / mo</span></div>
+        <div class="mcc-paywall-row"><span>Includes</span><span>All chapters, constraint mode</span></div>
+        <div class="mcc-paywall-row"><span>Annual</span><span>$59.99</span></div>
+        <div class="mcc-paywall-cta">Start Studio</div>
+        <p class="mcc-paywall-foot">Already a member? Restore</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>5. Constraint-mode entry</h2>
+    <p class="caption">Constraint hard mode is its own chapter — "On Mixing Without Black." Inscribed museum-placard styling on the heading sets it apart from the foundational chapters.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:50</span><span></span></div>
+      <div class="mcc-constraint">
+        <div class="mcc-constraint-plaque">
+          <p class="mcc-constraint-plaque-num">Chapter IV</p>
+          <p class="mcc-constraint-plaque-title">On Mixing Without Black</p>
+        </div>
+        <p class="mcc-constraint-body">Black is set aside for these exercises. Dull the complement instead. The hardest of the four; the one that changes how you paint everywhere else.</p>
+        <ul class="mcc-constraint-ex-list">
+          <li><span class="num">1</span><span class="title">A near-neutral grey</span><span class="meta">5 min</span></li>
+          <li><span class="num">2</span><span class="title">A dropped shadow under warm light</span><span class="meta">7 min</span></li>
+          <li><span class="num">3</span><span class="title">A muted forest green</span><span class="meta">6 min</span></li>
+          <li><span class="num">4</span><span class="title">Skin in shadow</span><span class="meta">8 min</span></li>
+        </ul>
+        <a class="mcc-cta" href="#">Begin exercise 1</a>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

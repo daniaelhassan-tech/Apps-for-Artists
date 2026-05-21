@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Archetype: Daily Palette Page — wireframe mocks</title>
+<style>
+  :root {
+    --ink: #1f1f1d;
+    --ink-soft: #555149;
+    --ink-quiet: #8a8579;
+    --paper: #f8f6f1;
+    --paper-warm: #efebe0;
+    --line: #d8d3c5;
+    --accent: #1b4fb4;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #ece8dd; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; font-size: 16px; line-height: 1.5; }
+  body { padding: 32px 24px 80px; max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 0 0 6px; }
+  p.intro { color: var(--ink-soft); margin: 0 0 20px; }
+  .placeholder-banner {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    padding: 12px 14px;
+    font-size: 14px;
+    color: var(--ink-soft);
+    font-style: italic;
+    margin-bottom: 32px;
+  }
+  section.mock { margin-bottom: 48px; padding: 20px; background: var(--paper); border: 1px solid var(--line); }
+  .caption { margin: 6px 0 18px; color: var(--ink-soft); font-size: 14px; max-width: 520px; }
+  .phone-frame {
+    width: 320px; height: 640px; background: var(--paper);
+    border: 1px solid var(--line); border-radius: 28px;
+    overflow: hidden; position: relative; margin: 0 auto;
+    display: flex; flex-direction: column;
+  }
+  .status-bar {
+    height: 28px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 18px; font-size: 11px; color: var(--ink-quiet);
+    border-bottom: 1px solid var(--line); flex-shrink: 0;
+  }
+  .screen-body { flex: 1; overflow: hidden; padding: 16px; display: flex; flex-direction: column; }
+
+  .dpp-header {
+    text-align: center;
+    margin-bottom: 14px;
+  }
+  .dpp-month { font-size: 12px; color: var(--ink-quiet); letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 2px; }
+  .dpp-monthname { font-size: 20px; margin: 0; letter-spacing: -0.005em; }
+  .dpp-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    margin-bottom: 16px;
+  }
+  .dpp-dow {
+    font-size: 10px; color: var(--ink-quiet); text-align: center;
+    padding-bottom: 4px;
+  }
+  .dpp-cell {
+    aspect-ratio: 1;
+    background: var(--paper-warm);
+    border: 1px solid var(--line);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    color: var(--ink-quiet);
+  }
+  .dpp-cell.filled { border-color: transparent; color: transparent; }
+  .dpp-cell.today {
+    border-color: var(--accent);
+    border-width: 2px;
+  }
+  .dpp-cell.empty-future { background: var(--paper); }
+
+  .dpp-today-card {
+    border: 1px solid var(--line);
+    padding: 14px;
+    margin-top: auto;
+    background: var(--paper-warm);
+  }
+  .dpp-today-label { font-size: 11px; color: var(--ink-quiet); letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 4px; }
+  .dpp-today-title { font-size: 16px; margin: 0 0 10px; }
+  .dpp-cta {
+    display: block;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 14px;
+    text-align: center;
+    font-size: 14px;
+    min-height: 44px;
+    text-decoration: none;
+  }
+
+  /* header strip */
+  .dpp-header-strip {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .dpp-header-day { display: flex; align-items: center; gap: 8px; }
+  .dpp-header-dot { width: 10px; height: 10px; background: var(--ink); border-radius: 50%; }
+  .canvas-placeholder {
+    flex: 1; background: repeating-linear-gradient(0deg, transparent, transparent 11px, rgba(0,0,0,0.04) 11px, rgba(0,0,0,0.04) 12px);
+    border: 1px dashed var(--line); color: var(--ink-quiet);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; margin: 12px; border-radius: 4px;
+  }
+
+  /* reward — filling the calendar square */
+  .dpp-reward {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 24px;
+    text-align: center;
+  }
+  .dpp-reward-headline { font-size: 18px; margin: 0 0 6px; }
+  .dpp-reward-body { color: var(--ink-soft); font-size: 14px; margin: 0 0 24px; max-width: 240px; }
+  .dpp-reward-mini-grid {
+    display: grid; grid-template-columns: repeat(7, 28px); gap: 3px;
+    margin-bottom: 24px;
+  }
+  .dpp-reward-mini-grid .dpp-cell {
+    width: 28px; height: 28px; aspect-ratio: auto;
+  }
+  .dpp-reward-mini-grid .dpp-cell.today {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  .dpp-reward-share {
+    border: 1px solid var(--line); padding: 12px 18px;
+    font-size: 13px; min-height: 44px; display: inline-flex; align-items: center;
+  }
+
+  /* paywall = Studio days */
+  .dpp-paywall { flex: 1; padding: 20px; display: flex; flex-direction: column; }
+  .dpp-paywall-headline { font-size: 18px; margin: 0 0 4px; text-align: center; }
+  .dpp-paywall-sub { font-size: 13px; color: var(--ink-quiet); text-align: center; margin: 0 0 20px; }
+  .dpp-paywall-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-bottom: 18px;
+  }
+  .dpp-paywall-grid .dpp-cell { aspect-ratio: 1; font-size: 0; }
+  .dpp-paywall-grid .dpp-cell.studio {
+    background: var(--accent); border-color: var(--accent);
+  }
+  .dpp-paywall-row {
+    display: flex; justify-content: space-between;
+    padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px;
+  }
+  .dpp-paywall-cta {
+    margin-top: auto; background: var(--ink); color: var(--paper);
+    padding: 14px; text-align: center; font-size: 14px; min-height: 44px;
+  }
+
+  /* constraint = Fridays */
+  .dpp-constraint { flex: 1; padding: 20px; display: flex; flex-direction: column; }
+  .dpp-constraint-badge {
+    display: inline-block; font-size: 11px; color: var(--accent);
+    border: 1px solid var(--accent); padding: 4px 8px; margin-bottom: 12px;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    align-self: flex-start;
+  }
+  .dpp-constraint h3 { font-size: 20px; margin: 0 0 6px; }
+  .dpp-constraint p { font-size: 14px; color: var(--ink-soft); margin: 0 0 16px; }
+  .dpp-constraint-swatch-preview {
+    display: flex; gap: 6px; padding: 14px;
+    background: var(--paper-warm); border: 1px solid var(--line);
+    margin-bottom: 18px;
+  }
+  .dpp-constraint-swatch-preview .swatch {
+    width: 32px; height: 32px; border: 1px solid var(--line);
+  }
+  .dpp-constraint-swatch-preview .swatch.out {
+    opacity: 0.4; position: relative;
+  }
+  .dpp-constraint-swatch-preview .swatch.out::after {
+    content: ''; position: absolute; inset: 50% 0 auto 0; height: 1px; background: var(--ink);
+  }
+</style>
+</head>
+<body>
+  <h1>Archetype: Daily Palette Page</h1>
+  <p class="intro">One curated daily challenge from the spine, shown on a calendar grid. Clearing the day fills that day's square with the swatch the player mixed. Over weeks the page fills in into a personal painted calendar.</p>
+  <div class="placeholder-banner">Wireframe fidelity — visual styling is placeholder pending Phase B redesign. Evaluate structure and layout, not finish.</div>
+
+  <section class="mock">
+    <h2>1. Home / skill-tree</h2>
+    <p class="caption">Launch view. The calendar is the entire surface; today's square is ringed in accent. Past squares carry the swatch the player mixed; future squares are paper-blank (no red Xs).</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:41</span><span>Ultramarine</span></div>
+      <div class="screen-body">
+        <div class="dpp-header">
+          <p class="dpp-month">May 2026</p>
+          <p class="dpp-monthname">A painted month</p>
+        </div>
+        <div class="dpp-grid">
+          <div class="dpp-dow">M</div><div class="dpp-dow">T</div><div class="dpp-dow">W</div><div class="dpp-dow">T</div><div class="dpp-dow">F</div><div class="dpp-dow">S</div><div class="dpp-dow">S</div>
+
+          <div class="dpp-cell filled" style="background:#3a4a6b;"></div>
+          <div class="dpp-cell filled" style="background:#8c5a4a;"></div>
+          <div class="dpp-cell filled" style="background:#d4b870;"></div>
+          <div class="dpp-cell filled" style="background:#6a7a55;"></div>
+          <div class="dpp-cell filled" style="background:#2a2a2a;"></div>
+          <div class="dpp-cell filled" style="background:#b88a6a;"></div>
+          <div class="dpp-cell filled" style="background:#a08070;"></div>
+
+          <div class="dpp-cell filled" style="background:#4a5a7a;"></div>
+          <div class="dpp-cell filled" style="background:#9c6a5a;"></div>
+          <div class="dpp-cell filled" style="background:#e0c878;"></div>
+          <div class="dpp-cell filled" style="background:#5a6a4a;"></div>
+          <div class="dpp-cell filled" style="background:#3a3a3a;"></div>
+          <div class="dpp-cell filled" style="background:#c8a070;"></div>
+          <div class="dpp-cell filled" style="background:#7a6a5a;"></div>
+
+          <div class="dpp-cell filled" style="background:#5a6a8a;"></div>
+          <div class="dpp-cell filled" style="background:#a87a6a;"></div>
+          <div class="dpp-cell filled" style="background:#d8b878;"></div>
+          <div class="dpp-cell today">21</div>
+          <div class="dpp-cell">22</div>
+          <div class="dpp-cell empty-future">23</div>
+          <div class="dpp-cell empty-future">24</div>
+
+          <div class="dpp-cell empty-future">25</div>
+          <div class="dpp-cell empty-future">26</div>
+          <div class="dpp-cell empty-future">27</div>
+          <div class="dpp-cell empty-future">28</div>
+          <div class="dpp-cell empty-future">29</div>
+          <div class="dpp-cell empty-future">30</div>
+          <div class="dpp-cell empty-future">31</div>
+        </div>
+        <div class="dpp-today-card">
+          <p class="dpp-today-label">Thursday · multi-axis</p>
+          <p class="dpp-today-title">A muted sage, just past noon</p>
+          <a class="dpp-cta" href="#">Paint today</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>2. In-mode header strip</h2>
+    <p class="caption">Inside the round. The strip names the day and which rung of the spine it's serving — keeps the calendar context alive without taking visual real estate.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:42</span><span></span></div>
+      <div class="dpp-header-strip">
+        <div class="dpp-header-day">
+          <div class="dpp-header-dot"></div>
+          <span>Thursday 21 · multi-axis</span>
+        </div>
+        <span>ΔE 6.2</span>
+      </div>
+      <div class="canvas-placeholder">[mixing canvas]</div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>3. Post-session reward</h2>
+    <p class="caption">Round cleared. The reward is the calendar gaining a square — the mini-grid below shows today landing into the month. No score number; the visible filling of the page is the score.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:46</span><span></span></div>
+      <div class="dpp-reward">
+        <p class="dpp-reward-headline">Thursday is painted.</p>
+        <p class="dpp-reward-body">Your muted sage joins the page. Friday's a constraint day — come back then.</p>
+        <div class="dpp-reward-mini-grid">
+          <div class="dpp-cell filled" style="background:#3a4a6b;"></div>
+          <div class="dpp-cell filled" style="background:#8c5a4a;"></div>
+          <div class="dpp-cell filled" style="background:#d4b870;"></div>
+          <div class="dpp-cell filled" style="background:#6a7a55;"></div>
+          <div class="dpp-cell filled" style="background:#2a2a2a;"></div>
+          <div class="dpp-cell filled" style="background:#b88a6a;"></div>
+          <div class="dpp-cell filled" style="background:#a08070;"></div>
+
+          <div class="dpp-cell filled" style="background:#4a5a7a;"></div>
+          <div class="dpp-cell filled" style="background:#9c6a5a;"></div>
+          <div class="dpp-cell filled" style="background:#e0c878;"></div>
+          <div class="dpp-cell filled" style="background:#5a6a4a;"></div>
+          <div class="dpp-cell filled" style="background:#3a3a3a;"></div>
+          <div class="dpp-cell filled" style="background:#c8a070;"></div>
+          <div class="dpp-cell filled" style="background:#7a6a5a;"></div>
+
+          <div class="dpp-cell filled" style="background:#5a6a8a;"></div>
+          <div class="dpp-cell filled" style="background:#a87a6a;"></div>
+          <div class="dpp-cell filled" style="background:#d8b878;"></div>
+          <div class="dpp-cell filled today" style="background:#7a8a6a;"></div>
+          <div class="dpp-cell"></div>
+          <div class="dpp-cell empty-future"></div>
+          <div class="dpp-cell empty-future"></div>
+        </div>
+        <div class="dpp-reward-share">Share the page</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>4. Locked-state / paywall</h2>
+    <p class="caption">Studio Pass upsell. The pitch is "every day a fresh target" — the calendar preview shows accent-marked studio days, otherwise unreachable.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:43</span><span></span></div>
+      <div class="dpp-paywall">
+        <p class="dpp-paywall-headline">Every day a fresh target</p>
+        <p class="dpp-paywall-sub">Studio Pass opens daily challenges and the constraint lane.</p>
+        <div class="dpp-paywall-grid">
+          <div class="dpp-cell studio"></div><div class="dpp-cell studio"></div><div class="dpp-cell studio"></div>
+          <div class="dpp-cell studio"></div><div class="dpp-cell studio"></div><div class="dpp-cell"></div><div class="dpp-cell"></div>
+          <div class="dpp-cell studio"></div><div class="dpp-cell studio"></div><div class="dpp-cell studio"></div>
+          <div class="dpp-cell studio"></div><div class="dpp-cell studio"></div><div class="dpp-cell"></div><div class="dpp-cell"></div>
+        </div>
+        <div class="dpp-paywall-row"><span>Monthly</span><span>$4.99</span></div>
+        <div class="dpp-paywall-row"><span>Yearly</span><span style="color: var(--accent);">$39.99 · save 33%</span></div>
+        <div class="dpp-paywall-row"><span>Without it</span><span>One challenge per week</span></div>
+        <div class="dpp-paywall-cta">Try Studio Pass</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>5. Constraint-mode entry</h2>
+    <p class="caption">Fridays are the constraint ceremony. The badge names it; the dock preview shows black removed. Once four Fridays clear, the player gets a quiet toggle to opt into constraint on any day.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:50</span><span></span></div>
+      <div class="dpp-constraint">
+        <span class="dpp-constraint-badge">Friday · without black</span>
+        <h3>A near-neutral grey</h3>
+        <p>Reach it without black. Dull the complement. Today's targets are cooler than they look.</p>
+        <div class="dpp-constraint-swatch-preview">
+          <div class="swatch" style="background:#f3eee2;"></div>
+          <div class="swatch" style="background:#1b3a86;"></div>
+          <div class="swatch" style="background:#e6c34a;"></div>
+          <div class="swatch" style="background:#9a2c3a;"></div>
+          <div class="swatch" style="background:#0e6b4f;"></div>
+          <div class="swatch out" style="background:#1f1f1d;"></div>
+        </div>
+        <p style="font-size:13px; color: var(--ink-quiet); margin: 0 0 auto;">Painted 3 of 4 Fridays. One more and constraint opens on every day.</p>
+        <a class="dpp-cta" href="#" style="margin-top: 16px;">Begin Friday</a>
+      </div>
+    </div>
+  </section>
+</body>
+</html>
