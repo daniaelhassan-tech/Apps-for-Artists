@@ -2,10 +2,10 @@
  * Color-match mode UI. Thin React wiring on top of the engine in
  * ./engine. Renderer: @afa/fluid-engine <FluidCanvas>.
  *
- * Layout — paint-chip cards on top, score floats over the canvas:
+ * Layout — paint-chip cards on top, score sits below them in-flow:
  *
  *   ┌──────────────────────────────────────────────────────────────┐
- *   │                                                       ↺      │ persistent reset (top-right)
+ *   │   +                                                   ↺      │ new color (top-left), reset (top-right)
  *   │       ┌────────────┐     ┌────────────┐                      │
  *   │       │ TARGET COL │     │ YOUR MIX   │                      │ paint-chip cards
  *   │       │            │     │ ←dealt in  │                      │ side-by-side; the
@@ -14,15 +14,16 @@
  *   │       │  recipe…   │     │  recipe…   │                      │ dealing a card
  *   │       └────────────┘     └────────────┘                      │
  *   │                                                              │
- *   │                    [ new color ]                             │ pill below cards
- *   │                                                              │
- *   │              ─ 87  match ─                                   │ score+hint float
- *   │              "Lighten it."                                   │ over the canvas
+ *   │                   ┌──────────────┐                           │ score+hint card,
+ *   │                   │      87      │                           │ in-flow under chips
+ *   │                   │ MATCH · ΔE 2 │                           │ (recipe never gets
+ *   │                   │  "So close." │                           │  occluded now)
+ *   │                   └──────────────┘                           │
  *   │                                                              │
  *   │                  <FluidCanvas>                               │
  *   │                                                              │
  *   ├──────────────────────────────────────────────────────────────┤
- *   │  [palette grid]                       │ knife │    🌀         │
+ *   │  [palette grid — circles only]        │ knife │    🌀         │
  *   └──────────────────────────────────────────────────────────────┘
  *
  * Reveal flow:
@@ -500,10 +501,12 @@ export function ColorMatchScreen({
           </View>
         </GestureDetector>
 
-        {/* Cards row + "new color" pill. The 2-chip row is translateX'd:
+        {/* Cards row + score card. The 2-chip row is translateX'd:
             pre-reveal it's offset so the target chip appears centered with
             the right slot empty; on reveal the row recenters so both chips
-            sit symmetrically. The right chip also springs in from below. */}
+            sit symmetrically. The right chip also springs in from below.
+            Score card sits in-flow below the chips so it never occludes
+            either recipe. */}
         <View pointerEvents="box-none" style={styles.cardsArea}>
           <Animated.View
             style={[styles.cardsRow, { transform: [{ translateX: rowOffset }] }]}
@@ -541,21 +544,19 @@ export function ColorMatchScreen({
               />
             </Animated.View>
           </Animated.View>
-          <Pressable onPress={onNewTarget} style={styles.newColorPill} hitSlop={6}>
-            <Text style={styles.newColorPillText}>new color</Text>
-          </Pressable>
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.scoreBadge, { opacity: scoreOpacity }]}
+          >
+            <Text style={styles.scoreNumber}>{Math.round(score.score)}</Text>
+            <Text style={styles.scoreLabel}>match · ΔE {score.deltaE.toFixed(1)}</Text>
+            {state.hint != null && <Text style={styles.hintText}>{state.hint}</Text>}
+          </Animated.View>
         </View>
 
-        {/* Persistent reset (top-right). */}
+        {/* Persistent top-bar buttons: new-color (top-left), reset (top-right). */}
+        <NewColorButton onPress={onNewTarget} />
         <ResetButton onTap={onResetTap} onLongPress={onNewTarget} />
-
-        {/* Score + hint badge floats over the canvas, visible only after
-            the reveal animation completes. */}
-        <Animated.View pointerEvents="none" style={[styles.scoreBadge, { opacity: scoreOpacity }]}>
-          <Text style={styles.scoreNumber}>{Math.round(score.score)}</Text>
-          <Text style={styles.scoreLabel}>match · ΔE {score.deltaE.toFixed(1)}</Text>
-          {state.hint != null && <Text style={styles.hintText}>{state.hint}</Text>}
-        </Animated.View>
 
         {/* Zen toast: large semi-transparent text in canvas center, only
             while placing and before the first dollop is placed. */}
@@ -656,6 +657,23 @@ function ResetButton({ onTap, onLongPress }: { onTap: () => void; onLongPress: (
       accessibilityLabel="reset — tap to clear, long-press for a new target"
     >
       <Text style={styles.resetIcon}>{'↺'}</Text>
+    </Pressable>
+  );
+}
+
+// ─── New-color button (top-left, persistent) ──────────────────────────────
+// Plus glyph reads as "give me another one." Distinct from the reset's ↺
+// (which clears the current mix) so the two affordances don't collide.
+
+function NewColorButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      style={styles.newColorButton}
+      accessibilityLabel="new color — generate a new target to match"
+    >
+      <Text style={styles.newColorIcon}>{'+'}</Text>
     </Pressable>
   );
 }
@@ -769,6 +787,10 @@ function SwatchCell({
   disabled: boolean;
   onPick: (idx: number) => void;
 }) {
+  // Per-swatch name + CI code labels were removed to compress the palette
+  // vertically (the canvas was losing ~100pt to text we already render in
+  // the `selectedPigmentLabel` line above the grid). The pigment name +
+  // code still appear there on tap — no info loss.
   return (
     <View style={styles.swatchCell}>
       <Pressable
@@ -782,20 +804,11 @@ function SwatchCell({
         ]}
         accessibilityLabel={`pigment ${swatch.name} ${swatch.id}`}
       />
-      <Text style={styles.swatchCaptionName} numberOfLines={1}>
-        {shortName(swatch.name)}
-      </Text>
-      <Text style={styles.swatchCaptionCode}>{swatch.id}</Text>
     </View>
   );
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
-
-// "Phthalo Blue Red Shade" → "Phthalo Blue" for caption use.
-function shortName(name: string): string {
-  return name.replace(/\s+(Red|Green|Blue)\s+Shade\s*$/i, '').trim();
-}
 
 // Name lookup. Returns { text, isPainterly }:
 //   • Painterly = catalog match within ΔE ≤ 2.5 (a real paint name like
@@ -897,9 +910,12 @@ const INK = '#1c1c1a';
 const PAPER_CARD = 'rgba(252, 250, 244, 0.97)';
 
 const SWATCH_BUTTON = 44;
-const SWATCH_CELL_WIDTH = 64;
-const SWATCH_CELL_HEIGHT = 78;
-const PALETTE_ROW_GAP = 10;
+const SWATCH_CELL_WIDTH = 56;
+// Cell is now sized to the button itself (no caption text). The previous
+// 78pt cell carried two label rows that we dropped to give the canvas
+// more vertical room.
+const SWATCH_CELL_HEIGHT = SWATCH_BUTTON;
+const PALETTE_ROW_GAP = 8;
 const PALETTE_COLUMN_HEIGHT = SWATCH_CELL_HEIGHT * 3 + PALETTE_ROW_GAP * 2;
 
 const styles = StyleSheet.create({
@@ -908,8 +924,9 @@ const styles = StyleSheet.create({
   canvasFull: { flex: 1, position: 'relative', overflow: 'hidden' },
   canvasFill: { ...StyleSheet.absoluteFillObject },
 
-  // Cards area: row of paint chips + "new color" pill below. Persistent
-  // across all phases; the right chip animates in on reveal.
+  // Cards area: row of paint chips + score card below. Persistent across
+  // all phases; the right chip animates in on reveal, and the score card
+  // fades in beneath the chips once the reveal lands.
   cardsArea: {
     position: 'absolute',
     top: 18,
@@ -998,27 +1015,15 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 
-  newColorPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    backgroundColor: INK,
-    borderRadius: 14,
-  },
-  newColorPillText: { color: '#FCFBF7', fontSize: 12, fontWeight: '500' },
-
-  // Score card — semi-transparent paper card positioned in the top-right
-  // area, alongside the chips and just below the reset icon. Keeps the
-  // score text legible regardless of what the player has painted on the
-  // canvas underneath. (The previous floating-over-canvas placement had
-  // black ink directly over dark paint and disappeared.)
+  // Score card — semi-transparent paper card centered under the chips,
+  // in-flow inside `cardsArea`. Previous placement was an absolutely-
+  // positioned card in the top-right that overlapped the "Your Mix"
+  // chip and hid the recipe text underneath it.
   scoreBadge: {
-    position: 'absolute',
-    top: 70,
-    right: 14,
-    width: 124,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: 'rgba(252, 250, 244, 0.88)',
+    minWidth: 140,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: 'rgba(252, 250, 244, 0.92)',
     borderRadius: 12,
     alignItems: 'center',
     shadowColor: '#000',
@@ -1028,11 +1033,11 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   scoreNumber: {
-    fontSize: 40,
+    fontSize: 32,
     fontWeight: '800',
     color: INK,
     fontVariant: ['tabular-nums'],
-    lineHeight: 44,
+    lineHeight: 36,
   },
   scoreLabel: {
     fontSize: 9,
@@ -1047,7 +1052,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: 'rgba(28,28,26,0.78)',
     fontStyle: 'italic',
-    marginTop: 8,
+    marginTop: 4,
     textAlign: 'center',
   },
 
@@ -1069,6 +1074,32 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   resetIcon: { fontSize: 22, color: INK, fontWeight: '600' },
+
+  // Persistent new-color button (top-left). Mirrors the reset button so
+  // the two top-bar affordances feel like a matched pair.
+  newColorButton: {
+    position: 'absolute',
+    top: 18,
+    left: 14,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(252,251,247,0.94)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  newColorIcon: {
+    fontSize: 28,
+    color: INK,
+    fontWeight: '300',
+    lineHeight: 30,
+    marginTop: -2,
+  },
 
   dim: { opacity: 0.35 },
 
@@ -1128,19 +1159,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(0,0,0,0.12)',
   },
   swatchButtonSelected: { borderColor: INK, borderWidth: 3 },
-  swatchCaptionName: {
-    fontSize: 9,
-    color: 'rgba(28,28,26,0.78)',
-    marginTop: 4,
-    maxWidth: SWATCH_CELL_WIDTH,
-    textAlign: 'center',
-  },
-  swatchCaptionCode: {
-    fontSize: 8,
-    color: 'rgba(28,28,26,0.45)',
-    fontVariant: ['tabular-nums'],
-    textAlign: 'center',
-  },
 
   knifeColumn: {
     width: 56,
