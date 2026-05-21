@@ -27,3 +27,5 @@ export type { RecipeMove } from './hints';
 export { bestRecipeMove, describeHex, nameForHex, suggestHint, suggestHintForMix } from './hints';
 export type { NamedColor } from './generatedColors';
 export { getActiveNameCatalog } from './generatedColors';
+export type { GamutSnapOptions, GamutSnapResult } from './gamutSnap';
+export { gamutSnap } from './gamutSnap';
