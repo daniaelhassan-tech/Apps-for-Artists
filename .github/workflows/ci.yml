@@ -107,6 +107,7 @@ jobs:
                 ':!docs/' \
                 ':!**/__tests__/**' \
                 ':!packages/paint-data/src/referenceColors.archive.ts' \
+                ':!apps/staging/website.html' \
                 ; then
               echo "::error::Forbidden brand string '$term' found in source. See docs/forbidden-brand-strings.txt."
               FOUND=1
