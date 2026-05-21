@@ -6,7 +6,7 @@ Implements [ADR-0005](../adr/0005-photo-paint-mode-shape.md). v1 ships the photo
 
 ```
 Phase 0 (foundations) — ships independently to main, in parallel where noted
-  ├─ 0a color-engine: gamutSnap        ┐
+  ├─ 0a color-engine: snapNearMix        ┐
   ├─ 0b color-engine: describePaletteHarmony  │ all 0a/0b/0c can be parallel
   ├─ 0c color-engine: vocab docs       ┘
   ├─ 0d game-shell: activePalette state slot
@@ -20,7 +20,7 @@ Phase 2 (pipeline) — depends on 0a, 1a
   ├─ 2a image picker + downsample
   ├─ 2b k-means in Lab with elbow selection
   ├─ 2c "too simple" rejection
-  ├─ 2d gamut snap of clusters → snapped target cards
+  ├─ 2d snap-near-mix of clusters → snapped target cards
   └─ 2e card stack ordering (largest-first in v1)
 
 Phase 3 (single-card play) — depends on 0e–0f, 2d
@@ -58,21 +58,25 @@ Phase 8 (store + tubes) — independent of 1–7, can ship anytime after 0d
 
 Five-to-six small PRs, mostly parallel, each shippable on its own.
 
-### 0a — `color-engine`: `gamutSnap`
+### 0a — `color-engine`: `snapNearMix`
 
 **Worktree:** `worktrees/color-engine`
-**Branch:** `feat/gamut-snap`
-**Files:** `packages/color-engine/src/gamutSnap.ts` (+ tests)
+**Branch:** `feat/snap-near-mix`
+**Files:** `packages/color-engine/src/snapNearMix.ts` (+ tests)
 
 Pure function. Signature:
 
 ```ts
-gamutSnap(target: Lab, palette: Pigment[]): { snapped: Lab; recipe: Recipe } | null
+snapNearMix(target: Lab, options: { mixer: ColorMixer; pigments?: Pigment[]; maxDeltaE?: number }): {
+  snapped: Lab;
+  recipe: MixInput[];
+  deltaE: number;
+} | null
 ```
 
-Returns `null` when no recipe lands within an acceptable ΔE bound (signals "library expansion needed" to caller). Suggest delegating implementation details to the `pigment-engine` subagent — K–M projection, reachability LUT, or forward-search are all valid; the subagent picks.
+Returns `null` when no recipe lands within `maxDeltaE` (signals "library expansion needed" to caller). The `pigments` option restricts the search to a subset of the full library; omitting it falls back to the full `PIGMENTS` catalog. Built on `findRecipeFor` (existing two-stage brute-force + local-search) with the inner helpers parameterized over a pigment subset.
 
-**Definition of done:** `pnpm verify` green; tests cover (i) target in-gamut → snaps near-identity, (ii) target out-of-gamut → returns the closest reachable, (iii) target way out-of-gamut → returns null.
+**Definition of done:** `pnpm verify` green; tests cover (i) in-range target → low ΔE result, (ii) out-of-range + tight bound → null, (iii) pigment restriction respected, (iv) snapped Lab round-trips to its recipe within hex quantization, (v) default `maxDeltaE` rejects clearly-unreachable targets.
 
 ### 0b — `color-engine`: `describePaletteHarmony`
 
@@ -167,9 +171,9 @@ All in `worktrees/photo-paint-game`.
 
 **Branch:** `feat/too-simple-rejection`. If the k=4 candidate has any cluster with average distance < threshold to another, surface "too simple — pick another photo" before play begins.
 
-### 2d — gamut snap → target cards
+### 2d — snap-near-mix → target cards
 
-**Branch:** `feat/cluster-to-cards`. Run each centroid through `gamutSnap` (Phase 0a). Build the card stack with snapped colors. When `gamutSnap` returns null for any card, defer to Phase 4's library-expansion flow at play time (don't pre-block).
+**Branch:** `feat/cluster-to-cards`. Run each centroid through `snapNearMix` (Phase 0a). Build the card stack with snapped colors. When `snapNearMix` returns null for any card, defer to Phase 4's library-expansion flow at play time (don't pre-block).
 
 ### 2e — card stack ordering
 
@@ -278,7 +282,7 @@ Independent of phases 1–7. Can ship anytime after Phase 0d.
 
 - **0d → 0e**: game-shell exposes `activePalette` accessor; color-match-game consumes it. Two PRs in different worktrees, sequenced.
 - **0f → 1a → 3a**: `ColorMatchScreen.externalTarget` prop must exist before photo-paint scaffold; photo-paint then uses it.
-- **0a → 2d, 4b**: `gamutSnap` is the canonical projection primitive; phase 2 uses it for the cluster→cards step, phase 4 uses it to suggest library expansions.
+- **0a → 2d, 4b**: `snapNearMix` is the canonical projection primitive; phase 2 uses it for the cluster→cards step, phase 4 uses it to suggest library expansions.
 - **0b → 6b**: `describePaletteHarmony` ships from color-engine, photo-paint renders its output.
 
 ## Out of scope for v1 (explicit non-goals)

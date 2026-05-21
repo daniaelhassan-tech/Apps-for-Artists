@@ -98,7 +98,7 @@ One of the k cluster colors extracted from a photo in **photo-paint-game**, pres
 **Card stack**:
 The ordered sequence of **target cards** for a photo-paint session. Order is forced (background-to-foreground, with luminance as tiebreaker once canvas-wash ships in v2; until then largest-region-first). The user works through the stack one card at a time.
 
-**Gamut snap**:
+**Snap-near-mix**:
 The pre-game step in **photo-paint-game** that projects each raw k-means cluster centroid onto the closest color the **active palette** can actually mix. The simplified image and the target cards always show snapped colors, not raw extracted ones — the user is never asked to mix something unreachable. When no acceptable snap exists, the just-in-time "add a paint" flow surfaces a recommendation from the **pigment library**.
 
 **Value / hue / chroma**:
