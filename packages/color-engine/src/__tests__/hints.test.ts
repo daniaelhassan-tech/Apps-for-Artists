@@ -340,19 +340,35 @@ describe('suggestHintForMix (recipe-aware, simulation-based)', () => {
   });
 
   test('framing: cool target vs warm mix surfaces "Cooler." prefix', () => {
-    // Target is a cool blue; mix is a warm orange built from same recipe IDs
-    // so additive paths exist. The framing word in front should call out
-    // the dominant axis gap.
+    // Target is a cool blue; mix is a chromatic warm yellow so additive
+    // paths exist via the recipe. The framing word in front should call
+    // out the dominant warmth/value axis gap. (Yellow keeps chroma high,
+    // so the flat-path does NOT preempt warmth framing here.)
     const recipe: MixInput[] = [
       { pigmentId: 'PB15:3', grams: 3 },
       { pigmentId: 'PW6', grams: 1 },
     ];
-    // Player has only white in the mix — current Lab will be far warmer
-    // (b > 0) than the deep-blue target (b << 0).
-    const inputs: MixInput[] = [{ pigmentId: 'PW6', grams: 2 }];
+    const inputs: MixInput[] = [{ pigmentId: 'PY154', grams: 2 }];
     const hint = suggestHintForMix('#0E2B60', recipe, inputs, mixer);
     expect(hint).not.toBeNull();
     expect(hint).toMatch(/^(Cooler|Deeper)\./);
+  });
+
+  test('framing: white-tinted chromatic target surfaces "Going flat." + "instead of white"', () => {
+    // Target is a chromatic Phthalo Blue masstone — pure pigment, no white
+    // in the recipe. Player has piled on white, so the mix is much paler
+    // than the target. The chroma gap should dominate the framing, and
+    // because white is in the mix but NOT in the target recipe, the hint
+    // should contrast the chromatic add with the white the player used.
+    const recipe: MixInput[] = [{ pigmentId: 'PB15:3', grams: 4 }];
+    const inputs: MixInput[] = [
+      { pigmentId: 'PB15:3', grams: 1 },
+      { pigmentId: 'PW6', grams: 4 },
+    ];
+    const hint = suggestHintForMix('#0E2B60', recipe, inputs, mixer);
+    expect(hint).not.toBeNull();
+    expect(hint).toMatch(/^Losing chroma\./);
+    expect(hint).toMatch(/instead of white/);
   });
 
   test('framing: dark target vs light mix surfaces "Deeper." prefix', () => {
