@@ -19,7 +19,7 @@
  * and any future implementation (Kubelka-Munk, mixbox, etc.).
  */
 
-import { PIGMENTS } from '@afa/paint-data';
+import { PIGMENTS, type Pigment } from '@afa/paint-data';
 import type { ColorMixer } from './ColorMixer';
 import { hexToLab, labToHex } from './conversions';
 import { deltaE2000 } from './scoring';
@@ -56,26 +56,31 @@ export function makeRng(seed: number): () => number {
  * cap with maxPigments; if maxPigments < 2 we still floor at 2 because the
  * "must be mixable" invariant overrides the cap.)
  */
-function randomSparseRecipe(rng: () => number, maxPigments: number, maxGrams: number): MixInput[] {
+function randomSparseRecipe(
+  rng: () => number,
+  maxPigments: number,
+  maxGrams: number,
+  palette: readonly Pigment[] = PIGMENTS,
+): MixInput[] {
   const r = rng();
   let k: number;
   if (r < 0.55) k = 2;
   else if (r < 0.85) k = 3;
   else k = Math.min(maxPigments, 4);
-  k = Math.max(2, Math.min(k, maxPigments));
+  k = Math.max(2, Math.min(k, maxPigments, palette.length));
 
-  const indices = pickKDistinctIndices(PIGMENTS.length, k, rng);
+  const indices = pickKDistinctIndices(palette.length, k, rng);
 
   // 35% chance to ensure white is in the recipe (produces tinted colors)
   if (rng() < 0.35) {
-    const whiteIdx = PIGMENTS.findIndex((p) => p.id === 'PW6');
+    const whiteIdx = palette.findIndex((p) => p.id === 'PW6');
     if (whiteIdx >= 0 && !indices.includes(whiteIdx)) {
       indices[0] = whiteIdx;
     }
   }
 
   return indices.map((i) => ({
-    pigmentId: PIGMENTS[i].id,
+    pigmentId: palette[i].id,
     grams: 1 + Math.floor(rng() * maxGrams),
   }));
 }
@@ -111,6 +116,10 @@ export interface PickTargetOptions {
   readonly excludeDeltaE?: number;
   /** Hard cap on re-roll attempts before returning whatever we last got. */
   readonly maxAttempts?: number;
+  /**
+   * Pigments available to draw the recipe from. Defaults to the full PIGMENTS catalog.
+   */
+  readonly palette?: readonly Pigment[];
 }
 
 export function pickRandomAchievableTarget(
@@ -121,12 +130,13 @@ export function pickRandomAchievableTarget(
   const maxPigments = options.maxPigments ?? 4;
   const maxGrams = options.maxGrams ?? 5;
   const maxAttempts = options.maxAttempts ?? 8;
+  const palette = options.palette ?? PIGMENTS;
   const excludeLab = options.excludeHex ? hexToLab(options.excludeHex) : null;
   const excludeDeltaE = options.excludeDeltaE ?? 8;
 
   let last: { hex: string; recipe: MixInput[] } | null = null;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const recipe = randomSparseRecipe(rng, maxPigments, maxGrams);
+    const recipe = randomSparseRecipe(rng, maxPigments, maxGrams, palette);
     const lab = mixer.mix(recipe);
     const hex = labToHex(lab);
     last = { hex, recipe };
@@ -157,6 +167,11 @@ export interface FindRecipeOptions {
   readonly refineSteps?: number;
   readonly maxPigments?: number;
   readonly maxGrams?: number;
+  /**
+   * Pigments available to mix from. Defaults to the full PIGMENTS catalog.
+   * Pass a subset to restrict the search to a player's active palette.
+   */
+  readonly palette?: readonly Pigment[];
 }
 
 /**
@@ -178,12 +193,13 @@ export function findRecipeFor(
   const refineSteps = options.refineSteps ?? 60;
   const maxPigments = options.maxPigments ?? 4;
   const maxGrams = options.maxGrams ?? 5;
+  const palette = options.palette ?? PIGMENTS;
   const targetLab = hexToLab(targetHex);
 
   // Stage 1: brute force
   let best: { recipe: MixInput[]; lab: Lab; deltaE: number } | null = null;
   for (let i = 0; i < trials; i++) {
-    const recipe = randomSparseRecipe(rng, maxPigments, maxGrams);
+    const recipe = randomSparseRecipe(rng, maxPigments, maxGrams, palette);
     try {
       const lab = mixer.mix(recipe);
       const d = deltaE2000(targetLab, lab);
@@ -201,7 +217,7 @@ export function findRecipeFor(
   // Stage 2: local search refinement
   for (let step = 0; step < refineSteps; step++) {
     let improved = false;
-    for (const candidate of neighbors(best.recipe)) {
+    for (const candidate of neighbors(best.recipe, palette)) {
       try {
         const lab = mixer.mix(candidate);
         const d = deltaE2000(targetLab, lab);
@@ -230,7 +246,10 @@ export function findRecipeFor(
  *   - each pigment -1g (or removed if grams was 1)
  *   - each absent pigment added at 1g
  */
-function* neighbors(recipe: readonly MixInput[]): Generator<MixInput[]> {
+function* neighbors(
+  recipe: readonly MixInput[],
+  palette: readonly Pigment[] = PIGMENTS,
+): Generator<MixInput[]> {
   for (let i = 0; i < recipe.length; i++) {
     yield recipe.map((p, j) => (j === i ? { ...p, grams: p.grams + 1 } : p));
     if (recipe[i].grams > 1) {
@@ -240,7 +259,7 @@ function* neighbors(recipe: readonly MixInput[]): Generator<MixInput[]> {
     }
   }
   const have = new Set(recipe.map((r) => r.pigmentId));
-  for (const p of PIGMENTS) {
+  for (const p of palette) {
     if (!have.has(p.id)) {
       yield [...recipe, { pigmentId: p.id, grams: 1 }];
     }
