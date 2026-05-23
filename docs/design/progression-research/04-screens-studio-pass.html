@@ -2,204 +2,375 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Archetype: Studio Pass + Loose IAP — wireframe mocks</title>
+<title>Archetype: Studio Pass + Loose IAP</title>
 <style>
   :root {
-    --ink: #1f1f1d;
-    --ink-soft: #555149;
-    --ink-quiet: #8a8579;
-    --paper: #f8f6f1;
-    --paper-warm: #efebe0;
-    --line: #d8d3c5;
-    --accent: #1b4fb4;
+    --ink: #1A1A18;
+    --ink-soft: #4B4842;
+    --ink-quiet: #8A8479;
+    --paper: #F1ECE0;
+    --paper-warm: #E5DECF;
+    --accent: #1E2D8F;
+    --accent-deep: #13205F;
+    --warm: #E5311D;
+    --line: #D4CDB8;
+    --line-soft: #E2DBC8;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 20px;
+    --space-5: 32px;
+    --space-6: 48px;
+    --font-body: -apple-system, 'Söhne', 'Inter', system-ui, sans-serif;
+    --font-num: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: #ece8dd; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; font-size: 16px; line-height: 1.5; }
-  body { padding: 32px 24px 80px; max-width: 720px; margin: 0 auto; }
-  h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.01em; }
-  h2 { font-size: 18px; margin: 0 0 6px; }
-  p.intro { color: var(--ink-soft); margin: 0 0 20px; }
-  .placeholder-banner {
-    background: var(--paper); border: 1px solid var(--line);
-    border-left: 3px solid var(--accent); padding: 12px 14px;
-    font-size: 14px; color: var(--ink-soft); font-style: italic; margin-bottom: 32px;
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1.5;
   }
-  section.mock { margin-bottom: 48px; padding: 20px; background: var(--paper); border: 1px solid var(--line); }
-  .caption { margin: 6px 0 18px; color: var(--ink-soft); font-size: 14px; max-width: 520px; }
+  body {
+    padding: var(--space-5) var(--space-4) var(--space-6);
+    max-width: 720px; margin: 0 auto;
+  }
+  h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; margin: 0 0 var(--space-2); }
+  h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; margin: 0 0 var(--space-1); }
+  p.intro { color: var(--ink-soft); margin: 0 0 var(--space-4); font-size: 17px; }
+
+  section.mock {
+    margin-bottom: var(--space-6);
+    padding: var(--space-4);
+    background: var(--paper-warm);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .caption {
+    margin: var(--space-1) 0 var(--space-4);
+    color: var(--ink-soft);
+    font-size: 15px;
+    max-width: 520px;
+  }
+
+  /* phone-frame with paper-grain background */
   .phone-frame {
-    width: 320px; height: 640px; background: var(--paper);
-    border: 1px solid var(--line); border-radius: 28px;
-    overflow: hidden; margin: 0 auto; display: flex; flex-direction: column;
+    width: 320px; height: 640px;
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    overflow: hidden; position: relative;
+    margin: 0 auto;
+    display: flex; flex-direction: column;
+    background-color: var(--paper);
+    background-image:
+      radial-gradient(rgba(26, 26, 24, 0.05) 1px, transparent 1px),
+      radial-gradient(rgba(26, 26, 24, 0.03) 1px, transparent 1px);
+    background-position: 0 0, 7px 11px;
+    background-size: 13px 13px, 17px 17px;
   }
   .status-bar {
     height: 28px; display: flex; align-items: center; justify-content: space-between;
-    padding: 0 18px; font-size: 11px; color: var(--ink-quiet);
-    border-bottom: 1px solid var(--line); flex-shrink: 0;
+    padding: 0 var(--space-4);
+    font-size: 11px;
+    font-family: var(--font-num);
+    color: var(--ink-quiet);
+    border-bottom: 1px solid var(--line-soft);
+    flex-shrink: 0;
+    letter-spacing: 0.04em;
   }
-  .screen-body { flex: 1; padding: 16px; display: flex; flex-direction: column; overflow: hidden; }
+  .screen-body {
+    flex: 1; overflow: hidden;
+    padding: var(--space-4);
+    display: flex; flex-direction: column;
+  }
 
-  /* daily banner */
+  /* typography helpers */
+  .caps {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-quiet);
+    font-weight: 700;
+  }
+  .num {
+    font-family: var(--font-num);
+    font-feature-settings: 'tnum';
+    font-size: 14px;
+  }
+
+  /* swatch-card target */
+  .swatch-card {
+    border-radius: 4px;
+    box-shadow:
+      0 2px 0 var(--paper-warm),
+      0 8px 0 -3px var(--accent-deep);
+  }
+
+  /* primary button */
+  .btn-primary {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: 17px;
+    border: none;
+    border-radius: 8px;
+    text-align: center;
+    text-decoration: none;
+    padding: var(--space-3);
+    line-height: 1.2;
+  }
+  .btn-primary:active { background: var(--accent); }
+
+  /* hint-card */
+  .hint-card {
+    background: var(--paper-warm);
+    padding: var(--space-3);
+    border-radius: 8px;
+    margin-bottom: var(--space-4);
+  }
+  .hint-card .ctx {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-quiet);
+    font-weight: 700;
+    margin: 0 0 var(--space-1);
+  }
+  .hint-card .body { font-size: 15px; color: var(--ink); margin: 0; }
+
+  /* === Studio Pass specific === */
+
+  /* daily-target banner */
   .sp-daily {
-    background: var(--paper-warm); border: 1px solid var(--line);
-    padding: 14px; margin-bottom: 16px;
+    background: var(--paper-warm);
+    border-radius: 8px;
+    padding: var(--space-3);
+    margin-bottom: var(--space-4);
   }
   .sp-daily-row {
     display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 6px;
+    margin-bottom: var(--space-2);
   }
-  .sp-daily-label { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-quiet); }
-  .sp-daily-tag { font-size: 10px; color: var(--accent); border: 1px solid var(--accent); padding: 2px 6px; letter-spacing: 0.08em; text-transform: uppercase; }
-  .sp-daily-title { font-size: 16px; margin: 0 0 10px; }
-  .sp-daily-cta {
-    display: inline-block; background: var(--ink); color: var(--paper);
-    padding: 10px 16px; font-size: 13px; min-height: 44px;
-    display: flex; align-items: center; justify-content: center;
-    text-decoration: none;
+  .sp-daily-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-quiet);
+    font-weight: 700;
   }
+  .sp-pass-pill {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--paper);
+    background: var(--accent);
+    font-weight: 700;
+    padding: 2px var(--space-2);
+    border-radius: 10px;
+  }
+  .sp-pass-pill.outline {
+    color: var(--accent);
+    background: transparent;
+    border: 1px solid var(--accent);
+  }
+  .sp-daily-body {
+    display: flex; align-items: center; gap: var(--space-3);
+  }
+  .sp-daily-swatch {
+    width: 48px; height: 48px;
+    background: #8a9b7a;
+    border-radius: 4px;
+    box-shadow:
+      0 2px 0 var(--paper-warm),
+      0 8px 0 -3px var(--accent-deep);
+    flex-shrink: 0;
+  }
+  .sp-daily-title { font-size: 15px; font-weight: 700; margin: 0; line-height: 1.3; color: var(--ink); }
+  .sp-daily-meta { font-size: 13px; color: var(--ink-quiet); margin: 2px 0 0; }
 
+  /* collection wall */
   .sp-section-h {
-    font-size: 11px; color: var(--ink-quiet); letter-spacing: 0.1em;
-    text-transform: uppercase; margin: 0 0 8px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-quiet);
+    font-weight: 700;
+    margin: 0 0 var(--space-2);
   }
-
   .sp-wall {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2);
     overflow-y: auto; flex: 1;
   }
   .sp-page {
-    background: var(--paper-warm); border: 1px solid var(--line); padding: 8px;
+    background: var(--paper-warm);
+    border-radius: 8px;
+    padding: var(--space-2);
   }
   .sp-page-swatches {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px;
   }
-  .sp-page-swatches .s { aspect-ratio: 1; border: 1px solid var(--line); }
-  .sp-page-swatches .s.empty { background: var(--paper); border-style: dashed; }
-  .sp-page-title { font-size: 11px; margin: 6px 0 0; }
-  .sp-page-tag { font-size: 10px; color: var(--ink-quiet); }
+  .sp-page-swatches .s {
+    aspect-ratio: 1;
+    border-radius: 2px;
+    box-shadow: 0 1px 0 var(--paper-warm), 0 3px 0 -2px var(--accent-deep);
+  }
+  .sp-page-swatches .s.empty {
+    background: transparent;
+    border: 1px dashed var(--line);
+    box-shadow: none;
+  }
+  .sp-page-title { font-size: 13px; font-weight: 700; margin: var(--space-2) 0 0; color: var(--ink); }
+  .sp-page-tag { font-size: 11px; color: var(--ink-quiet); margin: 2px 0 0; }
 
-  /* header strip */
+  /* in-mode header strip */
   .sp-header-strip {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 10px 14px; border-bottom: 1px solid var(--line);
-    font-size: 12px; color: var(--ink-soft);
+    display: flex; align-items: center; gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--line-soft);
   }
-  .sp-header-pill {
-    background: var(--accent); color: var(--paper);
-    font-size: 10px; padding: 2px 6px; letter-spacing: 0.08em; text-transform: uppercase;
-  }
+  .sp-header-label { font-size: 13px; color: var(--ink-soft); }
+  .sp-header-pill-wrap { margin-left: auto; }
   .canvas-placeholder {
-    flex: 1; background: repeating-linear-gradient(0deg, transparent, transparent 11px, rgba(0,0,0,0.04) 11px, rgba(0,0,0,0.04) 12px);
-    border: 1px dashed var(--line); color: var(--ink-quiet);
+    flex: 1;
+    border: 1px dashed var(--line);
+    color: var(--ink-quiet);
     display: flex; align-items: center; justify-content: center;
-    font-size: 13px; margin: 12px; border-radius: 4px;
+    font-size: 13px;
+    margin: var(--space-3);
+    border-radius: 4px;
   }
 
   /* reward */
-  .sp-reward { flex: 1; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; padding: 24px; text-align: center; }
-  .sp-reward-swatch {
-    width: 100px; height: 100px;
-    background: #6f5b7a; border: 1px solid var(--line);
-    margin-bottom: 16px;
+  .sp-reward {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: var(--space-4); text-align: center;
   }
-  .sp-reward-h { font-size: 17px; margin: 0 0 6px; }
-  .sp-reward-body { font-size: 14px; color: var(--ink-soft); margin: 0 0 20px; max-width: 240px; }
-  .sp-reward-cta-row { display: flex; gap: 8px; }
+  .sp-reward-swatch {
+    width: 120px; height: 120px;
+    background: #8a9b7a;
+    border-radius: 6px;
+    box-shadow:
+      0 4px 0 var(--paper-warm),
+      0 12px 0 -4px var(--accent-deep);
+    margin-bottom: var(--space-5);
+  }
+  .sp-reward-h { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 var(--space-2); }
+  .sp-reward-body { color: var(--ink-soft); font-size: 15px; margin: 0 0 var(--space-4); max-width: 220px; }
+  .sp-reward-cta-row { display: flex; gap: var(--space-2); width: 100%; max-width: 260px; margin-bottom: var(--space-4); }
   .sp-reward-btn {
-    border: 1px solid var(--line); padding: 10px 14px;
-    font-size: 13px; min-height: 44px; display: inline-flex; align-items: center;
+    flex: 1; min-height: 44px;
+    font-family: var(--font-body); font-weight: 700; font-size: 15px;
+    border: 1px solid var(--line);
+    background: transparent; color: var(--ink);
+    border-radius: 8px;
+    padding: var(--space-2);
+    display: inline-flex; align-items: center; justify-content: center;
+    text-decoration: none;
   }
   .sp-reward-btn.primary {
     background: var(--ink); color: var(--paper); border-color: var(--ink);
   }
   .sp-reward-iap-hint {
-    margin-top: 24px; font-size: 11px; color: var(--ink-quiet);
-    text-align: center; max-width: 220px;
+    font-size: 13px; color: var(--ink-quiet);
+    max-width: 240px; margin: 0;
   }
 
   /* paywall = pass */
-  .sp-paywall { flex: 1; padding: 20px; display: flex; flex-direction: column; }
-  .sp-paywall-h { font-size: 20px; margin: 0 0 4px; text-align: center; }
-  .sp-paywall-sub { font-size: 13px; color: var(--ink-quiet); text-align: center; margin: 0 0 18px; }
+  .sp-paywall { flex: 1; padding: var(--space-4); display: flex; flex-direction: column; }
+  .sp-paywall h3 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 var(--space-1); text-align: center; }
+  .sp-paywall .sub { font-size: 13px; color: var(--ink-quiet); text-align: center; margin: 0 0 var(--space-4); }
   .sp-paywall-primary {
-    border: 1px solid var(--accent); padding: 14px;
-    background: var(--paper-warm); margin-bottom: 14px;
+    background: var(--paper-warm);
+    border-radius: 8px;
+    padding: var(--space-3);
+    margin-bottom: var(--space-3);
+    border: 1px solid var(--accent);
   }
-  .sp-paywall-primary-label { font-size: 10px; color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 4px; }
-  .sp-paywall-primary-h { font-size: 16px; margin: 0; }
-  .sp-paywall-bonus-list { list-style: none; padding: 0; margin: 0 0 16px; }
-  .sp-paywall-bonus-list li {
-    padding: 10px 0; border-bottom: 1px solid var(--line);
+  .sp-paywall-primary-label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--accent); font-weight: 700; margin: 0 0 var(--space-1);
+  }
+  .sp-paywall-primary-h { font-size: 15px; font-weight: 700; margin: 0; color: var(--ink); line-height: 1.3; }
+  .sp-paywall-bonus { list-style: none; padding: 0; margin: 0 0 var(--space-3); }
+  .sp-paywall-bonus li {
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--line-soft);
     font-size: 13px; color: var(--ink-soft);
   }
   .sp-paywall-row {
     display: flex; justify-content: space-between;
-    padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px;
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--line-soft);
+    font-size: 15px;
   }
-  .sp-paywall-row.accent { color: var(--accent); }
-  .sp-paywall-cta {
-    margin-top: auto; background: var(--ink); color: var(--paper);
-    padding: 14px; text-align: center; font-size: 14px; min-height: 44px;
-  }
-  .sp-paywall-iap-foot {
-    text-align: center; font-size: 11px; color: var(--ink-quiet); padding-top: 10px;
+  .sp-paywall-row .accent { color: var(--accent); font-weight: 700; font-family: var(--font-num); font-feature-settings: 'tnum'; }
+  .sp-paywall-cta { margin-top: auto; padding-top: var(--space-3); }
+  .sp-paywall-foot {
+    text-align: center; font-size: 12px; color: var(--ink-quiet);
+    margin: var(--space-2) 0 0;
   }
 
   /* constraint = pass-gated mode entry */
-  .sp-constraint { flex: 1; padding: 20px; display: flex; flex-direction: column; }
-  .sp-constraint-card {
-    border: 1px solid var(--line); padding: 16px;
-    margin-bottom: 12px;
+  .sp-constraint { flex: 1; padding: var(--space-4); display: flex; flex-direction: column; }
+  .sp-constraint h3 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 var(--space-3); }
+  .sp-mode-card {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: var(--space-3);
+    margin-bottom: var(--space-2);
+    background: var(--paper);
   }
-  .sp-constraint-card.locked {
-    background: var(--paper-warm);
-  }
-  .sp-constraint-card-h { font-size: 16px; margin: 0 0 4px; }
-  .sp-constraint-card-desc { font-size: 13px; color: var(--ink-soft); margin: 0 0 10px; }
-  .sp-pass-badge {
-    font-size: 10px; color: var(--accent); border: 1px solid var(--accent);
-    padding: 2px 6px; letter-spacing: 0.08em; text-transform: uppercase;
-    display: inline-block;
-  }
-  .sp-constraint-cta {
-    display: block; background: var(--ink); color: var(--paper);
-    padding: 14px; text-align: center; font-size: 14px; min-height: 44px;
-    text-decoration: none; margin-top: auto;
-  }
-  .sp-constraint-iap-link {
-    margin-top: 10px; text-align: center; font-size: 12px; color: var(--ink-quiet);
+  .sp-mode-card.locked { background: var(--paper-warm); }
+  .sp-mode-card-h { font-size: 15px; font-weight: 700; margin: 0 0 var(--space-1); color: var(--ink); }
+  .sp-mode-card-desc { font-size: 13px; color: var(--ink-quiet); margin: 0; }
+  .sp-mode-card .sp-pass-pill { margin-bottom: var(--space-2); }
+  .sp-constraint-foot {
+    text-align: center; font-size: 13px; color: var(--ink-quiet);
+    margin-top: auto; padding-top: var(--space-3);
   }
 </style>
 </head>
 <body>
   <h1>Archetype: Studio Pass + Loose IAP</h1>
-  <p class="intro">A hybrid. Small subscription ("Ultramarine Studio") gates the constraint hard mode and the daily-fresh-target feature; loose à-la-carte IAP sells cosmetics (paper textures, swatch frame styles). Free users get every chapter and the full spine. The most graceful-failing model.</p>
-  <div class="placeholder-banner">Wireframe fidelity — visual styling is placeholder pending Phase B redesign. Evaluate structure and layout, not finish.</div>
+  <p class="intro">A hybrid. A small subscription (Ultramarine Studio) gates the constraint mode and the daily-fresh-target. Loose IAP sells cosmetics. Free users get every chapter and the full spine. The most graceful-failing model.</p>
 
   <section class="mock">
-    <h2>1. Home / skill-tree</h2>
-    <p class="caption">Launch view is the sketchbook (like Palette Collection) with a today's-target banner pinned at top. The banner carries a "Studio" tag when the user has the pass — without it, the daily refreshes once a week.</p>
+    <h2>1. Home</h2>
+    <p class="caption">Launch state is the collection wall with a daily-target banner pinned at top. The Studio pill marks pass-gated content. Without the pass, the banner refreshes once a week.</p>
     <div class="phone-frame">
       <div class="status-bar"><span>9:41</span><span>Ultramarine</span></div>
       <div class="screen-body">
         <div class="sp-daily">
           <div class="sp-daily-row">
-            <span class="sp-daily-label">Today · Thursday</span>
-            <span class="sp-daily-tag">Studio · fresh</span>
+            <span class="sp-daily-label">Today, Thursday</span>
+            <span class="sp-pass-pill">Studio, fresh</span>
           </div>
-          <p class="sp-daily-title">A muted sage, just past noon</p>
-          <a class="sp-daily-cta" href="#">Paint today</a>
+          <div class="sp-daily-body">
+            <div class="sp-daily-swatch"></div>
+            <div>
+              <p class="sp-daily-title">A muted sage, just past noon</p>
+              <p class="sp-daily-meta">Multi-axis, one round</p>
+            </div>
+          </div>
         </div>
-        <p class="sp-section-h">Your sketchbook · 23 pages</p>
+        <p class="sp-section-h">Your collection, 23 pages</p>
         <div class="sp-wall">
           <div class="sp-page">
             <div class="sp-page-swatches">
-              <div class="s" style="background:#1a1a1a;"></div>
-              <div class="s" style="background:#3c3c3c;"></div>
-              <div class="s" style="background:#6c6c6c;"></div>
-              <div class="s" style="background:#9c9c9c;"></div>
-              <div class="s" style="background:#c8c8c8;"></div>
-              <div class="s" style="background:#e8e6e0;"></div>
+              <div class="s" style="background:#1a1a18;"></div>
+              <div class="s" style="background:#3c3c3a;"></div>
+              <div class="s" style="background:#6c6c68;"></div>
+              <div class="s" style="background:#9c9c96;"></div>
+              <div class="s" style="background:#c8c8c0;"></div>
+              <div class="s" style="background:#e8e2d4;"></div>
               <div class="s" style="background:#f3eee2;"></div>
               <div class="s empty"></div>
             </div>
@@ -232,7 +403,7 @@
               <div class="s empty"></div>
             </div>
             <p class="sp-page-title">Olive light</p>
-            <p class="sp-page-tag">No black · Studio</p>
+            <p class="sp-page-tag">No black, Studio</p>
           </div>
           <div class="sp-page">
             <div class="sp-page-swatches">
@@ -254,87 +425,89 @@
   </section>
 
   <section class="mock">
-    <h2>2. In-mode header strip</h2>
-    <p class="caption">Inside a round. The strip carries a small Studio pill when the player is in a pass-gated mode (daily fresh target, constraint mode). The pill is the only place the subscription state surfaces during play.</p>
+    <h2>2. In-round header</h2>
+    <p class="caption">Inside a round. The strip carries a small Studio pill when the player is in a pass-gated mode. The pill is the only place the subscription state surfaces during play.</p>
     <div class="phone-frame">
       <div class="status-bar"><span>9:42</span><span></span></div>
       <div class="sp-header-strip">
-        <span>Today's target · multi-axis</span>
-        <span class="sp-header-pill">Studio</span>
+        <span class="sp-header-label">Today's target, multi-axis</span>
+        <span class="sp-header-pill-wrap"><span class="sp-pass-pill">Studio</span></span>
       </div>
       <div class="canvas-placeholder">[mixing canvas]</div>
     </div>
   </section>
 
   <section class="mock">
-    <h2>3. Post-session reward</h2>
-    <p class="caption">Round cleared. Mixed swatch large; two CTAs: continue painting (back to the sketchbook) or browse cosmetics. The IAP nudge is a small text link below — never a hard sell. The single primary action stays painterly.</p>
+    <h2>3. Round clear</h2>
+    <p class="caption">Round cleared. The mixed swatch is shown large. One primary action returns the player to the collection, with a soft secondary option to name the swatch. The cosmetic nudge is a small line below.</p>
     <div class="phone-frame">
       <div class="status-bar"><span>9:46</span><span></span></div>
       <div class="sp-reward">
         <div class="sp-reward-swatch"></div>
-        <p class="sp-reward-h">A muted sage lands.</p>
+        <p class="sp-reward-h">Cleared. The sage settled.</p>
         <p class="sp-reward-body">Saved to today's page. Three more fresh targets this week.</p>
         <div class="sp-reward-cta-row">
-          <div class="sp-reward-btn primary">Back to sketchbook</div>
-          <div class="sp-reward-btn">Name it</div>
+          <a class="sp-reward-btn primary" href="#">Back to collection</a>
+          <a class="sp-reward-btn" href="#">Name it</a>
         </div>
-        <p class="sp-reward-iap-hint">New this week in the cover shelf — three letterpress paper textures.</p>
+        <p class="sp-reward-iap-hint">New in the cover shelf, three letterpress paper textures.</p>
       </div>
     </div>
   </section>
 
   <section class="mock">
-    <h2>4. Locked-state / paywall</h2>
-    <p class="caption">Studio Pass pitch. ONE primary benefit (daily fresh target) carries the headline; constraint mode and insights are secondary. The Loose IAP catalog is a separate surface entirely — not bundled here.</p>
+    <h2>4. Studio Pass paywall</h2>
+    <p class="caption">Studio Pass pitch. One primary benefit (daily fresh target) carries the headline. Constraint mode and insights are bonuses. The Loose IAP catalog lives on a separate surface.</p>
     <div class="phone-frame">
       <div class="status-bar"><span>9:43</span><span></span></div>
       <div class="sp-paywall">
-        <p class="sp-paywall-h">A fresh target each day</p>
-        <p class="sp-paywall-sub">Ultramarine Studio · the small subscription that opens daily.</p>
+        <h3>A fresh target each day</h3>
+        <p class="sub">Ultramarine Studio. The small subscription that opens daily.</p>
         <div class="sp-paywall-primary">
           <p class="sp-paywall-primary-label">The main thing</p>
-          <p class="sp-paywall-primary-h">Every day a new daily target, curated to your level</p>
+          <p class="sp-paywall-primary-h">A new daily target, tuned to your level</p>
         </div>
-        <ul class="sp-paywall-bonus-list">
-          <li>And · the constraint mode (mix without black)</li>
-          <li>And · insights on how your eye is changing</li>
-          <li>And · early access to new modes</li>
+        <ul class="sp-paywall-bonus">
+          <li>And, the constraint mode (mix without black)</li>
+          <li>And, insights on how your eye is changing</li>
+          <li>And, early access to new chapters</li>
         </ul>
-        <div class="sp-paywall-row accent"><span>Monthly</span><span>$3.99</span></div>
-        <div class="sp-paywall-row"><span>Yearly</span><span>$29.99 · save 38%</span></div>
-        <div class="sp-paywall-cta">Try Studio</div>
-        <p class="sp-paywall-iap-foot">Looking for paper textures? They're in the cover shelf.</p>
+        <div class="sp-paywall-row"><span>Monthly</span><span class="accent">$3.99</span></div>
+        <div class="sp-paywall-row"><span>Yearly</span><span>$29.99, save 38%</span></div>
+        <div class="sp-paywall-cta">
+          <button class="btn-primary">Try Studio</button>
+        </div>
+        <p class="sp-paywall-foot">Looking for paper textures? They're in the cover shelf.</p>
       </div>
     </div>
   </section>
 
   <section class="mock">
-    <h2>5. Constraint-mode entry</h2>
-    <p class="caption">Constraint mode is a Studio-gated mode card. The "Studio" badge is the only conversion cue; tapping the locked card opens the paywall above. A tiny text link at the bottom points to the IAP catalog so the two surfaces stay distinct.</p>
+    <h2>5. Constraint entry</h2>
+    <p class="caption">The constraint mode sits as a Studio-gated card alongside the free chapters. The Studio pill is the only conversion cue. Tapping a locked card opens the paywall. A small link points to the cosmetic catalog.</p>
     <div class="phone-frame">
       <div class="status-bar"><span>9:50</span><span></span></div>
       <div class="sp-constraint">
-        <h3 style="font-size:18px; margin:0 0 12px;">Choose a mode</h3>
-        <div class="sp-constraint-card">
-          <p class="sp-constraint-card-h">Brightness · value only</p>
-          <p class="sp-constraint-card-desc">Match light and dark. Free.</p>
+        <h3>Choose a chapter</h3>
+        <div class="sp-mode-card">
+          <p class="sp-mode-card-h">Brightness</p>
+          <p class="sp-mode-card-desc">Match light and dark. Free.</p>
         </div>
-        <div class="sp-constraint-card">
-          <p class="sp-constraint-card-h">Hue Tuner</p>
-          <p class="sp-constraint-card-desc">Which colour is it. Free.</p>
+        <div class="sp-mode-card">
+          <p class="sp-mode-card-h">Hue Tuner</p>
+          <p class="sp-mode-card-desc">Which colour is it. Free.</p>
         </div>
-        <div class="sp-constraint-card locked">
-          <span class="sp-pass-badge">Studio</span>
-          <p class="sp-constraint-card-h" style="margin-top: 8px;">Without black</p>
-          <p class="sp-constraint-card-desc">The constraint that teaches the chroma habit no book can.</p>
+        <div class="sp-mode-card locked">
+          <span class="sp-pass-pill outline">Studio</span>
+          <p class="sp-mode-card-h">No black this round</p>
+          <p class="sp-mode-card-desc">The chroma habit no book can teach.</p>
         </div>
-        <div class="sp-constraint-card locked">
-          <span class="sp-pass-badge">Studio</span>
-          <p class="sp-constraint-card-h" style="margin-top: 8px;">Without black or white</p>
-          <p class="sp-constraint-card-desc">Hardest tier. Pure pigment-on-pigment.</p>
+        <div class="sp-mode-card locked">
+          <span class="sp-pass-pill outline">Studio</span>
+          <p class="sp-mode-card-h">No black or white</p>
+          <p class="sp-mode-card-desc">Pure pigment on pigment.</p>
         </div>
-        <p class="sp-constraint-iap-link">Sketchbook covers and paper textures · cover shelf</p>
+        <p class="sp-constraint-foot">Covers and paper textures, cover shelf.</p>
       </div>
     </div>
   </section>

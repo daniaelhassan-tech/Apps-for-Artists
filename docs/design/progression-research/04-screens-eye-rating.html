@@ -2,218 +2,397 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Archetype: Eye Rating — wireframe mocks</title>
+<title>Archetype: Eye Rating</title>
 <style>
   :root {
-    --ink: #1f1f1d;
-    --ink-soft: #555149;
-    --ink-quiet: #8a8579;
-    --paper: #f8f6f1;
-    --paper-warm: #efebe0;
-    --line: #d8d3c5;
-    --accent: #1b4fb4;
+    --ink: #1A1A18;
+    --ink-soft: #4B4842;
+    --ink-quiet: #8A8479;
+    --paper: #F1ECE0;
+    --paper-warm: #E5DECF;
+    --accent: #1E2D8F;
+    --accent-deep: #13205F;
+    --warm: #E5311D;
+    --line: #D4CDB8;
+    --line-soft: #E2DBC8;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 20px;
+    --space-5: 32px;
+    --space-6: 48px;
+    --font-body: -apple-system, 'Söhne', 'Inter', system-ui, sans-serif;
+    --font-num: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: #ece8dd; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; font-size: 16px; line-height: 1.5; }
-  body { padding: 32px 24px 80px; max-width: 720px; margin: 0 auto; }
-  h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.01em; }
-  h2 { font-size: 18px; margin: 0 0 6px; }
-  p.intro { color: var(--ink-soft); margin: 0 0 20px; }
-  .placeholder-banner {
-    background: var(--paper); border: 1px solid var(--line);
-    border-left: 3px solid var(--accent); padding: 12px 14px;
-    font-size: 14px; color: var(--ink-soft); font-style: italic; margin-bottom: 32px;
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1.5;
   }
-  section.mock { margin-bottom: 48px; padding: 20px; background: var(--paper); border: 1px solid var(--line); }
-  .caption { margin: 6px 0 18px; color: var(--ink-soft); font-size: 14px; max-width: 520px; }
+  body {
+    padding: var(--space-5) var(--space-4) var(--space-6);
+    max-width: 720px; margin: 0 auto;
+  }
+  h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; margin: 0 0 var(--space-2); }
+  h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; margin: 0 0 var(--space-1); }
+  p.intro { color: var(--ink-soft); margin: 0 0 var(--space-4); font-size: 17px; }
+
+  section.mock {
+    margin-bottom: var(--space-6);
+    padding: var(--space-4);
+    background: var(--paper-warm);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .caption {
+    margin: var(--space-1) 0 var(--space-4);
+    color: var(--ink-soft);
+    font-size: 15px;
+    max-width: 520px;
+  }
+
+  /* phone-frame with paper-grain background */
   .phone-frame {
-    width: 320px; height: 640px; background: var(--paper);
-    border: 1px solid var(--line); border-radius: 28px;
-    overflow: hidden; margin: 0 auto; display: flex; flex-direction: column;
+    width: 320px; height: 640px;
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    overflow: hidden; position: relative;
+    margin: 0 auto;
+    display: flex; flex-direction: column;
+    background-color: var(--paper);
+    background-image:
+      radial-gradient(rgba(26, 26, 24, 0.05) 1px, transparent 1px),
+      radial-gradient(rgba(26, 26, 24, 0.03) 1px, transparent 1px);
+    background-position: 0 0, 7px 11px;
+    background-size: 13px 13px, 17px 17px;
   }
   .status-bar {
     height: 28px; display: flex; align-items: center; justify-content: space-between;
-    padding: 0 18px; font-size: 11px; color: var(--ink-quiet);
-    border-bottom: 1px solid var(--line); flex-shrink: 0;
+    padding: 0 var(--space-4);
+    font-size: 11px;
+    font-family: var(--font-num);
+    color: var(--ink-quiet);
+    border-bottom: 1px solid var(--line-soft);
+    flex-shrink: 0;
+    letter-spacing: 0.04em;
   }
-  .screen-body { flex: 1; padding: 16px; display: flex; flex-direction: column; overflow: hidden; }
-
-  .er-title { font-size: 20px; margin: 0 0 4px; }
-  .er-sub { font-size: 13px; color: var(--ink-quiet); margin: 0 0 20px; }
-
-  .er-stat-grid {
-    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;
-    margin-bottom: 20px;
+  .screen-body {
+    flex: 1; overflow: hidden;
+    padding: var(--space-4);
+    display: flex; flex-direction: column;
   }
-  .er-stat {
-    border: 1px solid var(--line); padding: 12px 10px;
+
+  /* typography helpers */
+  .caps {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-quiet);
+    font-weight: 700;
+  }
+  .num {
+    font-family: var(--font-num);
+    font-feature-settings: 'tnum';
+    font-size: 14px;
+  }
+
+  /* swatch-card target */
+  .swatch-card {
+    border-radius: 4px;
+    box-shadow:
+      0 2px 0 var(--paper-warm),
+      0 8px 0 -3px var(--accent-deep);
+  }
+
+  /* primary button */
+  .btn-primary {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: 17px;
+    border: none;
+    border-radius: 8px;
+    text-align: center;
+    text-decoration: none;
+    padding: var(--space-3);
+    line-height: 1.2;
+  }
+  .btn-primary:active { background: var(--accent); }
+
+  /* hint-card */
+  .hint-card {
+    background: var(--paper-warm);
+    padding: var(--space-3);
+    border-radius: 8px;
+    margin-bottom: var(--space-4);
+  }
+  .hint-card .ctx {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-quiet);
+    font-weight: 700;
+    margin: 0 0 var(--space-1);
+  }
+  .hint-card .body { font-size: 15px; color: var(--ink); margin: 0; }
+
+  /* === Eye Rating specific === */
+  .er-greeting { font-size: 13px; color: var(--ink-quiet); margin: 0 0 var(--space-1); }
+  .er-title { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 var(--space-1); }
+  .er-sub { font-size: 13px; color: var(--ink-quiet); margin: 0 0 var(--space-4); }
+
+  .er-axis-grid {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+  .er-axis {
+    background: var(--paper-warm);
+    border-radius: 8px;
+    padding: var(--space-3) var(--space-2);
     text-align: center;
   }
-  .er-stat-label { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-quiet); margin: 0 0 4px; }
-  .er-stat-num {
-    font-size: 24px; margin: 0;
-    font-variant-numeric: tabular-nums;
-    font-weight: 400;
-    letter-spacing: -0.01em;
+  .er-axis-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-quiet);
+    font-weight: 700;
+    margin: 0 0 var(--space-1);
   }
+  .er-axis-num {
+    font-family: var(--font-num);
+    font-feature-settings: 'tnum';
+    font-size: 22px;
+    color: var(--ink);
+    margin: 0;
+  }
+  .er-axis.current { border: 1px solid var(--accent); }
 
   .er-multi {
-    border: 1px solid var(--line); padding: 14px;
-    margin-bottom: 16px;
     display: flex; justify-content: space-between; align-items: baseline;
+    padding: var(--space-3);
+    background: var(--paper-warm);
+    border-radius: 8px;
+    margin-bottom: var(--space-4);
   }
   .er-multi-label { font-size: 13px; color: var(--ink-soft); }
-  .er-multi-num { font-size: 28px; font-variant-numeric: tabular-nums; }
+  .er-multi-num {
+    font-family: var(--font-num);
+    font-feature-settings: 'tnum';
+    font-size: 22px;
+    color: var(--ink);
+  }
 
-  .er-chapter-list { list-style: none; padding: 0; margin: 0; }
+  .er-chapter-list { list-style: none; padding: 0; margin: 0 0 var(--space-3); }
   .er-chapter-list li {
-    padding: 14px 0;
-    border-bottom: 1px solid var(--line);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--line-soft);
     display: flex; justify-content: space-between; align-items: center;
   }
-  .er-chapter-name { font-size: 15px; }
-  .er-chapter-meta { font-size: 11px; color: var(--ink-quiet); margin-top: 2px; }
+  .er-chapter-list li:last-child { border-bottom: none; }
+  .er-chapter-name { font-size: 15px; font-weight: 700; color: var(--ink); }
+  .er-chapter-meta { font-size: 13px; color: var(--ink-quiet); margin-top: 2px; }
   .er-chapter-rating {
-    font-size: 14px; color: var(--ink-soft);
-    font-variant-numeric: tabular-nums;
+    font-family: var(--font-num);
+    font-feature-settings: 'tnum';
+    font-size: 14px;
+    color: var(--ink-soft);
   }
-  .er-chapter-locked { color: var(--ink-quiet); font-size: 11px; }
-
-  .er-cta {
-    display: block; background: var(--ink); color: var(--paper);
-    padding: 14px; text-align: center; font-size: 14px; min-height: 44px;
-    text-decoration: none; margin-top: 16px;
+  .er-chapter-locked {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-quiet);
+    font-weight: 700;
+    display: inline-flex; align-items: center; gap: var(--space-1);
   }
 
-  /* header strip */
+  .er-cta-wrap { margin-top: auto; padding-top: var(--space-3); }
+
+  /* in-mode header strip */
   .er-header-strip {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--line);
-    font-size: 12px; color: var(--ink-soft);
+    display: flex; align-items: center; gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--line-soft);
   }
+  .er-header-label { font-size: 13px; color: var(--ink-soft); }
   .er-header-rating {
-    font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ink);
+    margin-left: auto;
+    font-family: var(--font-num);
+    font-feature-settings: 'tnum';
+    font-size: 13px;
+    color: var(--ink-soft);
   }
   .canvas-placeholder {
-    flex: 1; background: repeating-linear-gradient(0deg, transparent, transparent 11px, rgba(0,0,0,0.04) 11px, rgba(0,0,0,0.04) 12px);
-    border: 1px dashed var(--line); color: var(--ink-quiet);
+    flex: 1;
+    border: 1px dashed var(--line);
+    color: var(--ink-quiet);
     display: flex; align-items: center; justify-content: center;
-    font-size: 13px; margin: 12px; border-radius: 4px;
+    font-size: 13px;
+    margin: var(--space-3);
+    border-radius: 4px;
   }
 
   /* reward */
-  .er-reward { flex: 1; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; padding: 24px; text-align: center; }
-  .er-reward-swatch {
-    width: 100px; height: 100px;
-    background: #6f5b7a; border: 1px solid var(--line);
-    margin-bottom: 20px;
+  .er-reward {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: var(--space-4); text-align: center;
   }
-  .er-reward-headline { font-size: 17px; margin: 0 0 6px; }
-  .er-reward-body { font-size: 14px; color: var(--ink-soft); margin: 0 0 24px; max-width: 240px; }
-  .er-reward-rating-row {
+  .er-reward-swatch {
+    width: 120px; height: 120px;
+    background: #6f5b7a;
+    border-radius: 6px;
+    box-shadow:
+      0 4px 0 var(--paper-warm),
+      0 12px 0 -4px var(--accent-deep);
+    margin-bottom: var(--space-5);
+  }
+  .er-reward-headline { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 var(--space-2); }
+  .er-reward-body { color: var(--ink-soft); font-size: 15px; margin: 0 0 var(--space-4); max-width: 220px; }
+  .er-reward-row {
     display: flex; justify-content: space-between; align-items: baseline;
-    padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
-    width: 240px; margin-bottom: 18px;
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--line-soft);
+    border-bottom: 1px solid var(--line-soft);
+    width: 220px; margin-bottom: var(--space-4);
     font-size: 14px;
   }
-  .er-reward-rating-row .label { color: var(--ink-soft); }
-  .er-reward-rating-row .val { font-variant-numeric: tabular-nums; font-size: 18px; }
-  .er-reward-rating-row .delta { font-size: 11px; color: var(--ink-quiet); margin-left: 4px; }
+  .er-reward-row .label { color: var(--ink-soft); }
+  .er-reward-row .val {
+    font-family: var(--font-num);
+    font-feature-settings: 'tnum';
+    font-size: 18px;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .er-reward-row .delta {
+    font-family: var(--font-num);
+    font-feature-settings: 'tnum';
+    font-size: 11px;
+    color: var(--ink-quiet);
+    margin-left: var(--space-1);
+  }
 
   /* paywall = insights */
-  .er-paywall { flex: 1; padding: 20px; display: flex; flex-direction: column; }
-  .er-paywall-h { font-size: 18px; margin: 0 0 4px; text-align: center; }
-  .er-paywall-sub { font-size: 13px; color: var(--ink-quiet); text-align: center; margin: 0 0 20px; }
+  .er-paywall { flex: 1; padding: var(--space-4); display: flex; flex-direction: column; }
+  .er-paywall h3 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 var(--space-1); text-align: center; }
+  .er-paywall .sub { font-size: 13px; color: var(--ink-quiet); text-align: center; margin: 0 0 var(--space-4); }
   .er-paywall-preview {
-    border: 1px solid var(--line); padding: 14px;
     background: var(--paper-warm);
-    margin-bottom: 16px;
+    border-radius: 8px;
+    padding: var(--space-3);
+    margin-bottom: var(--space-3);
     position: relative;
     overflow: hidden;
   }
   .er-paywall-preview::after {
     content: '';
     position: absolute; inset: 0;
-    background: linear-gradient(to bottom, transparent 40%, var(--paper-warm) 100%);
+    background: linear-gradient(to bottom, transparent 45%, var(--paper-warm) 100%);
+    pointer-events: none;
   }
-  .er-paywall-preview-label { font-size: 10px; color: var(--ink-quiet); letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 8px; }
+  .er-paywall-preview-label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--ink-quiet); font-weight: 700; margin: 0 0 var(--space-2);
+  }
   .er-paywall-graph {
     height: 60px; position: relative;
-    background: repeating-linear-gradient(0deg, var(--paper) 0, var(--paper) 1px, transparent 1px, transparent 15px);
+    background: repeating-linear-gradient(0deg, var(--line-soft) 0, var(--line-soft) 1px, transparent 1px, transparent 15px);
   }
   .er-paywall-graph .line {
-    position: absolute; left: 0; right: 0; top: 30%; height: 1px;
+    position: absolute; left: 0; right: 0; top: 30%; height: 2px;
     background: var(--accent);
     transform: rotate(-8deg);
+    border-radius: 1px;
+  }
+  .er-paywall-preview-note {
+    font-family: var(--font-num);
+    font-feature-settings: 'tnum';
+    font-size: 12px; color: var(--ink-soft);
+    margin: var(--space-2) 0 0;
   }
   .er-paywall-row {
     display: flex; justify-content: space-between;
-    padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px;
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--line-soft);
+    font-size: 15px;
   }
-  .er-paywall-row.accent { color: var(--accent); }
-  .er-paywall-cta {
-    margin-top: auto; background: var(--ink); color: var(--paper);
-    padding: 14px; text-align: center; font-size: 14px; min-height: 44px;
-  }
+  .er-paywall-row .accent { color: var(--accent); font-weight: 700; font-family: var(--font-num); font-feature-settings: 'tnum'; }
+  .er-paywall-cta { margin-top: auto; padding-top: var(--space-3); }
 
   /* constraint = combined-rating threshold */
-  .er-constraint { flex: 1; padding: 20px; display: flex; flex-direction: column; }
-  .er-constraint-state {
-    border: 1px solid var(--accent); padding: 14px;
-    background: var(--paper-warm); margin-bottom: 16px;
-  }
-  .er-constraint-state-label { font-size: 10px; color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 4px; }
-  .er-constraint-state-h { font-size: 16px; margin: 0; }
-  .er-constraint h3 { font-size: 18px; margin: 0 0 4px; }
-  .er-constraint > p { font-size: 14px; color: var(--ink-soft); margin: 0 0 16px; }
-  .er-thresh-list { list-style: none; padding: 0; margin: 0 0 auto; }
+  .er-constraint { flex: 1; padding: var(--space-4); display: flex; flex-direction: column; }
+  .er-constraint h3 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 var(--space-3); }
+  .er-thresh-list { list-style: none; padding: 0; margin: 0; }
   .er-thresh-list li {
-    padding: 10px 0; border-bottom: 1px solid var(--line);
-    display: flex; justify-content: space-between; font-size: 14px;
-    font-variant-numeric: tabular-nums;
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--line-soft);
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 15px;
   }
-  .er-thresh-list .met { color: var(--ink); }
-  .er-thresh-list .pending { color: var(--ink-quiet); }
-  .er-thresh-check { font-size: 12px; color: var(--accent); }
+  .er-thresh-list .axis { color: var(--ink); }
+  .er-thresh-list .val {
+    font-family: var(--font-num);
+    font-feature-settings: 'tnum';
+    font-size: 14px;
+    color: var(--ink-soft);
+  }
+  .er-thresh-list .val .target { color: var(--ink-quiet); }
+  .er-thresh-list .met .val { color: var(--ink); font-weight: 600; }
+  .er-thresh-check {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--accent); font-weight: 700; margin-left: var(--space-1);
+  }
+  .er-constraint-footnote {
+    margin-top: var(--space-4); font-size: 13px; color: var(--ink-quiet);
+  }
 </style>
 </head>
 <body>
   <h1>Archetype: Eye Rating</h1>
-  <p class="intro">A per-axis proficiency rating (value, hue, chroma) that quietly creeps up with practice. The rating drives adaptive difficulty — better players see subtler targets. Progress is the gentle rise of three small numbers, never celebrated.</p>
-  <div class="placeholder-banner">Wireframe fidelity — visual styling is placeholder pending Phase B redesign. Evaluate structure and layout, not finish.</div>
+  <p class="intro">A per-axis proficiency rating (value, hue, chroma) that creeps up with practice. The rating drives adaptive difficulty. Progress is the gentle rise of three small numbers, never celebrated.</p>
 
   <section class="mock">
-    <h2>1. Home / skill-tree</h2>
-    <p class="caption">Launch view. Three small tabular numbers across the top — the entire progression artifact — followed by a combined Tuner rating. Chapter list shows current rating beside each, but the numbers are deliberately quiet (small type, no colour, no badges).</p>
+    <h2>1. Home</h2>
+    <p class="caption">Launch state. Three small tabular numbers across the top are the entire progression artifact, followed by a combined Tuner rating. The chapter list shows each rating beside its chapter, quiet and factual.</p>
     <div class="phone-frame">
       <div class="status-bar"><span>9:41</span><span>Ultramarine</span></div>
       <div class="screen-body">
+        <p class="er-greeting">Today's target waits.</p>
         <p class="er-title">Your eye</p>
         <p class="er-sub">Three axes. They move with practice.</p>
-        <div class="er-stat-grid">
-          <div class="er-stat">
-            <p class="er-stat-label">Value</p>
-            <p class="er-stat-num">1,084</p>
+        <div class="er-axis-grid">
+          <div class="er-axis">
+            <p class="er-axis-label">Value</p>
+            <p class="er-axis-num">1,084</p>
           </div>
-          <div class="er-stat">
-            <p class="er-stat-label">Hue</p>
-            <p class="er-stat-num">947</p>
+          <div class="er-axis">
+            <p class="er-axis-label">Hue</p>
+            <p class="er-axis-num">947</p>
           </div>
-          <div class="er-stat">
-            <p class="er-stat-label">Chroma</p>
-            <p class="er-stat-num">812</p>
+          <div class="er-axis">
+            <p class="er-axis-label">Chroma</p>
+            <p class="er-axis-num">812</p>
           </div>
         </div>
         <div class="er-multi">
-          <span class="er-multi-label">Tuner · all three</span>
+          <span class="er-multi-label">Tuner, all three</span>
           <span class="er-multi-num">948</span>
         </div>
         <ul class="er-chapter-list">
           <li>
             <div>
-              <div class="er-chapter-name">Brightness Meter</div>
+              <div class="er-chapter-name">Brightness</div>
               <div class="er-chapter-meta">Value</div>
             </div>
             <div class="er-chapter-rating">1,084</div>
@@ -227,7 +406,7 @@
           </li>
           <li>
             <div>
-              <div class="er-chapter-name">Chroma Meter</div>
+              <div class="er-chapter-name">Chroma</div>
               <div class="er-chapter-meta">Chroma</div>
             </div>
             <div class="er-chapter-rating">812</div>
@@ -241,23 +420,26 @@
           </li>
           <li>
             <div>
-              <div class="er-chapter-name">Without black</div>
-              <div class="er-chapter-meta">Constraint mode</div>
+              <div class="er-chapter-name">No black this round</div>
+              <div class="er-chapter-meta">Constraint</div>
             </div>
-            <div class="er-chapter-locked">Opens at all ≥ 1,200</div>
+            <div class="er-chapter-locked">Opens at 1,200</div>
           </li>
         </ul>
+        <div class="er-cta-wrap">
+          <a class="btn-primary" href="#">Next round</a>
+        </div>
       </div>
     </div>
   </section>
 
   <section class="mock">
-    <h2>2. In-mode header strip</h2>
-    <p class="caption">Inside a round. The current rating sits in the strip — small, factual, never animated. The point: the player can glance and see it, but isn't being shown it.</p>
+    <h2>2. In-round header</h2>
+    <p class="caption">Inside a round. The current rating sits in the strip, small and factual, never animated. The player can glance and see it, but is not being shown it.</p>
     <div class="phone-frame">
       <div class="status-bar"><span>9:42</span><span></span></div>
       <div class="er-header-strip">
-        <span>Hue Tuner</span>
+        <span class="er-header-label">Hue Tuner</span>
         <span class="er-header-rating">947</span>
       </div>
       <div class="canvas-placeholder">[mixing canvas]</div>
@@ -265,67 +447,76 @@
   </section>
 
   <section class="mock">
-    <h2>3. Post-session reward</h2>
-    <p class="caption">Round cleared. The mixed swatch is shown; the rating updates below as a quiet fact — no big "+12" overlay, no celebration sound. The delta is small grey text. Calm by design.</p>
+    <h2>3. Round clear</h2>
+    <p class="caption">Round cleared. The mixed swatch is shown large. The rating updates below as a quiet fact. The delta is small monospace, no celebration overlay.</p>
     <div class="phone-frame">
       <div class="status-bar"><span>9:46</span><span></span></div>
       <div class="er-reward">
         <div class="er-reward-swatch"></div>
-        <p class="er-reward-headline">Hue lands within 3 degrees.</p>
-        <p class="er-reward-body">Cleaner than the last attempt at this band. Your eye is settling.</p>
-        <div class="er-reward-rating-row">
+        <p class="er-reward-headline">Cleared. The hue settled.</p>
+        <p class="er-reward-body">Closer than the last attempt at this band.</p>
+        <div class="er-reward-row">
           <span class="label">Hue</span>
           <span>
             <span class="val">959</span>
             <span class="delta">+12</span>
           </span>
         </div>
-        <div class="er-reward-name" style="border: 1px solid var(--line); padding: 10px 14px; font-size: 13px; min-height: 44px; display: inline-flex; align-items: center;">Next round</div>
       </div>
     </div>
   </section>
 
   <section class="mock">
-    <h2>4. Locked-state / paywall</h2>
-    <p class="caption">Lichess pattern: the progression itself is free. Paywall sells <em>insights</em> — historical analysis, what's improving, what isn't. The preview blurs at the bottom to suggest depth without revealing the full chart.</p>
+    <h2>4. Insights paywall</h2>
+    <p class="caption">The Lichess pattern. The progression itself is free. The paywall sells insights, history, and the constraint mode. The preview fades at the bottom to suggest depth without revealing the full chart.</p>
     <div class="phone-frame">
       <div class="status-bar"><span>9:43</span><span></span></div>
       <div class="er-paywall">
-        <p class="er-paywall-h">See your eye over time</p>
-        <p class="er-paywall-sub">Pro opens insights, history, and the constraint mode.</p>
+        <h3>See your eye over time</h3>
+        <p class="sub">Pro opens insights, history, and the constraint mode.</p>
         <div class="er-paywall-preview">
-          <p class="er-paywall-preview-label">Hue · last 30 days</p>
+          <p class="er-paywall-preview-label">Hue, last 30 days</p>
           <div class="er-paywall-graph">
             <div class="line"></div>
           </div>
-          <p style="font-size: 12px; color: var(--ink-soft); margin: 8px 0 0;">+82 points · noticed gains on warm reds, slower on cool greens.</p>
+          <p class="er-paywall-preview-note">+82 points. Warmer reds settled. Cool greens still drifting.</p>
         </div>
-        <div class="er-paywall-row accent"><span>Ultramarine Pro</span><span>$4.99 / mo</span></div>
-        <div class="er-paywall-row"><span>Annual</span><span>$39.99</span></div>
-        <div class="er-paywall-row"><span>Includes</span><span>Insights, export, constraint mode</span></div>
-        <div class="er-paywall-cta">Try Pro</div>
+        <div class="er-paywall-row"><span>Monthly</span><span class="accent">$4.99</span></div>
+        <div class="er-paywall-row"><span>Yearly</span><span>$39.99</span></div>
+        <div class="er-paywall-row"><span>Includes</span><span>Insights, export, constraint</span></div>
+        <div class="er-paywall-cta">
+          <button class="btn-primary">Try Pro</button>
+        </div>
       </div>
     </div>
   </section>
 
   <section class="mock">
-    <h2>5. Constraint-mode entry</h2>
-    <p class="caption">Constraint mode unlocks at a combined rating threshold (all three ≥ 1,200). The check-list shows progress toward unlock; once met, the mode opens with its own dedicated rating.</p>
+    <h2>5. Constraint entry</h2>
+    <p class="caption">Constraint mode opens when all three axes reach 1,200. The threshold list shows progress toward unlock. Once met, the mode opens with its own dedicated rating.</p>
     <div class="phone-frame">
       <div class="status-bar"><span>9:50</span><span></span></div>
       <div class="er-constraint">
-        <div class="er-constraint-state">
-          <p class="er-constraint-state-label">Opens at all ratings ≥ 1,200</p>
-          <p class="er-constraint-state-h">Two axes to go</p>
+        <h3>No black this round</h3>
+        <div class="hint-card">
+          <div class="ctx">Constraint</div>
+          <p class="body">The chroma habit no book can teach. Opens when your eye is ready.</p>
         </div>
-        <h3>Without black</h3>
-        <p>The constraint mode trains the chroma habit no book can. It opens when your eye is ready.</p>
         <ul class="er-thresh-list">
-          <li class="met"><span>Value</span><span>1,084 · <span class="er-thresh-check">met soon</span></span></li>
-          <li class="pending"><span>Hue</span><span>947 / 1,200</span></li>
-          <li class="pending"><span>Chroma</span><span>812 / 1,200</span></li>
+          <li class="met">
+            <span class="axis">Value</span>
+            <span class="val">1,084<span class="er-thresh-check">met soon</span></span>
+          </li>
+          <li>
+            <span class="axis">Hue</span>
+            <span class="val">947<span class="target"> / 1,200</span></span>
+          </li>
+          <li>
+            <span class="axis">Chroma</span>
+            <span class="val">812<span class="target"> / 1,200</span></span>
+          </li>
         </ul>
-        <p style="font-size: 12px; color: var(--ink-quiet); margin-top: 16px;">Pro members can open constraint mode now and let their rating settle as they go.</p>
+        <p class="er-constraint-footnote">Pro members open the constraint now and let the rating settle as they go.</p>
       </div>
     </div>
   </section>
