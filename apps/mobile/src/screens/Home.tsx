@@ -17,6 +17,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Calendar } from '../components/Calendar';
+import { ShareModal } from '../components/ShareModal';
 import { StreakSmear } from '../components/StreakSmear';
 import { TodayCard } from '../components/TodayCard';
 import { targetForDate } from '../data/dailyTargets';
@@ -44,6 +45,7 @@ export function Home({
   const iso = todayIso();
   const target = targetForDate(iso);
   const cleared = state.cleared[iso];
+  const [shareOpen, setShareOpen] = useState(false);
 
   return (
     <View style={styles.root}>
@@ -75,7 +77,10 @@ export function Home({
             cleared={cleared}
             onBegin={() => onBeginTodaysMix?.()}
             onTryAgain={() => onTryAgain?.()}
-            onShare={() => onShare?.()}
+            onShare={() => {
+              setShareOpen(true);
+              onShare?.();
+            }}
           />
         </View>
         <View style={styles.calendarWrap}>
@@ -83,6 +88,16 @@ export function Home({
           <Calendar currentIso={iso} cleared={state.cleared} />
         </View>
       </ScrollView>
+      {cleared && (
+        <ShareModal
+          visible={shareOpen}
+          onClose={() => setShareOpen(false)}
+          dateLabel={iso}
+          streak={state.streak}
+          target={{ name: target.name, hex: target.hex }}
+          cleared={cleared}
+        />
+      )}
     </View>
   );
 }
