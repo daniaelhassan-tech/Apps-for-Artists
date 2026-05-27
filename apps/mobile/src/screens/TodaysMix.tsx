@@ -56,7 +56,16 @@ interface TodaysMixProps {
 export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
   const iso = todayIso();
   const target = useMemo(() => targetForDate(iso), [iso]);
-  const externalTarget = useMemo(() => ({ hex: target.hex, recipe: [] as never[] }), [target.hex]);
+  // Pass the curated recipe through so the target chip card surfaces the
+  // proportions the player should aim for. The hex is the source of truth
+  // for scoring; the recipe is a teaching aid.
+  const externalTarget = useMemo(
+    () => ({
+      hex: target.hex,
+      recipe: target.recipe.map((p) => ({ pigmentId: p.pigmentId, grams: p.grams })),
+    }),
+    [target.hex, target.recipe],
+  );
   const activePaletteIds = useMemo(() => getActivePalette(), []);
 
   const journey = loadJourneyState();
@@ -85,7 +94,10 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
     if (state.swatchedHex === lastRevealedHexRef.hex) return;
     lastRevealedHexRef.hex = state.swatchedHex;
 
-    if (cleared) return;
+    // After cleared the daily is recorded, but the player can still
+    // mix to improve — each subsequent attempt counts toward the cap
+    // and can promote a new "best." We only stop accepting once the
+    // hard 6-attempt ceiling is hit.
     if (attempts.length >= MAX_ATTEMPTS) return;
 
     const score = scoreColorMatchState(state);
@@ -174,18 +186,19 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
           />
         </View>
       )}
+      {/* House button: appears once cleared. Sits just below the in-canvas
+          ↺ reset (top: 18, right: 14) at top: 70 so it doesn't cover the
+          palette dock. This eventually moves into the radial menu — see
+          the docs/plans roadmap. */}
       {cleared && (
-        <View style={styles.clearedBanner}>
-          <Text style={styles.clearedText}>Nicely mixed.</Text>
-          <Pressable
-            onPress={handleBackToHome}
-            accessibilityRole="button"
-            accessibilityLabel="Back to home"
-            style={({ pressed }) => [styles.bannerCta, pressed && { opacity: 0.6 }]}
-          >
-            <Text style={styles.bannerCtaText}>Back to Home</Text>
-          </Pressable>
-        </View>
+        <Pressable
+          onPress={handleBackToHome}
+          accessibilityRole="button"
+          accessibilityLabel="Back to home"
+          style={({ pressed }) => [styles.homeBtn, pressed && { opacity: 0.6 }]}
+        >
+          <Text style={styles.homeBtnGlyph}>⌂</Text>
+        </Pressable>
       )}
     </View>
   );
@@ -250,24 +263,24 @@ const styles = StyleSheet.create({
     right: space.s4,
     bottom: space.s4,
   },
-  clearedBanner: {
+  homeBtn: {
     position: 'absolute',
-    left: space.s4,
-    right: space.s4,
-    bottom: space.s4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    top: 70,
+    right: 14,
+    width: 36,
+    height: 36,
+    borderRadius: 999,
     backgroundColor: '#FFFFFF',
-    padding: space.s3,
-    borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  clearedText: {
-    fontSize: typeTokens.bodyL,
-    fontWeight: '700',
+  homeBtnGlyph: {
+    fontSize: 20,
     color: colors.ink,
+    fontWeight: '600',
+    lineHeight: 24,
   },
   bannerCta: {
     backgroundColor: colors.accent,

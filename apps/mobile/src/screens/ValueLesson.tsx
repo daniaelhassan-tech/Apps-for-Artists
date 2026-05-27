@@ -189,6 +189,21 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
   // appears to penalize the player. currentRoundBest carries that.
   const liveBest = revealed ? currentRoundBest : null;
 
+  /**
+   * Re-enter a specific round from the completion screen so the player
+   * can try to beat their prior best. The previous result for that
+   * round is preserved as the starting `currentRoundBest` so re-mixes
+   * only promote it on improvement, never erase it.
+   */
+  const retryRound = (idx: number) => {
+    setCompleted(false);
+    setRoundIdx(idx);
+    setCurrentRoundBest(roundResults[idx]);
+    setState(
+      colorMatchStateForTarget({ hex: ROUNDS[idx].targetHex, recipe: [] as never[] }, state),
+    );
+  };
+
   if (completed) {
     // Aggregate is the mean of completed rounds' scores. Rounds where the
     // player never produced a mix (swatchedHex stayed null and Next was
@@ -214,8 +229,17 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
           </Pressable>
           <Text style={styles.title}>Value · complete</Text>
         </View>
-        <View style={styles.completeBody}>
+        <ScrollView contentContainerStyle={styles.completeBody}>
           <Text style={styles.completeHeadline}>Nicely done.</Text>
+          <View style={styles.explainerCard}>
+            <Text style={styles.explainerHeading}>About value</Text>
+            <Text style={styles.explainerBody}>
+              Value is how light or dark a color is, independent of hue. Get value right and the
+              rest of the painting works — get it wrong and no amount of color correction saves it.
+              To reach a target value: start near it (white for light, black for dark), then add
+              small steps of the opposite until you land on the right lightness.
+            </Text>
+          </View>
           {aggregateScore != null && (
             <View style={styles.aggregateCard}>
               <Text style={styles.aggregateLabel}>overall</Text>
@@ -247,6 +271,14 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
                     </Text>
                   </View>
                   <View style={[styles.resultTargetSwatch, { backgroundColor: r.targetHex }]} />
+                  <Pressable
+                    onPress={() => retryRound(i)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Retry ${r.name}`}
+                    style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.6 }]}
+                  >
+                    <Text style={styles.retryBtnText}>retry</Text>
+                  </Pressable>
                 </View>
               );
             })}
@@ -259,7 +291,7 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
           >
             <Text style={styles.ctaText}>Back to Practice</Text>
           </Pressable>
-        </View>
+        </ScrollView>
       </View>
     );
   }
@@ -420,6 +452,40 @@ const styles = StyleSheet.create({
     color: colors.inkSoft,
     lineHeight: type.bodyM * 1.5,
     marginBottom: space.s5,
+  },
+  explainerCard: {
+    padding: space.s3,
+    borderRadius: radius.card,
+    backgroundColor: colors.paperWarm,
+    marginBottom: space.s4,
+  },
+  explainerHeading: {
+    fontSize: type.caption,
+    fontWeight: '700',
+    color: colors.inkQuiet,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginBottom: space.s1,
+  },
+  explainerBody: {
+    fontSize: type.bodyS,
+    color: colors.inkSoft,
+    lineHeight: type.bodyS * 1.5,
+  },
+  retryBtn: {
+    paddingHorizontal: space.s2,
+    paddingVertical: space.s1,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.line,
+    marginLeft: space.s2,
+  },
+  retryBtnText: {
+    fontSize: type.caption,
+    color: colors.inkSoft,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
   aggregateCard: {
     padding: space.s4,

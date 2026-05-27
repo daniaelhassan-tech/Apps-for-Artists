@@ -186,14 +186,23 @@ export function scoreColorMatchState(state: ColorMatchState): ColorMatchScore {
 // ─── reducers (pure) ────────────────────────────────────────────────────────
 
 /**
+ * Maximum stamps per pigment in a single mix. Beyond this point further
+ * additions don't change the mix character (the ratio dominates) and the
+ * recipe display reads as noise ("15× Carbon Black"). Cap at 10.
+ */
+export const MAX_STAMPS_PER_PIGMENT = 10;
+
+/**
  * Append a stamp to the named pigment's dollop. Accepts both `placing`
  * and `revealed` — the user can keep painting after a reveal and re-mix.
- * Blocked only during the `mixing` stir animation.
+ * Blocked only during the `mixing` stir animation. No-op once the pigment
+ * has reached MAX_STAMPS_PER_PIGMENT.
  */
 export function addDollopStamp(state: ColorMatchState, pigmentId: string): ColorMatchState {
   if (state.phase === 'mixing') return state;
   const existing = state.dollops.find((d) => d.pigmentId === pigmentId);
   if (existing) {
+    if (existing.stamps >= MAX_STAMPS_PER_PIGMENT) return state;
     return {
       ...state,
       dollops: state.dollops.map((d) =>
