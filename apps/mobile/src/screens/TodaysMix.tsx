@@ -22,10 +22,11 @@ import {
   scoreColorMatchState,
   type ColorMatchState,
 } from '@afa/mode-color-match';
+import { PIGMENTS } from '@afa/paint-data';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ScoreCard } from '../components/ScoreCard';
+import { ScoreCard, type ScoreCardRecipePart } from '../components/ScoreCard';
 import { targetForDate } from '../data/dailyTargets';
 import { todayIso } from '../lib/date';
 import { type ClearedDay, loadJourneyState, patchJourneyState } from '../lib/journeyState';
@@ -33,6 +34,19 @@ import { colors, radius, space, type as typeTokens } from '../theme';
 
 const MAX_ATTEMPTS = 6;
 const AUTO_CLEAR_DELTAE = 4;
+
+function dollopsToRecipe(
+  dollops: ReadonlyArray<{ pigmentId: string; stamps: number }>,
+): ScoreCardRecipePart[] {
+  return dollops
+    .filter((d) => d.stamps > 0)
+    .map((d) => {
+      const p = PIGMENTS.find((x) => x.id === d.pigmentId);
+      if (p == null) return null;
+      return { name: p.name, stamps: d.stamps, hex: p.masstoneHex };
+    })
+    .filter((p): p is ScoreCardRecipePart => p != null);
+}
 
 interface TodaysMixProps {
   onOpenDrawer: () => void;
@@ -59,6 +73,7 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
     () => existingCleared?.bestDeltaE ?? null,
   );
   const [bestHex, setBestHex] = useState<string | null>(() => existingCleared?.bestHex ?? null);
+  const [bestRecipe, setBestRecipe] = useState<ScoreCardRecipePart[]>([]);
   const [cleared, setCleared] = useState<boolean>(() => existingCleared != null);
 
   const lastRevealedHexRef = useState<{ hex: string | null }>({ hex: null })[0];
@@ -83,6 +98,7 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
     if (isBest) {
       setBestDeltaE(nextBestDeltaE);
       setBestHex(nextBestHex);
+      setBestRecipe(dollopsToRecipe(state.dollops));
     }
 
     const shouldClear = score.deltaE <= AUTO_CLEAR_DELTAE || nextAttempts.length >= MAX_ATTEMPTS;
@@ -148,12 +164,13 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
       {bestHex != null && bestDeltaE != null && !cleared && (
         <View style={styles.bestWrap}>
           <ScoreCard
-            score={Math.max(0, 100 - bestDeltaE * 5)}
+            score={Math.max(0, 100 - bestDeltaE * 3)}
             deltaLabel="ΔE"
             deltaValue={bestDeltaE}
             caption="your best"
             mixHex={bestHex}
             targetHex={target.hex}
+            recipe={bestRecipe}
           />
         </View>
       )}

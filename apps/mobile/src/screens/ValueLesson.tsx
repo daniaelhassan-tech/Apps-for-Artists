@@ -21,11 +21,30 @@ import {
   colorMatchStateForTarget,
   type ColorMatchState,
 } from '@afa/mode-color-match';
+import { PIGMENTS } from '@afa/paint-data';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { ScoreCard } from '../components/ScoreCard';
+import { ScoreCard, type ScoreCardRecipePart } from '../components/ScoreCard';
 import { colors, radius, space, type } from '../theme';
+
+/**
+ * Map ColorMatchState.dollops → ScoreCard recipe parts. Pigment names +
+ * masstone hex come from @afa/paint-data; unknown pigment ids are
+ * filtered out rather than rendered as a broken row.
+ */
+function dollopsToRecipe(
+  dollops: ReadonlyArray<{ pigmentId: string; stamps: number }>,
+): ScoreCardRecipePart[] {
+  return dollops
+    .filter((d) => d.stamps > 0)
+    .map((d) => {
+      const p = PIGMENTS.find((x) => x.id === d.pigmentId);
+      if (p == null) return null;
+      return { name: p.name, stamps: d.stamps, hex: p.masstoneHex };
+    })
+    .filter((p): p is ScoreCardRecipePart => p != null);
+}
 
 /**
  * Value-only score: compares the L* channel of target vs mix and maps the
@@ -33,17 +52,24 @@ import { colors, radius, space, type } from '../theme';
  * is what the lesson is teaching — even when Ultramarine is on the dock,
  * the player is being graded on lightness alone.
  *
- *   |ΔL|=0  → 100
- *   |ΔL|=2  → 90
- *   |ΔL|=5  → 75
- *   |ΔL|=10 → 50
- *   |ΔL|=20 → 0
+ * Curve (linear, slope tuned for painter intuition rather than perceptual
+ * JND — at the easel a 5-unit L difference reads as "close, fine tuning")
+ *
+ *   |ΔL|=0  → 100  (exact)
+ *   |ΔL|=2  → 94
+ *   |ΔL|=5  → 85   (very close)
+ *   |ΔL|=10 → 70   (decent)
+ *   |ΔL|=20 → 40   (off but visible direction)
+ *   |ΔL|=33 → 1    (far)
+ *
+ * v2.0.5 used `* 5` which floored a recognizable-but-far attempt at 0 and
+ * felt punishing.
  */
 function valueScore(targetHex: string, mixHex: string): { score: number; deltaL: number } {
   const t = hexToLab(targetHex);
   const m = hexToLab(mixHex);
   const deltaL = Math.abs(t.L - m.L);
-  const score = Math.max(0, Math.min(100, 100 - deltaL * 5));
+  const score = Math.max(0, Math.min(100, 100 - deltaL * 3));
   return { score, deltaL };
 }
 
@@ -94,6 +120,9 @@ interface RoundResult {
   /** |ΔL*| in CIE Lab — value-only distance from target. */
   deltaL: number;
   hex: string;
+  /** Recipe at the moment this best was captured — so the player can
+      replicate it after a worse re-mix overwrites the chip card. */
+  recipe: ScoreCardRecipePart[];
 }
 
 export function ValueLesson({ onBack }: ValueLessonProps) {
@@ -125,9 +154,11 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
   useEffect(() => {
     if (state.phase !== 'revealed' || state.swatchedHex == null) return;
     const s = valueScore(round.targetHex, state.swatchedHex);
+    const hex = state.swatchedHex;
+    const recipe = dollopsToRecipe(state.dollops);
     setCurrentRoundBest((prev) => {
       if (prev == null || s.deltaL < prev.deltaL) {
-        return { score: s.score, deltaL: s.deltaL, hex: state.swatchedHex! };
+        return { score: s.score, deltaL: s.deltaL, hex, recipe };
       }
       return prev;
     });
@@ -276,6 +307,7 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
               caption="your best"
               mixHex={liveBest.hex}
               targetHex={round.targetHex}
+              recipe={liveBest.recipe}
             />
           </View>
           <Pressable
