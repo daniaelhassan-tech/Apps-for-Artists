@@ -22,6 +22,7 @@ import { DrawerContent } from './src/navigation/DrawerContent';
 import { DevPanel } from './src/screens/DevPanel';
 import { Home } from './src/screens/Home';
 import { Orientation } from './src/screens/Orientation';
+import { MyStudio } from './src/screens/MyStudio';
 import { PhotoMatch } from './src/screens/PhotoMatch';
 import { Placeholder } from './src/screens/Placeholder';
 import { Practice } from './src/screens/Practice';
@@ -148,10 +149,9 @@ function MainDrawer() {
       <Drawer.Screen name="MyStudio">
         {({ navigation }) => (
           <SafeAreaView style={styles.root}>
-            <Placeholder
-              title="My Studio"
-              body="Streak smear, painted-month calendar, paintings, pigments, master palettes. Lands in Phase 9."
+            <MyStudio
               onOpenDrawer={() => navigation.openDrawer()}
+              onOpenSwapSet={() => navigation.navigate('StudioPass')}
             />
           </SafeAreaView>
         )}
