@@ -29,3 +29,5 @@ export type { NamedColor } from './generatedColors';
 export { getActiveNameCatalog } from './generatedColors';
 export type { SnapNearMixOptions, SnapNearMixResult } from './snapNearMix';
 export { snapNearMix } from './snapNearMix';
+export type { HarmonyAxis, HarmonyChip, PaletteHarmony } from './describePaletteHarmony';
+export { describePaletteHarmony } from './describePaletteHarmony';
