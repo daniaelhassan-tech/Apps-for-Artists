@@ -17,7 +17,7 @@ _Generated 2026-05-21 from Phase A reference scan + Phase C archetypes + the ide
 
 Free tier: White, Ultramarine, Yellow Medium (the first three swatches on the strip). That covers the Brightness and Hue chapters end-to-end. The player learns **value** and **hue** for free and can clear both rungs of the spine before encountering a paywall.
 
-Paid tier: Alizarin Crimson Hue, Phthalo Green, Cadmium Yellow (the next three swatches). These unlock the Chroma chapter, the multi-axis Tuner, and — gated behind owning the full set — the constraint hard mode (no black, no white).
+Paid tier: Alizarin Crimson Hue, Phthalo Green, Cadmium Yellow (the next three swatches). These unlock the Chroma chapter, the multi-axis Tuner, and — gated behind owning the full set — the constraint hard mode (no black).
 
 So the paywall sits **between hue and chroma**. Value + hue are free; chroma onward is paid.
 
@@ -199,7 +199,7 @@ Free tier: every chapter, full spine, the painted-calendar artifact (Daily Palet
 
 Paid tier splits into two surfaces:
 
-**Studio Pass subscription** ($3.99/mo or $29.99/yr): constraint hard mode chapters (no-black, no-black-no-white), daily fresh target (not weekly), insights, export.
+**Studio Pass subscription** ($3.99/mo or $29.99/yr): constraint hard mode (no-black), daily fresh target (not weekly), insights, export.
 
 **Loose IAP catalog**: $0.99–$2.99 cosmetics — paper textures, palette-knife handle styles, sketchbook covers, monthly motif themes. No currency packs.
 

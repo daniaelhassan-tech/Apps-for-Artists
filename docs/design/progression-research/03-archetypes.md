@@ -3,7 +3,7 @@
 _For the Ultramarine progression-design exploration._
 _Generated 2026-05-21 from Phase A reference scan + the idea-board learning spine._
 
-**What this file is.** Six progression archetypes — distinct ways to wrap Ultramarine's fixed learning spine (value → hue → chroma → multi-axis → no-black → no-black/no-white) into a habit-forming surface. Each archetype is a different _answer_ to the question "what does a player land on when they open the app, and what makes them open it again tomorrow?"
+**What this file is.** Six progression archetypes — distinct ways to wrap Ultramarine's fixed learning spine (value → hue → chroma → multi-axis → no-black) into a habit-forming surface. Each archetype is a different _answer_ to the question "what does a player land on when they open the app, and what makes them open it again tomorrow?"
 
 **What this file is not.** It is not a recommendation. The trade-off matrix and the recommendation live in Phase F (the assembled `progression-options.html`). This document is the analytical raw material that F draws from, and that Phase D (HTML screen mocks) and Phase E (monetization mapping) both consume.
 
@@ -17,7 +17,7 @@ These are non-negotiable inputs from the idea board and the Phase A patterns. An
 
 1. **Calm register.** No XP bars, no level-up sounds, no streak-loss FOMO, no leaderboard cohorts, no progress-bar-going-up. The Phase A scan made one thing very clear: every app with high addictive pull _and_ a calm register (Forest, Finch, Monument Valley, Alto's) carries the addictive pull through a _visible artifact_ (a tree, a pet, a chapter completion), not through a counter. Ultramarine has to follow that pattern.
 2. **The learning spine is the content.** Every archetype must surface the value → hue → chroma → multi-axis → constraint-mode sequence as the actual thing the player progresses through. The archetype is the wrapper, not the curriculum.
-3. **Constraint hard mode is reachable.** The no-black (and no-black-no-white) modifier must have a natural home in the archetype — a place to live that doesn't feel bolted on.
+3. **Constraint hard mode is reachable.** The no-black modifier must have a natural home in the archetype — a place to live that doesn't feel bolted on. _(No-white dropped 2026-05-22.)_
 4. **Cross-mode compatible.** Today only the color-matching modes (Brightness Meter / Hue Tuner / Chroma Meter / multi-axis Tuner) exist. The archetype must accommodate future modes (Paint Chip Stack, Hue of the Day, Glaze Stack, Color Surgery) without re-architecting.
 5. **No daily-streak coercion.** Streaks may exist as a quiet artifact ("you've painted 14 days") but must never be the unlock currency. The single biggest pattern from the reference scan is that streaks-as-currency _converts well_ and _destroys calm register_. We have to pick calm.
 
@@ -37,7 +37,7 @@ The pigment swatches themselves are the progress indicator. There is no number. 
 
 Perfect 1:1 mapping. Each rung of the spine is bound to a specific pigment unlock, and the pigment carries pedagogical meaning: Ultramarine + White teaches value because that pair has no hue variation; adding Yellow Medium teaches hue because now hue is the variable; adding Alizarin teaches chroma because you can finally desaturate via the complement.
 
-The constraint hard mode (no black, no white) sits as the _terminal_ lane of the ladder — you reach it by completing the whole pigment unlock sequence, which is itself the pre-requisite skill.
+The constraint hard mode (no black) sits as the _terminal_ lane of the ladder — you reach it by completing the whole pigment unlock sequence, which is itself the pre-requisite skill.
 
 ### Reference apps that exemplify it
 
@@ -236,7 +236,7 @@ Risk: monetization is so soft that it may not pay for the app's development. Nee
 
 The home screen is structurally similar to Archetype 4 (Palette Collection) — the player's sketchbook of palettes — but with a small banner at top showing today's curated daily target (Daily Palette Page-lite). Tapping the target enters the appropriate chapter pre-configured for the day's target. Chapters all available free. The "Studio Pass" subscription unlocks:
 
-- The constraint hard mode chapters (no-black, no-black-no-white).
+- The constraint hard mode chapter (no-black).
 - A "fresh target every day" tag — without the pass, the daily target is once a week; with it, every day.
 - Insights (rating trends, recipe history) — the Lichess soft-paid features.
 

@@ -111,7 +111,7 @@ Build cost 3/5 because it requires a save-state layer in `game-shell` that doesn
 3. **Chroma / saturation** — match how intense vs muted a color is, holding hue and value constant. Taught by the **Chroma Meter** (idea 1b below).
 4. **Multi-axis** — match all three at once. The full Tuner (idea 1).
 5. **Constraint mode (no black)** — mix any target without using black. Forces the player to learn how complementary pigments dull each other. The **Constraint hard mode** modifier (idea 3a below).
-6. **Constraint mode (no black, no white)** — hardest tier. Forces the player to learn how unmixed pigments themselves carry value and chroma.
+6. _(No-white constraint dropped 2026-05-22 per Dania's call. The no-black mode alone carries the constraint tier — doubling it was overkill.)_
 
 Progression's job is to wrap this spine in a habit-forming surface. The wrapping itself (Duolingo skill tree? Headspace chapters? Procreate palette collection?) is the open design question. The spine is fixed.
 
@@ -153,7 +153,7 @@ Build cost is 4 (not 5) because the chroma axis needs careful target generation 
 
 ---
 
-### 3a. Constraint hard mode — mix without black (and optionally without white)
+### 3a. Constraint hard mode — mix without black
 
 > A **modifier** applicable to any mixing mode. At the easy setting, black is removed from the available pigments; the player must dull complementary pigments against each other to reach low-chroma neutrals. At the hardest setting, white is also removed; the player must lighten with unmixed pale pigments or by pure dilution.
 
