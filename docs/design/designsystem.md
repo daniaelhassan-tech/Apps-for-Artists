@@ -34,14 +34,15 @@ _Decided 2026-05-21 by Dania via [`designsystem-picker.html`](./designsystem-pic
 
 ## 2. Typography
 
-**Studio Notebook** — system sans throughout at heavy weight (700), monospace numerals. Familiar, no font-loading cost, reads as a tool used by serious people. Pairs naturally with the Carder palette's restraint.
+**Manrope** — single family throughout. No serif, no monospace. Picked 2026-05-22 per Dania's call: the body register should be calmer than a system sans default and not break the calm with a monospace numeric face. Manrope's tabular-figures support handles numerals without needing a second family.
 
-| Use                                               | Stack                                                                        | Weight | Notes                                                                                                                     |
-| ------------------------------------------------- | ---------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
-| Display (headings, chapter titles, target labels) | `-apple-system, 'Söhne', 'Inter', BlinkMacSystemFont, system-ui, sans-serif` | 700    | Letter-spacing `-0.01em` at sizes ≥ 24px. Line-height 1.15.                                                               |
-| Body                                              | `-apple-system, 'Söhne', 'Inter', system-ui, sans-serif`                     | 400    | Line-height 1.5. Size 16–17px minimum.                                                                                    |
-| Numerals (ΔE, level counts, ratings, pigment IDs) | `'SF Mono', 'JetBrains Mono', ui-monospace, monospace`                       | 400    | `font-feature-settings: 'tnum'` — tabular so digits don't dance. Slightly smaller than the body font around it (~0.92em). |
-| Body-italic (margin annotations, hints)           | `'Iowan Old Style', 'Hoefler Text', Georgia, serif` italic                   | 400    | The single departure from sans. Used only for the margin-sketch motif (see §4). Reads as a fine fountain pen, not Marker. |
+| Use                                               | Stack                                                                 | Weight | Notes                                                                                                                      |
+| ------------------------------------------------- | --------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Display (headings, chapter titles, target labels) | `'Manrope', -apple-system, BlinkMacSystemFont, system-ui, sans-serif` | 700    | Letter-spacing `-0.015em` at sizes ≥ 24px. Line-height 1.1.                                                                |
+| Body                                              | `'Manrope', -apple-system, BlinkMacSystemFont, system-ui, sans-serif` | 400    | Line-height 1.5. Size 16–17px minimum.                                                                                     |
+| Body-emphasis (the hint sentence, near-miss copy) | `'Manrope', -apple-system, BlinkMacSystemFont, system-ui, sans-serif` | 500    | Regular weight bumped to 500 for the in-play hint. No italic, no serif — calm-register voice stays in the sans family.     |
+| Numerals (date labels, attempt count, ratings)    | `'Manrope', -apple-system, BlinkMacSystemFont, system-ui, sans-serif` | 600    | `font-feature-settings: 'tnum'; font-variant-numeric: tabular-nums;` — tabular so digits don't dance. Same family as body. |
+| Caption labels                                    | `'Manrope', -apple-system, BlinkMacSystemFont, system-ui, sans-serif` | 700    | 11px, `text-transform: uppercase; letter-spacing: 0.08em;`. The little "target" / "your mix" tags.                         |
 
 **Type scale** (use these sizes, don't invent new ones):
 
@@ -312,7 +313,9 @@ Note: the active state uses `accent`, not the usual hover-darken pattern. That's
 - Dark mode. Indigo Dusk in the picker is the candidate when we want it; revisit after launch.
 - Light/dark mode auto-switch.
 - A second accent color. Two-accent systems pull the eye in too many directions for the calm register.
-- Hand-lettered numerals on the live HUD. Reserved for celebration moments only, if ever.
+- Hand-lettered numerals anywhere. Manrope tabular figures handle every numeric display.
+- Monospace anywhere. Replaced by Manrope tabular-nums.
+- Serif italic for narrative copy. Replaced by Manrope at weight 500.
 - Brushstroke-border dividers. Rejected in favor of subtle `line` dividers; the brushstroke read as decorative.
 - Animated transitions beyond simple opacity fades and the dollop reveal. Motion design is a separate phase if needed.
 

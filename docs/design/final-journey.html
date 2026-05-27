@@ -1,0 +1,957 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ultramarine — Final user journey</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --ink: #1a1a18;
+        --ink-soft: #4b4842;
+        --ink-quiet: #8a8479;
+        --paper: #f1ece0;
+        --paper-warm: #e5decf;
+        --accent: #1e2d8f;
+        --accent-deep: #13205f;
+        --warm: #e5311d;
+        --yellow: #b89a2a;
+        --line: #d4cdb8;
+        --line-soft: #e2dbc8;
+        --display: 'Manrope', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        --body: 'Manrope', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        --space-1: 4px; --space-2: 8px; --space-3: 12px;
+        --space-4: 20px; --space-5: 32px; --space-6: 48px;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: var(--body); font-size: 17px; line-height: 1.5;
+        color: var(--ink); font-weight: 400;
+        background-color: var(--paper);
+        background-image:
+          radial-gradient(rgba(26, 26, 24, 0.05) 1px, transparent 1px),
+          radial-gradient(rgba(26, 26, 24, 0.03) 1px, transparent 1px);
+        background-position: 0 0, 7px 11px;
+        background-size: 13px 13px, 17px 17px;
+      }
+      .page { max-width: 1280px; margin: 0 auto; padding: var(--space-6) var(--space-5) 96px; }
+
+      h1, h2, h3, h4, h5 { font-family: var(--display); color: var(--ink); margin: 0; font-weight: 700; letter-spacing: -0.015em; }
+      h1 { font-size: 42px; line-height: 1.05; margin-bottom: var(--space-3); }
+      h2 { font-size: 26px; margin: var(--space-6) 0 var(--space-3); padding-top: var(--space-5); border-top: 1px solid var(--line); }
+      h2:first-of-type { border-top: none; padding-top: 0; }
+      h3 { font-size: 20px; margin: var(--space-4) 0 var(--space-2); }
+      h4 { font-size: 15px; margin: var(--space-3) 0 var(--space-1); font-weight: 700; }
+
+      p { max-width: 68ch; margin: 0 0 var(--space-3); color: var(--ink-soft); }
+      p.lede { font-size: 19px; color: var(--ink); max-width: 64ch; font-weight: 500; }
+      p strong { color: var(--ink); font-weight: 700; }
+      .meta { color: var(--ink-quiet); font-size: 13px; margin-bottom: var(--space-5); }
+      .caption { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-quiet); font-weight: 700; }
+      code {
+        font-family: var(--body);
+        font-weight: 600; font-size: 0.95em;
+        background: var(--paper-warm); padding: 1px 5px;
+        border-radius: 3px; color: var(--ink);
+      }
+      a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--line); font-weight: 500; }
+
+      /* Stack of decisions */
+      .decisions {
+        background: var(--paper-warm); padding: var(--space-4);
+        border-radius: 12px; margin: var(--space-3) 0;
+        border: 1px solid var(--line);
+      }
+      .decisions ul { columns: 2; column-gap: 40px; margin: 0; padding-left: var(--space-4); }
+      .decisions li { color: var(--ink); margin-bottom: 6px; font-size: 14.5px; line-height: 1.45; }
+      @media (max-width: 780px) { .decisions ul { columns: 1; } }
+      .decisions strong { color: var(--accent); }
+
+      /* Journey strip */
+      .journey {
+        display: flex; gap: var(--space-4);
+        overflow-x: auto; padding: var(--space-4) 0;
+        scroll-snap-type: x mandatory;
+      }
+      .journey-step { flex-shrink: 0; width: 220px; scroll-snap-align: start; }
+      .step-num {
+        font-family: var(--display); font-size: 11px; font-weight: 800;
+        color: var(--ink-quiet); margin-bottom: 4px;
+        text-transform: uppercase; letter-spacing: 0.1em;
+      }
+      .step-title {
+        font-family: var(--display); font-weight: 700; font-size: 14px;
+        color: var(--ink); margin-bottom: 8px; line-height: 1.2;
+      }
+
+      /* Phone frame */
+      .mock {
+        width: 220px; height: 440px;
+        border-radius: 22px;
+        border: 7px solid var(--ink);
+        background: var(--paper);
+        box-shadow: 0 10px 28px -10px rgba(26, 26, 24, 0.3);
+        overflow: hidden; position: relative;
+        display: flex; flex-direction: column;
+      }
+      .notch { height: 14px; width: 56px; background: var(--ink); border-radius: 0 0 8px 8px; margin: 0 auto; flex-shrink: 0; }
+      .inner {
+        padding: 12px 14px; font-family: var(--body);
+        font-size: 12px; color: var(--ink); line-height: 1.4;
+        flex: 1; position: relative; overflow: hidden;
+        background-color: var(--paper);
+        background-image:
+          radial-gradient(rgba(26, 26, 24, 0.05) 1px, transparent 1px),
+          radial-gradient(rgba(26, 26, 24, 0.03) 1px, transparent 1px);
+        background-position: 0 0, 5px 8px;
+        background-size: 9px 9px, 13px 13px;
+      }
+      .step-caption {
+        font-size: 12px; color: var(--ink-soft);
+        margin-top: var(--space-2); line-height: 1.4;
+        max-width: 220px; font-weight: 400;
+      }
+
+      /* Header chrome (hamburger + studio) */
+      .top-chrome {
+        display: flex; justify-content: space-between; align-items: center;
+        padding-bottom: 8px; margin-bottom: 6px;
+      }
+      .hamburger {
+        display: flex; flex-direction: column; gap: 3px;
+        width: 18px;
+      }
+      .hamburger span {
+        height: 1.5px; background: var(--ink); width: 100%;
+        border-radius: 1px;
+      }
+      .studio-orb {
+        width: 22px; height: 22px;
+        border-radius: 50%;
+        background: var(--accent);
+        position: relative;
+      }
+      .studio-orb::after {
+        content: ''; position: absolute;
+        inset: 5px 6px 7px 5px;
+        background: var(--accent-deep); opacity: 0.4;
+        border-radius: 50%;
+      }
+      .top-empty { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; height: 22px; }
+
+      /* Display text */
+      .h-display { font-family: var(--display); font-weight: 700; font-size: 18px; line-height: 1.1; color: var(--ink); letter-spacing: -0.01em; }
+      .h-display.lg { font-size: 22px; }
+      .h-sub { color: var(--ink-quiet); font-size: 11px; margin-top: 2px; }
+      .h-italic-quote {
+        font-family: var(--display); font-style: normal;
+        font-weight: 500; font-size: 13px;
+        color: var(--ink-soft);
+        line-height: 1.4;
+      }
+      .h-num {
+        font-family: var(--display); font-weight: 700;
+        font-feature-settings: 'tnum';
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+      }
+
+      /* Dollop (organic) */
+      .dollop {
+        width: 32px; height: 32px; flex-shrink: 0;
+        border-radius: 60% 40% 55% 45% / 50% 60% 40% 50%;
+        position: relative;
+      }
+      .dollop.lg { width: 56px; height: 56px; }
+      .dollop.xl { width: 70px; height: 70px; }
+      .dollop.sm { width: 22px; height: 22px; }
+      .dollop.outline {
+        background: transparent !important;
+        border: 1.5px dashed var(--ink-quiet);
+        display: flex; align-items: center; justify-content: center;
+        color: var(--ink-quiet); font-weight: 700; font-size: 14px;
+      }
+      .dollop::after {
+        content: ''; position: absolute; inset: 5px 6px 7px 5px;
+        opacity: 0.35;
+        border-radius: 55% 45% 60% 40% / 45% 55% 50% 50%;
+      }
+      .dollop.outline::after { display: none; }
+      .dollop-row { display: flex; gap: 6px; align-items: center; }
+
+      /* Swatch card */
+      .swatch {
+        border-radius: 4px;
+        box-shadow: 0 2px 0 var(--paper-warm), 0 6px 0 -2px var(--accent-deep);
+      }
+      .swatch-flat {
+        border-radius: 3px;
+      }
+
+      /* Cards */
+      .card {
+        background: var(--paper-warm);
+        padding: 10px 12px;
+        border-radius: 8px;
+        margin-bottom: 8px;
+      }
+      .card.outline { background: transparent; border: 1px dashed var(--line); }
+      .card.dark { background: var(--ink); color: var(--paper); }
+      .card.dark .h-display { color: var(--paper); }
+
+      .pill {
+        font-size: 9px; padding: 2px 7px;
+        background: var(--paper-warm);
+        border-radius: 99px;
+        color: var(--ink-soft); font-weight: 600;
+      }
+      .pill.accent { background: var(--accent); color: var(--paper); }
+
+      .cta {
+        background: var(--ink); color: var(--paper);
+        padding: 8px 10px; border-radius: 6px;
+        text-align: center; font-weight: 700; font-size: 12px;
+      }
+      .cta.accent { background: var(--accent); }
+      .cta.outline { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+      .cta.warm { background: var(--paper); color: var(--ink); }
+
+      /* Hamburger menu open */
+      .menu-overlay {
+        position: absolute; inset: 0;
+        background: var(--paper);
+        padding: 14px 16px;
+      }
+      .menu-item {
+        padding: 10px 0;
+        border-bottom: 1px solid var(--line-soft);
+        font-size: 14px; color: var(--ink);
+        font-weight: 600;
+        display: flex; justify-content: space-between; align-items: center;
+      }
+      .menu-item .arrow { color: var(--ink-quiet); font-size: 14px; }
+      .menu-item.pass { color: var(--accent); }
+
+      /* Calendar */
+      .cal {
+        display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px;
+      }
+      .cal-day { aspect-ratio: 1; border-radius: 3px; background: var(--paper-warm); position: relative; }
+      .cal-day.f { background: var(--accent); }
+      .cal-day.t { background: var(--warm); border: 1.5px solid var(--ink); box-sizing: border-box; }
+      .cal-day.x { background: var(--ink); }
+      .cal-day .v {
+        position: absolute; top: 1px; left: 3px;
+        font-family: var(--display); font-size: 7.5px;
+        color: var(--ink-quiet); font-weight: 700;
+      }
+      .cal-day.f .v, .cal-day.t .v, .cal-day.x .v { color: var(--paper); }
+
+      /* Attempt strip */
+      .attempts {
+        display: flex; gap: 4px; padding: 8px;
+        background: var(--paper-warm); border-radius: 6px;
+      }
+      .attempts div { flex: 1; aspect-ratio: 1; border-radius: 3px; }
+      .attempts div.empty { background: var(--paper); border: 1px dashed var(--line); }
+
+      /* Tuner bar */
+      .tuner {
+        height: 10px; background: var(--paper-warm);
+        border-radius: 99px; position: relative;
+        margin: 8px 0;
+      }
+      .tuner::before {
+        content: ''; position: absolute;
+        left: 50%; top: -2px; bottom: -2px;
+        width: 1px; background: var(--ink-quiet);
+      }
+      .tuner .needle {
+        position: absolute; top: -3px;
+        width: 4px; height: 16px;
+        background: var(--accent);
+        border-radius: 2px;
+      }
+      .tuner-labels {
+        display: flex; justify-content: space-between;
+        font-size: 9px; color: var(--ink-quiet);
+        font-weight: 600;
+      }
+
+      /* Color wheel approximation */
+      .wheel {
+        width: 80px; height: 80px;
+        border-radius: 50%;
+        background:
+          conic-gradient(
+            #e5311d 0deg, #e5811d 30deg, #b89a2a 60deg, #6a8a1f 90deg,
+            #2a8a4a 120deg, #1ea8a8 150deg, #1e6a9c 180deg, #1e3a8a 210deg,
+            #3e2a8a 240deg, #6a2a8a 270deg, #a82a8a 300deg, #c93a4a 330deg, #e5311d 360deg
+          );
+        position: relative;
+      }
+      .wheel::after {
+        content: ''; position: absolute;
+        inset: 22px; background: var(--paper);
+        border-radius: 50%;
+      }
+
+      /* Practice lesson card — the "yummy" treatment */
+      .lesson {
+        background: var(--paper-warm); padding: 12px;
+        border-radius: 10px; margin-bottom: 8px;
+        display: flex; gap: 10px; align-items: center;
+      }
+      .lesson .swatch-stack {
+        display: flex; flex-direction: column; gap: 2px;
+        width: 36px;
+      }
+      .lesson .swatch-stack > div {
+        height: 7px; border-radius: 1.5px;
+      }
+      .lesson .meta-col {
+        flex: 1;
+      }
+      .lesson .lesson-title { font-weight: 700; font-size: 13px; color: var(--ink); }
+      .lesson .lesson-sub { font-size: 10px; color: var(--ink-quiet); margin-top: 1px; }
+      .lesson .lesson-progress {
+        font-family: var(--display); font-weight: 700;
+        font-feature-settings: 'tnum';
+        font-size: 11px; color: var(--accent);
+      }
+
+      /* Cleared swatch-card artifact (the share moment) */
+      .cleared-card {
+        background: var(--paper-warm);
+        padding: 12px; border-radius: 8px;
+        text-align: center;
+        box-shadow: 0 2px 0 var(--line-soft), 0 8px 0 -3px var(--accent-deep);
+      }
+      .cleared-title {
+        font-family: var(--display); font-weight: 700;
+        font-size: 17px; color: var(--ink);
+        line-height: 1.1;
+      }
+      .cleared-meta {
+        font-family: var(--display); font-weight: 500;
+        font-size: 10px; color: var(--ink-quiet);
+        margin-top: 4px;
+        text-transform: uppercase; letter-spacing: 0.08em;
+      }
+
+      /* Mixing canvas (zero chrome) */
+      .canvas {
+        flex: 1; background: var(--paper-warm);
+        border-radius: 6px; margin: 0;
+        position: relative; overflow: hidden;
+      }
+
+      /* Tables for discussion */
+      .table {
+        width: 100%; border-collapse: collapse;
+        margin: var(--space-3) 0; font-size: 14px;
+        background: var(--paper); border-radius: 8px; overflow: hidden;
+        border: 1px solid var(--line);
+      }
+      .table th, .table td {
+        padding: 10px 14px; border-bottom: 1px solid var(--line-soft);
+        text-align: left; vertical-align: top;
+      }
+      .table th {
+        font-family: var(--display); font-size: 11px; font-weight: 700;
+        text-transform: uppercase; letter-spacing: 0.08em;
+        color: var(--ink-quiet); background: var(--paper-warm);
+      }
+      .table tr:last-child td { border-bottom: none; }
+
+      .discussion {
+        background: var(--paper-warm); padding: var(--space-4);
+        border-radius: 12px; margin-top: var(--space-4);
+        border: 1px solid var(--line);
+      }
+      .discussion h4 { margin-top: 0; }
+      ol.numbered { padding-left: var(--space-4); }
+      ol.numbered li { margin-bottom: var(--space-3); max-width: 68ch; color: var(--ink); font-weight: 400; }
+      ol.numbered li b { color: var(--ink); font-weight: 700; }
+
+      footer {
+        margin-top: var(--space-6); padding-top: var(--space-4);
+        border-top: 1px solid var(--line);
+        font-size: 13px; color: var(--ink-quiet);
+      }
+
+      .next-card {
+        background: var(--ink); color: var(--paper);
+        padding: var(--space-4); border-radius: 12px;
+        margin-top: var(--space-4);
+      }
+      .next-card h3 { color: var(--paper); margin-top: 0; }
+      .next-card p { color: rgba(241, 236, 224, 0.85); }
+      .next-card strong { color: var(--paper); }
+      .next-card code { background: rgba(241, 236, 224, 0.15); color: var(--paper); }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header>
+        <h1>Ultramarine — Final user journey</h1>
+        <p class="meta">2026-05-22 · Composite of <a href="composed-journey-options.html">composed-journey-options.html</a> with Dania's final picks. Manrope + Carder palette + organic dollops. Next: build the playable prototype in staging.</p>
+        <p class="lede">One consolidated journey. All earlier decisions locked. The mixing surface is intentionally quiet — hamburger top-left, no bottom chrome, just paint.</p>
+      </header>
+
+      <h2>What's locked</h2>
+      <div class="decisions">
+        <ul>
+          <li><strong>Font: Manrope</strong> throughout. No serif, no monospace, no Marker Felt. Sans only.</li>
+          <li><strong>Onboarding: narrated + dismissable.</strong> Option 3's calm welcome + Option 1's skip-able card.</li>
+          <li><strong>Nav: hamburger</strong> top-left on every non-mixing surface. The mixing surface has near-zero chrome.</li>
+          <li><strong>3 practice lessons:</strong> Value, Hue, Temperature. Each is its own game mode with a Tuner reading.</li>
+          <li><strong>Hue mode uses a color wheel.</strong> Not yet designed; teased here as a forward link.</li>
+          <li><strong>Practice opens from a Home screen entry</strong>, not from the dock during a mix.</li>
+          <li><strong>Today's Mix is the home hero.</strong> Tap launches the existing fluid-engine mixing game.</li>
+          <li><strong>Cleared state: Option 2 swatch-card artifact.</strong> Title + score + the attempt swatches displayed like a paint-chip card. No stars, no ΔE banner.</li>
+          <li><strong>Library renamed → "My Studio."</strong> Streak, calendar, pigments, photo-matched palettes, master palettes (gated), recent paintings.</li>
+          <li><strong>Studio Pass.</strong> 7-day free trial. Annual recommended ($39/yr, ~$3.25/mo) + monthly ($4.99) + optional lifetime ($99) if you want Procreate credibility.</li>
+          <li><strong>"+" pigment</strong> is an outlined dollop in the dock during mixing, and a "+" affordance next to the pigment row in Studio. Tapping it lands on the paint-set swap screen — every set is Pass-unlocked, no per-set IAP.</li>
+          <li><strong>Carder set is the starting pigment set.</strong> Ultramarine + Cad Yellow + Cad Red Light + Titanium White.</li>
+          <li><strong>No-white mode removed everywhere.</strong> Constraint hard mode = no-black only.</li>
+        </ul>
+      </div>
+
+      <!-- ============ CURRICULUM ============ -->
+      <h2>Curriculum — rewritten from your feedback</h2>
+      <p>You corrected the sequence. The onboarding teaches with primary pigments (these are the tools, not the targets); targets are always <em>mixed</em> colors, never named pigments. Practice lessons unlock the Tuner for each axis. Daily targets start simple (2-pigment) and link to famous paintings once available.</p>
+
+      <table class="table">
+        <thead>
+          <tr><th>Stage</th><th>Pigments introduced</th><th>What the user learns</th><th>Target type</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>Onboarding · screen 1</b></td>
+            <td>Titanium White, Carbon Black</td>
+            <td>Value scale. How to add and stack dollops on the canvas. The basic verb is "mix."</td>
+            <td>Mixed grey at one of three values</td>
+          </tr>
+          <tr>
+            <td><b>Onboarding · screen 2</b></td>
+            <td>+ Ultramarine</td>
+            <td>How a chromatic pigment carries value too. Reads as the "why" of value — same blue gets light, mid, dark.</td>
+            <td>A specific Ultramarine + White value</td>
+          </tr>
+          <tr>
+            <td><b>Practice · Value</b><br/>(repeatable, opens Tuner)</td>
+            <td>Black + White + Ultramarine</td>
+            <td>Match value-only targets while ignoring hue. The Tuner shows your value position vs target on a single bar.</td>
+            <td>Curated value-only mixes</td>
+          </tr>
+          <tr>
+            <td><b>Practice · Hue</b><br/>(needs color-wheel UI — not yet designed)</td>
+            <td>+ Cadmium Yellow + Cadmium Red Light</td>
+            <td>Color wheel. Mix primaries to land a fully-saturated target hue. Shows what's reachable from your primaries.</td>
+            <td>Saturated hues on the wheel reachable from primaries</td>
+          </tr>
+          <tr>
+            <td><b>Practice · Chroma</b><br/>(may precede Hue — TBD)</td>
+            <td>All Carder pigments</td>
+            <td>How to mute a color two ways: with black, or with its complement. Yellows reach higher chroma than blues — the reachable set is hue-dependent.</td>
+            <td>Same hue, different chroma levels</td>
+          </tr>
+          <tr>
+            <td><b>Today's Mix · days 1–7</b></td>
+            <td>Carder set, 2–3 pigments per target</td>
+            <td>Mixing as daily ritual. Each target curated; some linked to a famous painting if a fit exists.</td>
+            <td>2–3 pigment mixes</td>
+          </tr>
+          <tr>
+            <td><b>Today's Mix · days 8+</b></td>
+            <td>Carder set, 3+ pigments</td>
+            <td>More chromatic targets, more interpretation. Constraint hard mode (no-black) introduced here as an opt-in toggle.</td>
+            <td>3+ pigment mixes, eventually with no-black option</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p class="caption" style="margin-top: 6px">"Named pigments cannot be daily targets" is a hard rule — targets are always <em>mixed</em> outputs.</p>
+
+      <!-- ============ JOURNEY ============ -->
+      <h2>The journey · 12 screens</h2>
+      <p>Scroll horizontally. The journey traces a first-time user from launch through onboarding, the first daily, the cleared artifact, the hamburger menu, the practice hub, a value lesson, My Studio, and the Studio Pass.</p>
+
+      <div class="journey">
+
+        <!-- 01 narrated welcome -->
+        <div class="journey-step">
+          <div class="step-num">01</div><div class="step-title">First launch · narrated</div>
+          <div class="mock"><div class="notch"></div><div class="inner">
+            <div style="text-align: center; margin-top: 24px">
+              <div class="dollop xl" style="background: #1e2d8f; margin: 0 auto"></div>
+            </div>
+            <div style="font-family: var(--display); font-weight: 500; font-size: 16px; color: var(--ink); text-align: center; line-height: 1.35; margin-top: 18px">
+              Painters learn three things.<br/>Value. Hue. Temperature.
+            </div>
+            <div style="font-size: 12px; color: var(--ink-soft); text-align: center; margin-top: 10px; line-height: 1.5; font-weight: 400">
+              We'll teach you to see them. Then you mix.
+            </div>
+            <div style="display: flex; gap: 6px; margin-top: 22px">
+              <div class="cta outline" style="flex: 1">Skip</div>
+              <div class="cta accent" style="flex: 1">Begin</div>
+            </div>
+          </div></div>
+          <div class="step-caption">Calm narrated welcome (Option 3). Dismissable via Skip (Option 1). One sentence. Sets the register before any UI lands.</div>
+        </div>
+
+        <!-- 02 Onboarding value 1 — black/white/grey -->
+        <div class="journey-step">
+          <div class="step-num">02</div><div class="step-title">Onboard · value with B/W</div>
+          <div class="mock"><div class="notch"></div><div class="inner">
+            <div class="caption" style="font-size: 9px">value · light to dark</div>
+            <div style="display: flex; gap: 2px; margin-top: 6px; height: 24px; border-radius: 3px; overflow: hidden">
+              <div style="flex:1; background: #f1ece0"></div>
+              <div style="flex:1; background: #d8d3c4"></div>
+              <div style="flex:1; background: #aaa49a"></div>
+              <div style="flex:1; background: #6b6660"></div>
+              <div style="flex:1; background: #3d3a36"></div>
+              <div style="flex:1; background: #1a1a18"></div>
+            </div>
+            <div class="card" style="margin-top: 12px; padding: 8px">
+              <div class="caption" style="font-size: 9px">target</div>
+              <div class="swatch" style="height: 36px; background: #6b6660; margin-top: 4px"></div>
+            </div>
+            <div class="h-italic-quote" style="font-size: 11px; margin-top: 8px">Mix this grey with the two pigments below.</div>
+            <div class="dollop-row" style="margin-top: 12px; gap: 8px; justify-content: center">
+              <div class="dollop lg" style="background: #f4eee2"></div>
+              <div class="dollop lg" style="background: #1a1a18"></div>
+            </div>
+          </div></div>
+          <div class="step-caption">No named-color target. White + Black only. User learns dollop-and-mix mechanic while the target teaches value as a concept.</div>
+        </div>
+
+        <!-- 03 Onboarding value 2 — add ultramarine -->
+        <div class="journey-step">
+          <div class="step-num">03</div><div class="step-title">Onboard · meet Ultramarine</div>
+          <div class="mock"><div class="notch"></div><div class="inner">
+            <div class="caption" style="font-size: 9px">a new pigment</div>
+            <div class="dollop xl" style="background: #1e2d8f; margin: 8px auto 0"></div>
+            <div style="font-family: var(--display); font-weight: 600; font-size: 14px; color: var(--ink); margin-top: 8px; text-align: center">Ultramarine Blue</div>
+            <div class="h-italic-quote" style="font-size: 11px; margin-top: 6px; text-align: center">Made from lapis lazuli. The app is named for it.</div>
+            <div class="card" style="margin-top: 12px; padding: 8px">
+              <div class="caption" style="font-size: 9px">your target</div>
+              <div class="swatch" style="height: 30px; background: #4a64a8; margin-top: 4px"></div>
+              <div style="font-size: 10px; color: var(--ink-soft); margin-top: 6px">A lighter blue. Try Ultramarine + White.</div>
+            </div>
+            <div class="dollop-row" style="margin-top: 10px; gap: 6px; justify-content: center">
+              <div class="dollop" style="background: #f4eee2"></div>
+              <div class="dollop" style="background: #1a1a18"></div>
+              <div class="dollop" style="background: #1e2d8f"></div>
+            </div>
+          </div></div>
+          <div class="step-caption">Pigment introduced as a tool with a story (lapis lazuli). Target is a mixed light blue. User experiences how a chromatic pigment carries value too.</div>
+        </div>
+
+        <!-- 04 Home screen -->
+        <div class="journey-step">
+          <div class="step-num">04</div><div class="step-title">Home · Today + Practice</div>
+          <div class="mock"><div class="notch"></div><div class="inner">
+            <div class="top-chrome">
+              <div class="hamburger"><span></span><span></span><span></span></div>
+              <div class="studio-orb"></div>
+            </div>
+            <div class="h-italic-quote" style="font-size: 11px">Good morning.</div>
+            <div class="card dark" style="margin-top: 6px; padding: 12px">
+              <div class="caption" style="color: rgba(241, 236, 224, 0.65)">today</div>
+              <div class="h-display" style="margin-top: 4px">Mix this blue</div>
+              <div class="swatch" style="height: 36px; background: #4a64a8; margin-top: 8px"></div>
+              <div class="cta" style="margin-top: 10px; background: var(--paper); color: var(--ink)">Begin</div>
+            </div>
+            <div class="caption" style="margin-top: 12px">practice anytime</div>
+            <div style="display: flex; gap: 5px; margin-top: 4px">
+              <div style="flex:1; background: var(--paper-warm); padding: 8px 6px; border-radius: 6px; text-align: center">
+                <div style="display: flex; flex-direction: column; gap: 1px; height: 22px">
+                  <div style="flex:1; background: #d8d3c4; border-radius: 1px"></div>
+                  <div style="flex:1; background: #6b6660; border-radius: 1px"></div>
+                  <div style="flex:1; background: #1a1a18; border-radius: 1px"></div>
+                </div>
+                <div style="font-weight: 700; font-size: 10px; margin-top: 4px">Value</div>
+              </div>
+              <div style="flex:1; background: var(--paper-warm); padding: 8px 6px; border-radius: 6px; text-align: center">
+                <div style="width: 22px; height: 22px; margin: 0 auto; border-radius: 50%; background: conic-gradient(#e5311d, #b89a2a, #1e2d8f, #6f5497, #e5311d)"></div>
+                <div style="font-weight: 700; font-size: 10px; margin-top: 4px">Hue</div>
+              </div>
+              <div style="flex:1; background: var(--paper-warm); padding: 8px 6px; border-radius: 6px; text-align: center">
+                <div style="display: flex; gap: 2px; height: 22px">
+                  <div style="flex:1; background: #b89a2a; border-radius: 1px"></div>
+                  <div style="flex:1; background: #6b6660; border-radius: 1px"></div>
+                  <div style="flex:1; background: #1e2d8f; border-radius: 1px"></div>
+                </div>
+                <div style="font-weight: 700; font-size: 10px; margin-top: 4px">Temp</div>
+              </div>
+            </div>
+          </div></div>
+          <div class="step-caption">Hamburger top-left, Studio orb top-right. Today is the hero card. The 3 practice lessons sit just below — yummy mini-swatches.</div>
+        </div>
+
+        <!-- 05 Hamburger menu open -->
+        <div class="journey-step">
+          <div class="step-num">05</div><div class="step-title">Hamburger menu open</div>
+          <div class="mock"><div class="notch"></div><div class="inner" style="padding: 0">
+            <div class="menu-overlay">
+              <div class="top-chrome">
+                <div style="font-family: var(--display); font-weight: 700; font-size: 14px">×</div>
+                <div class="studio-orb"></div>
+              </div>
+              <div style="margin-top: 8px">
+                <div class="menu-item"><span>Today's Mix</span><span class="arrow">›</span></div>
+                <div class="menu-item"><span>Past Dailies</span><span class="arrow">›</span></div>
+                <div class="menu-item"><span>Practice</span><span class="arrow">›</span></div>
+                <div class="menu-item"><span>My Studio</span><span class="arrow">›</span></div>
+                <div class="menu-item pass"><span>Studio Pass</span><span class="arrow">›</span></div>
+                <div class="menu-item" style="border: none"><span>Settings</span><span class="arrow">›</span></div>
+              </div>
+              <div style="position: absolute; bottom: 16px; left: 16px; right: 16px">
+                <div class="h-italic-quote" style="font-size: 11px; text-align: center">"All colors will agree in the dark." — Bacon</div>
+              </div>
+            </div>
+          </div></div>
+          <div class="step-caption">Five destinations + Settings. Studio Pass tinted accent so it's findable but doesn't shout. Quote in the footer changes daily.</div>
+        </div>
+
+        <!-- 06 In-mix (zero chrome) -->
+        <div class="journey-step">
+          <div class="step-num">06</div><div class="step-title">Mixing · zero chrome</div>
+          <div class="mock"><div class="notch"></div><div class="inner" style="display: flex; flex-direction: column">
+            <div class="top-chrome" style="padding-bottom: 4px">
+              <div style="font-family: var(--display); font-weight: 700; font-size: 14px; color: var(--ink-quiet)">‹</div>
+              <div class="caption" style="font-size: 9px">attempt 3 of 6</div>
+              <div style="width: 18px; height: 18px"></div>
+            </div>
+            <div class="caption" style="font-size: 9px; margin-top: 4px">target</div>
+            <div class="swatch" style="height: 30px; background: #4a64a8; margin-top: 3px"></div>
+            <div class="caption" style="font-size: 9px; margin-top: 8px">your mix</div>
+            <div class="canvas" style="height: 110px; margin-top: 3px;
+                background: radial-gradient(circle at 30% 40%, #3c54a0 0%, #3c54a0 18%, transparent 28%),
+                            radial-gradient(circle at 70% 60%, #2c3d9e 0%, #2c3d9e 22%, transparent 35%),
+                            radial-gradient(circle at 50% 70%, #1e2d8f 0%, #1e2d8f 12%, transparent 22%),
+                            var(--paper-warm)">
+            </div>
+            <div style="font-family: var(--display); font-weight: 500; font-style: normal; font-size: 12px; color: var(--ink-soft); text-align: center; margin-top: 8px">A touch warmer.</div>
+            <div class="dollop-row" style="margin-top: auto; gap: 4px; justify-content: center; padding-top: 8px">
+              <div class="dollop sm" style="background: #f4eee2"></div>
+              <div class="dollop sm" style="background: #1e2d8f"></div>
+              <div class="dollop sm" style="background: #b89a2a"></div>
+              <div class="dollop sm" style="background: #e5311d"></div>
+              <div class="dollop sm outline">+</div>
+            </div>
+            <div class="cta accent" style="margin-top: 6px; padding: 6px">Lock in</div>
+          </div></div>
+          <div class="step-caption">Back arrow only top-left. Target small. Canvas is the focus. Hint sentence calm. "Lock in" commits one attempt — answers the "how do I finish" question (see discussion).</div>
+        </div>
+
+        <!-- 07 Cleared swatch-card artifact -->
+        <div class="journey-step">
+          <div class="step-num">07</div><div class="step-title">Cleared · swatch-card</div>
+          <div class="mock"><div class="notch"></div><div class="inner">
+            <div class="top-chrome">
+              <div class="hamburger"><span></span><span></span><span></span></div>
+              <div class="studio-orb"></div>
+            </div>
+            <div class="cleared-card" style="margin-top: 8px">
+              <div class="cleared-title">A master's eye</div>
+              <div class="cleared-meta">May 22 · 4 of 6 attempts</div>
+              <div style="display: flex; gap: 3px; margin-top: 12px; padding: 8px; background: var(--paper); border-radius: 4px">
+                <div style="flex:1; aspect-ratio: 1; background: #4a64a8; border-radius: 3px"></div>
+                <div style="flex:1; aspect-ratio: 1; background: #3c54a0; border-radius: 3px"></div>
+                <div style="flex:1; aspect-ratio: 1; background: #2c3d9e; border-radius: 3px"></div>
+                <div style="flex:1; aspect-ratio: 1; background: #1e2d8f; border-radius: 3px; box-shadow: 0 0 0 1.5px var(--ink)"></div>
+              </div>
+              <div style="font-family: var(--display); font-weight: 600; font-size: 10px; color: var(--ink-quiet); margin-top: 8px">your attempts · best outlined</div>
+            </div>
+            <div style="display: flex; gap: 6px; margin-top: 12px">
+              <div class="cta accent" style="flex: 1">Share</div>
+              <div class="cta outline" style="flex: 1">Recipe</div>
+            </div>
+          </div></div>
+          <div class="step-caption">Option 2's swatch-card artifact, locked. Title + date + attempt count + the swatches you actually made. Reads like a paint chip. No stars, no ΔE banner.</div>
+        </div>
+
+        <!-- 08 Practice hub -->
+        <div class="journey-step">
+          <div class="step-num">08</div><div class="step-title">Practice hub</div>
+          <div class="mock"><div class="notch"></div><div class="inner">
+            <div class="top-chrome">
+              <div class="hamburger"><span></span><span></span><span></span></div>
+              <div class="studio-orb"></div>
+            </div>
+            <div class="h-display">Practice</div>
+            <div class="h-sub">build your eye · repeat anytime</div>
+            <div class="lesson" style="margin-top: 12px">
+              <div class="swatch-stack">
+                <div style="background: #f1ece0"></div>
+                <div style="background: #d8d3c4"></div>
+                <div style="background: #aaa49a"></div>
+                <div style="background: #6b6660"></div>
+                <div style="background: #3d3a36"></div>
+                <div style="background: #1a1a18"></div>
+              </div>
+              <div class="meta-col">
+                <div class="lesson-title">Value</div>
+                <div class="lesson-sub">light vs dark</div>
+              </div>
+              <div class="lesson-progress">3 / 5</div>
+            </div>
+            <div class="lesson">
+              <div class="wheel" style="width: 36px; height: 36px"></div>
+              <div class="meta-col">
+                <div class="lesson-title">Hue</div>
+                <div class="lesson-sub">which color · color wheel</div>
+              </div>
+              <div class="lesson-progress" style="color: var(--ink-quiet)">soon</div>
+            </div>
+            <div class="lesson">
+              <div class="swatch-stack" style="flex-direction: row; gap: 3px; height: 36px">
+                <div style="flex:1; background: linear-gradient(180deg, #e5311d, #2a1f1c); height: 100%; border-radius: 2px"></div>
+                <div style="flex:1; background: linear-gradient(180deg, #aaa49a, #4b4842); height: 100%; border-radius: 2px"></div>
+                <div style="flex:1; background: linear-gradient(180deg, #1e2d8f, #1a1f4a); height: 100%; border-radius: 2px"></div>
+              </div>
+              <div class="meta-col">
+                <div class="lesson-title">Temperature</div>
+                <div class="lesson-sub">warm vs cool · chroma</div>
+              </div>
+              <div class="lesson-progress">0 / 5</div>
+            </div>
+          </div></div>
+          <div class="step-caption">Three modes. Each is a full game mode (not a card). Value swatch-stack is yummiest; Hue uses the color wheel; Temperature uses warm/cool/neutral gradients.</div>
+        </div>
+
+        <!-- 09 Value lesson in-play with Tuner -->
+        <div class="journey-step">
+          <div class="step-num">09</div><div class="step-title">Value lesson · Tuner</div>
+          <div class="mock"><div class="notch"></div><div class="inner" style="display: flex; flex-direction: column">
+            <div class="top-chrome" style="padding-bottom: 4px">
+              <div style="font-family: var(--display); font-weight: 700; font-size: 14px; color: var(--ink-quiet)">‹</div>
+              <div class="caption" style="font-size: 9px">value · round 2 of 5</div>
+              <div style="width: 18px; height: 18px"></div>
+            </div>
+            <div class="caption" style="font-size: 9px; margin-top: 4px">target value</div>
+            <div class="swatch" style="height: 26px; background: #6b6660; margin-top: 3px"></div>
+            <div class="caption" style="font-size: 9px; margin-top: 8px">your mix</div>
+            <div class="swatch" style="height: 26px; background: #8a8479; margin-top: 3px; box-shadow: 0 1px 0 var(--paper-warm), 0 3px 0 -2px var(--accent-deep)"></div>
+            <div class="caption" style="font-size: 9px; margin-top: 10px">value tuner</div>
+            <div class="tuner" style="margin-top: 4px">
+              <div class="needle" style="left: 38%"></div>
+            </div>
+            <div class="tuner-labels"><span>darker</span><span>spot on</span><span>lighter</span></div>
+            <div style="font-family: var(--display); font-weight: 500; font-size: 12px; color: var(--ink-soft); text-align: center; margin-top: 10px">A touch darker.</div>
+            <div class="dollop-row" style="margin-top: auto; gap: 4px; justify-content: center">
+              <div class="dollop sm" style="background: #f4eee2"></div>
+              <div class="dollop sm" style="background: #1a1a18"></div>
+              <div class="dollop sm" style="background: #1e2d8f"></div>
+            </div>
+            <div class="cta accent" style="margin-top: 6px; padding: 6px">Lock in</div>
+          </div></div>
+          <div class="step-caption">The Tuner. Single bar, needle slightly left of center = you're lighter than target, push darker. Tuner is the coach for this axis.</div>
+        </div>
+
+        <!-- 10 My Studio -->
+        <div class="journey-step">
+          <div class="step-num">10</div><div class="step-title">My Studio</div>
+          <div class="mock"><div class="notch"></div><div class="inner">
+            <div class="top-chrome">
+              <div class="hamburger"><span></span><span></span><span></span></div>
+              <div class="studio-orb"></div>
+            </div>
+            <div class="h-display">My Studio</div>
+            <div class="h-sub">since May 8 · 14 day streak</div>
+            <div class="caption" style="margin-top: 12px">my pigments · Carder</div>
+            <div class="dollop-row" style="margin-top: 4px; gap: 5px">
+              <div class="dollop sm" style="background: #f4eee2"></div>
+              <div class="dollop sm" style="background: #1e2d8f"></div>
+              <div class="dollop sm" style="background: #b89a2a"></div>
+              <div class="dollop sm" style="background: #e5311d"></div>
+              <div class="dollop sm outline">+</div>
+            </div>
+            <div class="caption" style="margin-top: 10px">may</div>
+            <div class="cal" style="margin-top: 3px; gap: 2px">
+              <div class="cal-day"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day"></div><div class="cal-day f"></div><div class="cal-day f"></div>
+              <div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day x"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div>
+              <div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div>
+              <div class="cal-day t"></div><div class="cal-day"></div><div class="cal-day"></div><div class="cal-day"></div><div class="cal-day"></div><div class="cal-day"></div><div class="cal-day"></div>
+            </div>
+            <div class="caption" style="margin-top: 10px">paintings · master · soon</div>
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 3px">
+              <div style="aspect-ratio: 1; background: linear-gradient(180deg, #4a6fa8, #1e2d8f); border-radius: 3px"></div>
+              <div style="aspect-ratio: 1; background: linear-gradient(180deg, #c9a85e, #4a3e26); border-radius: 3px"></div>
+              <div style="aspect-ratio: 1; background: linear-gradient(180deg, #b89a2a, #e5311d); border-radius: 3px; opacity: 0.5"></div>
+              <div style="aspect-ratio: 1; background: var(--paper-warm); border: 1px dashed var(--line); border-radius: 3px"></div>
+            </div>
+          </div></div>
+          <div class="step-caption">Renamed from "Library." Three rows: pigments (+ subtle add), the streak calendar, and paintings/palettes (master tier dimmed). Feels like a personal profile.</div>
+        </div>
+
+        <!-- 11 Swap your set -->
+        <div class="journey-step">
+          <div class="step-num">11</div><div class="step-title">+ Tap · swap your set</div>
+          <div class="mock"><div class="notch"></div><div class="inner">
+            <div class="top-chrome">
+              <div style="font-family: var(--display); font-weight: 700; font-size: 14px; color: var(--ink-quiet)">×</div>
+              <div></div>
+            </div>
+            <div class="h-display">Swap your set</div>
+            <div class="h-sub">every set unlocks with Studio Pass</div>
+            <div class="card" style="margin-top: 12px; border: 2px solid var(--accent); padding: 10px">
+              <div style="display: flex; gap: 8px; align-items: center">
+                <div class="dollop" style="background: #1e2d8f"></div>
+                <div>
+                  <div style="font-weight: 700; font-size: 12px">Carder · 4 pigments</div>
+                  <div style="color: var(--accent); font-size: 10px; font-weight: 600">free · in use</div>
+                </div>
+              </div>
+            </div>
+            <div class="card" style="opacity: 0.7; padding: 10px">
+              <div style="display: flex; gap: 8px; align-items: center">
+                <div class="dollop" style="background: linear-gradient(135deg, #b89a2a, #e5311d, #1e2d8f)"></div>
+                <div>
+                  <div style="font-weight: 700; font-size: 12px">Golden · 12 pigments</div>
+                  <div style="color: var(--ink-quiet); font-size: 10px; font-weight: 600">Studio Pass</div>
+                </div>
+              </div>
+            </div>
+            <div class="card" style="opacity: 0.7; padding: 10px">
+              <div style="display: flex; gap: 8px; align-items: center">
+                <div class="dollop" style="background: linear-gradient(135deg, #6f5497, #1e2d8f)"></div>
+                <div>
+                  <div style="font-weight: 700; font-size: 12px">Daniel Smith · 6</div>
+                  <div style="color: var(--ink-quiet); font-size: 10px; font-weight: 600">Studio Pass</div>
+                </div>
+              </div>
+            </div>
+            <div class="card" style="opacity: 0.7; padding: 10px">
+              <div style="display: flex; gap: 8px; align-items: center">
+                <div class="dollop" style="background: linear-gradient(135deg, #c9a85e, #4a3e26)"></div>
+                <div>
+                  <div style="font-weight: 700; font-size: 12px">Old Masters · 5</div>
+                  <div style="color: var(--ink-quiet); font-size: 10px; font-weight: 600">Studio Pass</div>
+                </div>
+              </div>
+            </div>
+          </div></div>
+          <div class="step-caption">All paint sets in one list. No per-set price. Carder free; everything else unlocks together with the Pass.</div>
+        </div>
+
+        <!-- 12 Studio Pass -->
+        <div class="journey-step">
+          <div class="step-num">12</div><div class="step-title">Studio Pass</div>
+          <div class="mock"><div class="notch"></div><div class="inner">
+            <div class="top-chrome">
+              <div style="font-family: var(--display); font-weight: 700; font-size: 14px; color: var(--ink-quiet)">×</div>
+              <div></div>
+            </div>
+            <div class="h-display">Studio Pass</div>
+            <div class="h-sub">7 days free · cancel anytime</div>
+            <div style="margin: 12px 0; font-size: 12px; line-height: 1.7; font-weight: 500">
+              <div>Every real paint set</div>
+              <div>Master palettes &amp; gallery</div>
+              <div>Photo → palette</div>
+              <div>Recipe export</div>
+              <div>Insights &amp; history</div>
+            </div>
+            <div class="card" style="padding: 10px; border: 2px solid var(--accent)">
+              <div class="h-num" style="font-size: 13px; font-weight: 700">$39 / year</div>
+              <div style="font-size: 10px; color: var(--ink-quiet); font-weight: 600">~$3.25/mo · save 35%</div>
+            </div>
+            <div class="card" style="padding: 10px">
+              <div class="h-num" style="font-size: 13px; font-weight: 700">$4.99 / month</div>
+              <div style="font-size: 10px; color: var(--ink-quiet); font-weight: 600">cancel anytime</div>
+            </div>
+            <div class="card" style="padding: 10px">
+              <div class="h-num" style="font-size: 13px; font-weight: 700">$99 lifetime</div>
+              <div style="font-size: 10px; color: var(--ink-quiet); font-weight: 600">one purchase, forever</div>
+            </div>
+            <div class="cta accent" style="margin-top: 10px">Try 7 days free</div>
+          </div></div>
+          <div class="step-caption">Annual highlighted (best margin + lowest churn). Monthly for try-it-out. Lifetime $99 captures the Procreate-credibility users.</div>
+        </div>
+
+      </div>
+
+      <!-- ============ KEY DECISIONS ============ -->
+      <h2>Decisions you asked me to take</h2>
+
+      <div class="discussion">
+        <h4>"How do you finish a mix?" — the lock-in model</h4>
+        <p>Your fluid-engine mixer is incremental — you keep adding dollops, the canvas keeps mixing. So "an attempt" needs to be a discrete event. Recommendation:</p>
+        <ol class="numbered">
+          <li><b>The user keeps adjusting freely.</b> Each new dollop adjusts the canvas. ΔE updates live but isn't shown as a number — only as the subtle "a touch warmer" hint.</li>
+          <li><b>"Lock in" is the only commit button.</b> Tapping it captures the current canvas as one attempt swatch. Up to 6 lock-ins per daily.</li>
+          <li><b>Each lock-in clears the canvas</b> and starts fresh with the same pigments. The locked attempts accumulate in the strip at the bottom. The user can see all their attempts so far.</li>
+          <li><b>Cleared</b> = at least one locked attempt within threshold ΔE (≤ 5). The cleared-card artifact captures every attempt and outlines the best one.</li>
+          <li><b>Done early</b> = the user can stop after any attempt (lock-in or not). They get the artifact with whatever they had.</li>
+          <li><b>Used all 6</b> = forced stop. Artifact shows all 6, outlines the best.</li>
+        </ol>
+        <p>This makes the Wordle-style 6-slot strip meaningful (each is a deliberate lock-in) without forcing the user to commit prematurely on a single attempt.</p>
+      </div>
+
+      <div class="discussion">
+        <h4>Hamburger vs bottom tabs</h4>
+        <p>You picked hamburger for the mixing-quietness reason. The trade-off:</p>
+        <ol class="numbered">
+          <li><b>Bottom tabs:</b> highest discoverability (the friend-test fix). But they're persistent chrome on the mix screen.</li>
+          <li><b>Hamburger:</b> zero chrome on the mix screen. But hamburger menus have known discoverability problems — people forget the menu is there.</li>
+          <li><b>The compromise we're using:</b> hamburger top-left + Studio orb top-right on every screen <em>except</em> the active mix. Mix has only a back arrow. Hamburger gets a small "?" gesture hint on first launch only.</li>
+        </ol>
+        <p>If the friend-test fails again with hamburger, we move to a hide-on-mix bottom-tab pattern (tabs slide away when a mix starts, slide back when cleared).</p>
+      </div>
+
+      <div class="discussion">
+        <h4>Cleared-state ↔ Past dailies ↔ Practice</h4>
+        <ol class="numbered">
+          <li><b>Cleared (Today's Mix) → saves to "Past Dailies" as the swatch-card artifact.</b> Calendar in My Studio fills in.</li>
+          <li><b>Tap a past day from the calendar → opens its cleared-card artifact</b> with "replay this day's target" option. The recipe (which pigments at what proportions) is shown next to each attempt swatch — Wordle-archive style.</li>
+          <li><b>Practice clears (lessons) do not contribute to Past Dailies.</b> They build per-axis stats only — your Value rating, your Hue rating, your Temperature rating, visible in My Studio (small numbers, not celebrated). Eye Rating returns here in a quieter form.</li>
+          <li><b>Practice and Today's Mix share the same dock + mixing canvas;</b> only the scoring UI differs (Tuner vs verbose hint).</li>
+        </ol>
+      </div>
+
+      <div class="discussion">
+        <h4>"My Studio" rename</h4>
+        <p>Renamed from "Library." Candidates considered: Library (too generic), Sketchbook (good but specific to drawings), Atelier (pretentious), Workshop (craft-shop), Studio (winner — ties to Studio Pass naming, broad enough to hold pigments + calendar + paintings + palettes + ratings).</p>
+        <p>Risk: "Studio" overloaded with "Studio Pass." Mitigation: the surface is "<em>My</em> Studio" — possessive distinguishes it. If user-testing confuses them, fall back to "Sketchbook."</p>
+      </div>
+
+      <div class="discussion">
+        <h4>Curriculum reordering — Hue vs Chroma</h4>
+        <p>You flagged: chroma might come before hue because chroma can be taught with one pigment first (ultramarine + black + complement-of-blue-to-mute), then comparing to yellow. The case for each order:</p>
+        <ol class="numbered">
+          <li><b>Value → Hue → Chroma (current).</b> Easier mental model: each new lesson adds one new concept. Hue and chroma are taught with separate pigment sets so the user isn't juggling.</li>
+          <li><b>Value → Chroma → Hue.</b> Lets you teach chroma with a single hue family (start in blue, compare to yellow). But chroma without first understanding hue is awkward — the user doesn't yet know what "hue" they're varying chroma within.</li>
+        </ol>
+        <p><b>Recommendation:</b> stay with Value → Hue → Chroma. The chroma lesson can still open with single-hue families ("here's a saturated Ultramarine; here's a muted one") — but it lands after the user has the vocabulary for hue.</p>
+      </div>
+
+      <!-- ============ NEXT ============ -->
+      <h2>What we build next</h2>
+
+      <div class="next-card">
+        <h3>Playable prototype in staging</h3>
+        <p>The journey above becomes the implementation plan. Concrete first targets:</p>
+        <ol class="numbered" style="margin-top: 12px">
+          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Wire the home screen + hamburger nav</b> into <code>apps/staging/website.html</code>. Manrope loaded. Hamburger menu opens to: Today / Past Dailies / Practice / My Studio / Studio Pass / Settings.</li>
+          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Wire "Today's Mix" to the existing fluid-engine mixing surface.</b> Add the lock-in attempt model — keep adjusting freely, tap Lock in to commit an attempt, max 6.</li>
+          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Build the cleared-card swatch-card artifact.</b> Title from a curated ΔE-band list, date, attempt strip with best outlined. Save to local storage as the first "Past Daily."</li>
+          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Hand-curate the first 7 daily targets.</b> Day 1 starts with a B+W value target (no Ultramarine yet — onboarding's job), then mixed-color targets reachable from Carder pigments.</li>
+          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Build the Value practice mode + Tuner.</b> Cleanest single-axis surface. Hue and Temperature follow once the Tuner pattern lands.</li>
+          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">My Studio surface with: streak counter, calendar (filled from Past Dailies), pigment dock with + affordance.</b> Master palettes and the gallery are placeholder cards behind a "Studio Pass" disabled-state for now.</li>
+        </ol>
+        <p style="margin-top: 14px"><b style="color: var(--paper)">Out of scope for the staging prototype:</b> real Studio Pass purchase flow (mocked), photo-to-palette (placeholder), Hue color-wheel mode (placeholder card linking back to "soon"), real-paint-set licensing.</p>
+      </div>
+
+      <footer>
+        <p>Related: <a href="composed-journey-options.html">composed-journey-options.html</a> · <a href="user-journey-options.html">user-journey-options.html</a> · <a href="progression-options.html">Phase F deliverable</a> · <a href="designsystem.md">designsystem.md</a> · <a href="../ideas.md">idea board</a>.</p>
+        <p>Design system note: designsystem.md still specifies Studio Notebook (system sans). The font swap to Manrope happens in a follow-up commit alongside this rendering.</p>
+      </footer>
+    </main>
+  </body>
+</html>
