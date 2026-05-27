@@ -22,11 +22,11 @@ describe('featureFlags — defaults', () => {
     expect(getFlags()).toEqual(DEFAULT_FLAGS);
   });
 
-  it('all flags default to false (photoMatch disabled in 2.0.2 pending SDK-17 picker port)', () => {
+  it('photoMatch defaults to true; all other flags default to false', () => {
     const f = getFlags();
     expect(f.valueTuner).toBe(false);
     expect(f.personalizedStudio).toBe(false);
-    expect(f.photoMatch).toBe(false);
+    expect(f.photoMatch).toBe(true);
     expect(f.hueLesson).toBe(false);
     expect(f.temperatureLesson).toBe(false);
     expect(f.noBlackMode).toBe(false);
@@ -52,9 +52,9 @@ describe('featureFlags — setFlagOverride', () => {
     expect(f).toEqual({ ...DEFAULT_FLAGS, valueTuner: true });
   });
 
-  it('can override photoMatch to true (override-from-off path)', () => {
-    setFlagOverride('photoMatch', true);
-    expect(getFlags().photoMatch).toBe(true);
+  it('can override photoMatch to false (override-from-on path)', () => {
+    setFlagOverride('photoMatch', false);
+    expect(getFlags().photoMatch).toBe(false);
   });
 
   it('multiple overrides accumulate', () => {
@@ -63,7 +63,7 @@ describe('featureFlags — setFlagOverride', () => {
     const f = getFlags();
     expect(f.valueTuner).toBe(true);
     expect(f.hueLesson).toBe(true);
-    expect(f.photoMatch).toBe(false);
+    expect(f.photoMatch).toBe(true);
     expect(f.temperatureLesson).toBe(false);
   });
 
