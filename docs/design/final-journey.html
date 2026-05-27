@@ -406,16 +406,17 @@
       <div class="decisions">
         <ul>
           <li><strong>Font: Manrope</strong> throughout. No serif, no monospace, no Marker Felt. Sans only.</li>
-          <li><strong>Onboarding: narrated + dismissable.</strong> Option 3's calm welcome + Option 1's skip-able card.</li>
-          <li><strong>Nav: hamburger</strong> top-left on every non-mixing surface. The mixing surface has near-zero chrome.</li>
-          <li><strong>3 practice lessons:</strong> Value, Hue, Temperature. Each is its own game mode with a Tuner reading.</li>
-          <li><strong>Hue mode uses a color wheel.</strong> Not yet designed; teased here as a forward link.</li>
-          <li><strong>Practice opens from a Home screen entry</strong>, not from the dock during a mix.</li>
-          <li><strong>Today's Mix is the home hero.</strong> Tap launches the existing fluid-engine mixing game.</li>
-          <li><strong>Cleared state: Option 2 swatch-card artifact.</strong> Title + score + the attempt swatches displayed like a paint-chip card. No stars, no ΔE banner.</li>
-          <li><strong>Library renamed → "My Studio."</strong> Streak, calendar, pigments, photo-matched palettes, master palettes (gated), recent paintings.</li>
-          <li><strong>Studio Pass.</strong> 7-day free trial. Annual recommended ($39/yr, ~$3.25/mo) + monthly ($4.99) + optional lifetime ($99) if you want Procreate credibility.</li>
-          <li><strong>"+" pigment</strong> is an outlined dollop in the dock during mixing, and a "+" affordance next to the pigment row in Studio. Tapping it lands on the paint-set swap screen — every set is Pass-unlocked, no per-set IAP.</li>
+          <li><strong>Onboarding:</strong> a 1-screen orientation (animated brilliant colors blooming · "Meet Ultramarine" as the app's identity, not a mixing step) + 2 lesson screens (B+W value, then +Ultramarine to the value mix). Dismissable.</li>
+          <li><strong>Nav: hamburger</strong> top-left on <em>every</em> screen including the mixing surface. Consistency wins over zero-chrome.</li>
+          <li><strong>Hamburger destinations:</strong> Today's Mix · Past Dailies · Practice · Photo Match · My Studio · Studio Pass · Settings.</li>
+          <li><strong>3 practice lessons:</strong> Value (designed, live in v1), Hue (color wheel · coming soon), Temperature (coming soon).</li>
+          <li><strong>The Tuner is feature-flagged off for v1.</strong> The value lesson surface is the same as the onboarding value screen — no separate tuner UI until the tuner mode is designed in its own branch.</li>
+          <li><strong>Today's Mix tap reuses the existing color-match game mode</strong> (the fluid engine surface already built in <code>modes/color-match/</code>). Carder set swapped in; no new mixing UI built.</li>
+          <li><strong>Cleared state: swatch-card artifact.</strong> Title + date + attempt strip with best outlined. Reads like a paint chip. No stars, no ΔE banner.</li>
+          <li><strong>"My Studio"</strong> (was Library). Order: Calendar (painted month) · My Paintings (photo-match palettes) · My Pigments (+ swap) · Master Palettes (coming soon, Pass).</li>
+          <li><strong>Studio personalization (plants, tea, brushes in water)</strong> behind a feature flag. v1 ships the clean version; the cozy one is a flag away.</li>
+          <li><strong>Studio Pass.</strong> 30-day free trial at the top of the screen. Annual ($39/yr) + monthly ($4.99) + optional lifetime ($99) below.</li>
+          <li><strong>"+" pigment:</strong> outlined dollop in the dock during mixing, plus a "+" affordance next to the pigment row in My Studio. Tapping opens the swap-your-set screen. Every set is Pass-unlocked; no per-set IAP.</li>
           <li><strong>Carder set is the starting pigment set.</strong> Ultramarine + Cad Yellow + Cad Red Light + Titanium White.</li>
           <li><strong>No-white mode removed everywhere.</strong> Constraint hard mode = no-black only.</li>
         </ul>
@@ -431,34 +432,40 @@
         </thead>
         <tbody>
           <tr>
-            <td><b>Onboarding · screen 1</b></td>
-            <td>Titanium White, Carbon Black</td>
-            <td>Value scale. How to add and stack dollops on the canvas. The basic verb is "mix."</td>
-            <td>Mixed grey at one of three values</td>
+            <td><b>Onboarding · screen 1 (orientation)</b></td>
+            <td>None — visual only</td>
+            <td>Animated bloom of brilliant colors emerging from dollops. "Meet Ultramarine" as the app's identity, not a mixing step. One sentence on what the app does. Begin / Skip.</td>
+            <td>None</td>
           </tr>
           <tr>
-            <td><b>Onboarding · screen 2</b></td>
+            <td><b>Onboarding · screen 2 (B+W value)</b></td>
+            <td>Titanium White, Carbon Black</td>
+            <td>Value scale. How to add and stack dollops on the canvas. The basic verb is "mix."</td>
+            <td>A mixed grey at one of three values</td>
+          </tr>
+          <tr>
+            <td><b>Onboarding · screen 3 (+Ultramarine value)</b></td>
             <td>+ Ultramarine</td>
-            <td>How a chromatic pigment carries value too. Reads as the "why" of value — same blue gets light, mid, dark.</td>
+            <td>How a chromatic pigment carries value too. Same Ultramarine gets light, mid, dark with white and black.</td>
             <td>A specific Ultramarine + White value</td>
           </tr>
           <tr>
-            <td><b>Practice · Value</b><br/>(repeatable, opens Tuner)</td>
+            <td><b>Practice · Value</b><br/>(repeatable; same surface as onboarding screen 3)</td>
             <td>Black + White + Ultramarine</td>
-            <td>Match value-only targets while ignoring hue. The Tuner shows your value position vs target on a single bar.</td>
+            <td>Match value-only targets while ignoring hue. The value lesson surface is identical to onboarding screen 3 — onboarding is just the first run of practice.</td>
             <td>Curated value-only mixes</td>
           </tr>
           <tr>
-            <td><b>Practice · Hue</b><br/>(needs color-wheel UI — not yet designed)</td>
+            <td><b>Practice · Hue</b> <em>(coming soon — color-wheel UI not yet designed)</em></td>
             <td>+ Cadmium Yellow + Cadmium Red Light</td>
-            <td>Color wheel. Mix primaries to land a fully-saturated target hue. Shows what's reachable from your primaries.</td>
-            <td>Saturated hues on the wheel reachable from primaries</td>
+            <td>Color wheel. Mix primaries to land a fully-saturated target hue.</td>
+            <td>Saturated hues reachable from primaries</td>
           </tr>
           <tr>
-            <td><b>Practice · Chroma</b><br/>(may precede Hue — TBD)</td>
+            <td><b>Practice · Temperature</b> <em>(coming soon)</em></td>
             <td>All Carder pigments</td>
-            <td>How to mute a color two ways: with black, or with its complement. Yellows reach higher chroma than blues — the reachable set is hue-dependent.</td>
-            <td>Same hue, different chroma levels</td>
+            <td>Warm vs cool. Plus chroma — how to mute a color two ways: with black, or with its complement.</td>
+            <td>TBD when the mode is designed</td>
           </tr>
           <tr>
             <td><b>Today's Mix · days 1–7</b></td>
@@ -483,31 +490,44 @@
 
       <div class="journey">
 
-        <!-- 01 narrated welcome -->
+        <!-- 01 Meet Ultramarine — orientation animation -->
         <div class="journey-step">
-          <div class="step-num">01</div><div class="step-title">First launch · narrated</div>
-          <div class="mock"><div class="notch"></div><div class="inner">
-            <div style="text-align: center; margin-top: 24px">
-              <div class="dollop xl" style="background: #1e2d8f; margin: 0 auto"></div>
+          <div class="step-num">01</div><div class="step-title">First launch · Meet Ultramarine</div>
+          <div class="mock"><div class="notch"></div><div class="inner" style="display: flex; flex-direction: column">
+            <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; position: relative">
+              <!-- Animated bloom — six dollops, brilliant Carder family + violets/greens -->
+              <div style="position: relative; width: 180px; height: 180px">
+                <div class="dollop lg" style="background: #1e2d8f; position: absolute; top: 60px; left: 62px; transform: scale(1.2)"></div>
+                <div class="dollop" style="background: #b89a2a; position: absolute; top: 10px; left: 30px"></div>
+                <div class="dollop" style="background: #e5311d; position: absolute; top: 20px; right: 20px"></div>
+                <div class="dollop" style="background: #6f5497; position: absolute; bottom: 12px; left: 10px"></div>
+                <div class="dollop" style="background: #2a8a4a; position: absolute; bottom: 20px; right: 16px"></div>
+                <div class="dollop sm" style="background: #c93a4a; position: absolute; top: 80px; right: 8px"></div>
+                <div class="dollop sm" style="background: #1ea8a8; position: absolute; bottom: 8px; left: 70px"></div>
+              </div>
+              <div style="font-family: var(--display); font-weight: 700; font-size: 22px; color: var(--ink); text-align: center; line-height: 1.05; letter-spacing: -0.015em">
+                Meet Ultramarine
+              </div>
+              <div style="font-size: 12px; color: var(--ink-soft); text-align: center; line-height: 1.5; padding: 0 8px">
+                Mix the colors painters love. One a day. Yours forever.
+              </div>
             </div>
-            <div style="font-family: var(--display); font-weight: 500; font-size: 16px; color: var(--ink); text-align: center; line-height: 1.35; margin-top: 18px">
-              Painters learn three things.<br/>Value. Hue. Temperature.
-            </div>
-            <div style="font-size: 12px; color: var(--ink-soft); text-align: center; margin-top: 10px; line-height: 1.5; font-weight: 400">
-              We'll teach you to see them. Then you mix.
-            </div>
-            <div style="display: flex; gap: 6px; margin-top: 22px">
+            <div style="display: flex; gap: 6px">
               <div class="cta outline" style="flex: 1">Skip</div>
-              <div class="cta accent" style="flex: 1">Begin</div>
+              <div class="cta accent" style="flex: 1.4">Begin</div>
             </div>
           </div></div>
-          <div class="step-caption">Calm narrated welcome (Option 3). Dismissable via Skip (Option 1). One sentence. Sets the register before any UI lands.</div>
+          <div class="step-caption">Single orientation screen. Brilliant colors bloom in. Names the app, names the promise. Not a mixing step — just identity. Dismissable.</div>
         </div>
 
         <!-- 02 Onboarding value 1 — black/white/grey -->
         <div class="journey-step">
-          <div class="step-num">02</div><div class="step-title">Onboard · value with B/W</div>
+          <div class="step-num">02</div><div class="step-title">Onboard · pure value (B+W)</div>
           <div class="mock"><div class="notch"></div><div class="inner">
+            <div class="top-chrome">
+              <div class="hamburger"><span></span><span></span><span></span></div>
+              <div class="studio-orb"></div>
+            </div>
             <div class="caption" style="font-size: 9px">value · light to dark</div>
             <div style="display: flex; gap: 2px; margin-top: 6px; height: 24px; border-radius: 3px; overflow: hidden">
               <div style="flex:1; background: #f1ece0"></div>
@@ -527,29 +547,37 @@
               <div class="dollop lg" style="background: #1a1a18"></div>
             </div>
           </div></div>
-          <div class="step-caption">No named-color target. White + Black only. User learns dollop-and-mix mechanic while the target teaches value as a concept.</div>
+          <div class="step-caption">No named-color target. White + Black only. User learns dollop-and-mix mechanic while the target teaches value as a concept. Same surface = Practice → Value (no separate Tuner UI in v1).</div>
         </div>
 
-        <!-- 03 Onboarding value 2 — add ultramarine -->
+        <!-- 03 +Ultramarine to the value lesson -->
         <div class="journey-step">
-          <div class="step-num">03</div><div class="step-title">Onboard · meet Ultramarine</div>
+          <div class="step-num">03</div><div class="step-title">Onboard · +Ultramarine to value</div>
           <div class="mock"><div class="notch"></div><div class="inner">
-            <div class="caption" style="font-size: 9px">a new pigment</div>
-            <div class="dollop xl" style="background: #1e2d8f; margin: 8px auto 0"></div>
-            <div style="font-family: var(--display); font-weight: 600; font-size: 14px; color: var(--ink); margin-top: 8px; text-align: center">Ultramarine Blue</div>
-            <div class="h-italic-quote" style="font-size: 11px; margin-top: 6px; text-align: center">Made from lapis lazuli. The app is named for it.</div>
-            <div class="card" style="margin-top: 12px; padding: 8px">
-              <div class="caption" style="font-size: 9px">your target</div>
-              <div class="swatch" style="height: 30px; background: #4a64a8; margin-top: 4px"></div>
-              <div style="font-size: 10px; color: var(--ink-soft); margin-top: 6px">A lighter blue. Try Ultramarine + White.</div>
+            <div class="top-chrome">
+              <div class="hamburger"><span></span><span></span><span></span></div>
+              <div class="studio-orb"></div>
             </div>
+            <div class="caption" style="font-size: 9px">ultramarine has value too</div>
+            <div style="display: flex; gap: 2px; margin-top: 6px; height: 24px; border-radius: 3px; overflow: hidden">
+              <div style="flex:1; background: #c5cdec"></div>
+              <div style="flex:1; background: #8e9bd0"></div>
+              <div style="flex:1; background: #4a64a8"></div>
+              <div style="flex:1; background: #1e2d8f"></div>
+              <div style="flex:1; background: #142150"></div>
+            </div>
+            <div class="card" style="margin-top: 10px; padding: 8px">
+              <div class="caption" style="font-size: 9px">target</div>
+              <div class="swatch" style="height: 30px; background: #4a64a8; margin-top: 4px"></div>
+            </div>
+            <div style="font-family: var(--display); font-weight: 500; font-size: 11px; color: var(--ink-soft); margin-top: 8px">Mix this lighter blue with the three pigments.</div>
             <div class="dollop-row" style="margin-top: 10px; gap: 6px; justify-content: center">
               <div class="dollop" style="background: #f4eee2"></div>
               <div class="dollop" style="background: #1a1a18"></div>
               <div class="dollop" style="background: #1e2d8f"></div>
             </div>
           </div></div>
-          <div class="step-caption">Pigment introduced as a tool with a story (lapis lazuli). Target is a mixed light blue. User experiences how a chromatic pigment carries value too.</div>
+          <div class="step-caption">Adds Ultramarine to the same value surface from screen 2. The user sees Ultramarine has a value range too. This screen is also the Practice → Value lesson (same surface).</div>
         </div>
 
         <!-- 04 Home screen -->
@@ -607,6 +635,7 @@
                 <div class="menu-item"><span>Today's Mix</span><span class="arrow">›</span></div>
                 <div class="menu-item"><span>Past Dailies</span><span class="arrow">›</span></div>
                 <div class="menu-item"><span>Practice</span><span class="arrow">›</span></div>
+                <div class="menu-item"><span>Photo Match <span style="font-size: 9px; color: var(--ink-quiet); font-weight: 600">soon</span></span><span class="arrow">›</span></div>
                 <div class="menu-item"><span>My Studio</span><span class="arrow">›</span></div>
                 <div class="menu-item pass"><span>Studio Pass</span><span class="arrow">›</span></div>
                 <div class="menu-item" style="border: none"><span>Settings</span><span class="arrow">›</span></div>
@@ -619,14 +648,14 @@
           <div class="step-caption">Five destinations + Settings. Studio Pass tinted accent so it's findable but doesn't shout. Quote in the footer changes daily.</div>
         </div>
 
-        <!-- 06 In-mix (zero chrome) -->
+        <!-- 06 In-mix (uses existing color-match game mode) -->
         <div class="journey-step">
-          <div class="step-num">06</div><div class="step-title">Mixing · zero chrome</div>
+          <div class="step-num">06</div><div class="step-title">Mixing · existing game mode</div>
           <div class="mock"><div class="notch"></div><div class="inner" style="display: flex; flex-direction: column">
             <div class="top-chrome" style="padding-bottom: 4px">
-              <div style="font-family: var(--display); font-weight: 700; font-size: 14px; color: var(--ink-quiet)">‹</div>
+              <div class="hamburger"><span></span><span></span><span></span></div>
               <div class="caption" style="font-size: 9px">attempt 3 of 6</div>
-              <div style="width: 18px; height: 18px"></div>
+              <div class="studio-orb"></div>
             </div>
             <div class="caption" style="font-size: 9px; margin-top: 4px">target</div>
             <div class="swatch" style="height: 30px; background: #4a64a8; margin-top: 3px"></div>
@@ -647,7 +676,7 @@
             </div>
             <div class="cta accent" style="margin-top: 6px; padding: 6px">Lock in</div>
           </div></div>
-          <div class="step-caption">Back arrow only top-left. Target small. Canvas is the focus. Hint sentence calm. "Lock in" commits one attempt — answers the "how do I finish" question (see discussion).</div>
+          <div class="step-caption"><b>Uses the existing color-match game mode</b> (<code>modes/color-match/</code>). No new mixing UI. Hamburger stays for consistency. Carder pigments swapped in; lock-in attempt model layered on top.</div>
         </div>
 
         <!-- 07 Cleared swatch-card artifact -->
@@ -700,17 +729,17 @@
                 <div class="lesson-title">Value</div>
                 <div class="lesson-sub">light vs dark</div>
               </div>
-              <div class="lesson-progress">3 / 5</div>
+              <div class="lesson-progress" style="color: var(--accent)">›</div>
             </div>
-            <div class="lesson">
+            <div class="lesson" style="opacity: 0.55">
               <div class="wheel" style="width: 36px; height: 36px"></div>
               <div class="meta-col">
                 <div class="lesson-title">Hue</div>
                 <div class="lesson-sub">which color · color wheel</div>
               </div>
-              <div class="lesson-progress" style="color: var(--ink-quiet)">soon</div>
+              <div class="lesson-progress" style="color: var(--ink-quiet); font-size: 9px">coming soon</div>
             </div>
-            <div class="lesson">
+            <div class="lesson" style="opacity: 0.55">
               <div class="swatch-stack" style="flex-direction: row; gap: 3px; height: 36px">
                 <div style="flex:1; background: linear-gradient(180deg, #e5311d, #2a1f1c); height: 100%; border-radius: 2px"></div>
                 <div style="flex:1; background: linear-gradient(180deg, #aaa49a, #4b4842); height: 100%; border-radius: 2px"></div>
@@ -720,40 +749,13 @@
                 <div class="lesson-title">Temperature</div>
                 <div class="lesson-sub">warm vs cool · chroma</div>
               </div>
-              <div class="lesson-progress">0 / 5</div>
+              <div class="lesson-progress" style="color: var(--ink-quiet); font-size: 9px">coming soon</div>
             </div>
           </div></div>
-          <div class="step-caption">Three modes. Each is a full game mode (not a card). Value swatch-stack is yummiest; Hue uses the color wheel; Temperature uses warm/cool/neutral gradients.</div>
+          <div class="step-caption">Three modes. Value is the only live one in v1; Hue (color wheel) and Temperature dimmed with "coming soon." Tappable Value opens the same surface as onboarding screen 3.</div>
         </div>
 
-        <!-- 09 Value lesson in-play with Tuner -->
-        <div class="journey-step">
-          <div class="step-num">09</div><div class="step-title">Value lesson · Tuner</div>
-          <div class="mock"><div class="notch"></div><div class="inner" style="display: flex; flex-direction: column">
-            <div class="top-chrome" style="padding-bottom: 4px">
-              <div style="font-family: var(--display); font-weight: 700; font-size: 14px; color: var(--ink-quiet)">‹</div>
-              <div class="caption" style="font-size: 9px">value · round 2 of 5</div>
-              <div style="width: 18px; height: 18px"></div>
-            </div>
-            <div class="caption" style="font-size: 9px; margin-top: 4px">target value</div>
-            <div class="swatch" style="height: 26px; background: #6b6660; margin-top: 3px"></div>
-            <div class="caption" style="font-size: 9px; margin-top: 8px">your mix</div>
-            <div class="swatch" style="height: 26px; background: #8a8479; margin-top: 3px; box-shadow: 0 1px 0 var(--paper-warm), 0 3px 0 -2px var(--accent-deep)"></div>
-            <div class="caption" style="font-size: 9px; margin-top: 10px">value tuner</div>
-            <div class="tuner" style="margin-top: 4px">
-              <div class="needle" style="left: 38%"></div>
-            </div>
-            <div class="tuner-labels"><span>darker</span><span>spot on</span><span>lighter</span></div>
-            <div style="font-family: var(--display); font-weight: 500; font-size: 12px; color: var(--ink-soft); text-align: center; margin-top: 10px">A touch darker.</div>
-            <div class="dollop-row" style="margin-top: auto; gap: 4px; justify-content: center">
-              <div class="dollop sm" style="background: #f4eee2"></div>
-              <div class="dollop sm" style="background: #1a1a18"></div>
-              <div class="dollop sm" style="background: #1e2d8f"></div>
-            </div>
-            <div class="cta accent" style="margin-top: 6px; padding: 6px">Lock in</div>
-          </div></div>
-          <div class="step-caption">The Tuner. Single bar, needle slightly left of center = you're lighter than target, push darker. Tuner is the coach for this axis.</div>
-        </div>
+        <!-- (screen 9 removed: the value lesson surface is the same as onboarding screens 2 + 3 — no separate Tuner UI in v1. Tuner mockup deferred to its own branch behind the value-tuner feature flag.) -->
 
         <!-- 10 My Studio -->
         <div class="journey-step">
@@ -765,7 +767,21 @@
             </div>
             <div class="h-display">My Studio</div>
             <div class="h-sub">since May 8 · 14 day streak</div>
-            <div class="caption" style="margin-top: 12px">my pigments · Carder</div>
+            <div class="caption" style="margin-top: 12px">may · painted month</div>
+            <div class="cal" style="margin-top: 3px; gap: 2px">
+              <div class="cal-day"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day"></div><div class="cal-day f"></div><div class="cal-day f"></div>
+              <div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day x"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div>
+              <div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div>
+              <div class="cal-day t"></div><div class="cal-day"></div><div class="cal-day"></div><div class="cal-day"></div><div class="cal-day"></div><div class="cal-day"></div><div class="cal-day"></div>
+            </div>
+            <div class="caption" style="margin-top: 10px">my paintings · from Photo Match</div>
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 3px">
+              <div style="aspect-ratio: 1; background: linear-gradient(180deg, #4a6fa8, #1e2d8f); border-radius: 3px"></div>
+              <div style="aspect-ratio: 1; background: linear-gradient(180deg, #c9a85e, #4a3e26); border-radius: 3px"></div>
+              <div style="aspect-ratio: 1; background: linear-gradient(135deg, #2a8a4a, #6f5497); border-radius: 3px"></div>
+              <div style="aspect-ratio: 1; background: var(--paper-warm); border: 1px dashed var(--line); border-radius: 3px"></div>
+            </div>
+            <div class="caption" style="margin-top: 10px">my pigments · Carder</div>
             <div class="dollop-row" style="margin-top: 4px; gap: 5px">
               <div class="dollop sm" style="background: #f4eee2"></div>
               <div class="dollop sm" style="background: #1e2d8f"></div>
@@ -773,22 +789,15 @@
               <div class="dollop sm" style="background: #e5311d"></div>
               <div class="dollop sm outline">+</div>
             </div>
-            <div class="caption" style="margin-top: 10px">may</div>
-            <div class="cal" style="margin-top: 3px; gap: 2px">
-              <div class="cal-day"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day"></div><div class="cal-day f"></div><div class="cal-day f"></div>
-              <div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day x"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div>
-              <div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div><div class="cal-day f"></div>
-              <div class="cal-day t"></div><div class="cal-day"></div><div class="cal-day"></div><div class="cal-day"></div><div class="cal-day"></div><div class="cal-day"></div><div class="cal-day"></div>
-            </div>
-            <div class="caption" style="margin-top: 10px">paintings · master · soon</div>
-            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 3px">
-              <div style="aspect-ratio: 1; background: linear-gradient(180deg, #4a6fa8, #1e2d8f); border-radius: 3px"></div>
-              <div style="aspect-ratio: 1; background: linear-gradient(180deg, #c9a85e, #4a3e26); border-radius: 3px"></div>
-              <div style="aspect-ratio: 1; background: linear-gradient(180deg, #b89a2a, #e5311d); border-radius: 3px; opacity: 0.5"></div>
-              <div style="aspect-ratio: 1; background: var(--paper-warm); border: 1px dashed var(--line); border-radius: 3px"></div>
+            <div class="caption" style="margin-top: 10px">paintings master · coming soon</div>
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 3px; opacity: 0.5">
+              <div style="aspect-ratio: 1; background: linear-gradient(180deg, #d8d3c4, #4a4036); border-radius: 3px"></div>
+              <div style="aspect-ratio: 1; background: linear-gradient(180deg, #b89a2a, #e5311d); border-radius: 3px"></div>
+              <div style="aspect-ratio: 1; background: linear-gradient(180deg, #a85e9a, #5e2a5a); border-radius: 3px"></div>
+              <div style="aspect-ratio: 1; background: linear-gradient(180deg, #1e6a9c, #1e3a8a); border-radius: 3px"></div>
             </div>
           </div></div>
-          <div class="step-caption">Renamed from "Library." Three rows: pigments (+ subtle add), the streak calendar, and paintings/palettes (master tier dimmed). Feels like a personal profile.</div>
+          <div class="step-caption">Order: <b>Calendar</b> on top → <b>My Paintings</b> (Photo Match palettes) → <b>My Pigments</b> (+ swap) → <b>Master</b> (coming soon, Pass). A cozy version with plants + tea + brushes is behind a feature flag.</div>
         </div>
 
         <!-- 11 Swap your set -->
@@ -850,29 +859,29 @@
               <div></div>
             </div>
             <div class="h-display">Studio Pass</div>
-            <div class="h-sub">7 days free · cancel anytime</div>
-            <div style="margin: 12px 0; font-size: 12px; line-height: 1.7; font-weight: 500">
+            <div class="h-sub">cancel anytime</div>
+            <div class="cta accent" style="margin-top: 10px; padding: 12px">Try it free for 30 days</div>
+            <div style="font-size: 9px; color: var(--ink-quiet); text-align: center; margin-top: 4px; font-weight: 500">no card required to start</div>
+            <div style="margin: 12px 0 8px; font-size: 12px; line-height: 1.65; font-weight: 500">
               <div>Every real paint set</div>
               <div>Master palettes &amp; gallery</div>
               <div>Photo → palette</div>
               <div>Recipe export</div>
               <div>Insights &amp; history</div>
             </div>
-            <div class="card" style="padding: 10px; border: 2px solid var(--accent)">
-              <div class="h-num" style="font-size: 13px; font-weight: 700">$39 / year</div>
+            <div class="caption" style="margin-top: 6px">after the trial</div>
+            <div class="card" style="padding: 8px; border: 2px solid var(--accent); margin-top: 4px">
+              <div class="h-num" style="font-size: 12px; font-weight: 700">$39 / year</div>
               <div style="font-size: 10px; color: var(--ink-quiet); font-weight: 600">~$3.25/mo · save 35%</div>
             </div>
-            <div class="card" style="padding: 10px">
-              <div class="h-num" style="font-size: 13px; font-weight: 700">$4.99 / month</div>
-              <div style="font-size: 10px; color: var(--ink-quiet); font-weight: 600">cancel anytime</div>
+            <div class="card" style="padding: 8px">
+              <div class="h-num" style="font-size: 12px; font-weight: 700">$4.99 / month</div>
             </div>
-            <div class="card" style="padding: 10px">
-              <div class="h-num" style="font-size: 13px; font-weight: 700">$99 lifetime</div>
-              <div style="font-size: 10px; color: var(--ink-quiet); font-weight: 600">one purchase, forever</div>
+            <div class="card" style="padding: 8px">
+              <div class="h-num" style="font-size: 12px; font-weight: 700">$99 lifetime</div>
             </div>
-            <div class="cta accent" style="margin-top: 10px">Try 7 days free</div>
           </div></div>
-          <div class="step-caption">Annual highlighted (best margin + lowest churn). Monthly for try-it-out. Lifetime $99 captures the Procreate-credibility users.</div>
+          <div class="step-caption">30-day free trial CTA at top — the action a new user takes first. Pricing tiers below for the after-trial choice. Annual highlighted.</div>
         </div>
 
       </div>
@@ -922,6 +931,26 @@
       </div>
 
       <div class="discussion">
+        <h4>Feature flags · simple system, designed to live with us</h4>
+        <p>You asked for a dead-simple flag system you can manage after this branch merges. Recommendation: one source-of-truth file at <code>packages/game-shell/src/featureFlags.ts</code> exporting a single object. The staging HTML reads the same flags via a small build-time inline. Each flag is a boolean with a one-line comment explaining what it gates.</p>
+        <p>Initial flag set (v1):</p>
+        <ol class="numbered">
+          <li><code>valueTuner</code> · default <b>off</b>. Gates the per-axis tuner UI in the value lesson. Designed in a sibling branch <code>feat/value-tuner</code> when ready.</li>
+          <li><code>personalizedStudio</code> · default <b>off</b>. Gates the cozy My Studio variant with plants, tea, brushes in water. v1 ships clean.</li>
+          <li><code>photoMatch</code> · default <b>off</b>. Gates the Photo Match game mode (parallel development). Hamburger entry shows "soon" tag when off.</li>
+          <li><code>hueLesson</code> · default <b>off</b>. Gates the Hue practice mode (needs color-wheel UI). Practice hub shows "coming soon" when off.</li>
+          <li><code>temperatureLesson</code> · default <b>off</b>. Gates the Temperature practice mode. Practice hub shows "coming soon" when off.</li>
+          <li><code>noBlackMode</code> · default <b>off</b>. Gates the constraint hard mode toggle on Today's Mix. Surfaces once enough dailies are cleared.</li>
+        </ol>
+        <p>Two ways to flip them:</p>
+        <ol class="numbered">
+          <li><b>Code:</b> edit the boolean in <code>featureFlags.ts</code>, commit. Most flips happen this way.</li>
+          <li><b>Runtime:</b> a hidden Settings → Developer screen lets you flip flags at runtime for testing without a rebuild. Same shape as Expo's `__DEV__` overrides.</li>
+        </ol>
+        <p>I'll add a one-page <code>docs/feature-flags.md</code> alongside the flag file: what each flag does, who owns flipping it, and how to retire a flag once its feature lands.</p>
+      </div>
+
+      <div class="discussion">
         <h4>Curriculum reordering — Hue vs Chroma</h4>
         <p>You flagged: chroma might come before hue because chroma can be taught with one pigment first (ultramarine + black + complement-of-blue-to-mute), then comparing to yellow. The case for each order:</p>
         <ol class="numbered">
@@ -936,16 +965,25 @@
 
       <div class="next-card">
         <h3>Playable prototype in staging</h3>
-        <p>The journey above becomes the implementation plan. Concrete first targets:</p>
+        <p>The journey above becomes the implementation plan. Concrete first targets, all on this branch so a single merge ships v1:</p>
         <ol class="numbered" style="margin-top: 12px">
-          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Wire the home screen + hamburger nav</b> into <code>apps/staging/website.html</code>. Manrope loaded. Hamburger menu opens to: Today / Past Dailies / Practice / My Studio / Studio Pass / Settings.</li>
-          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Wire "Today's Mix" to the existing fluid-engine mixing surface.</b> Add the lock-in attempt model — keep adjusting freely, tap Lock in to commit an attempt, max 6.</li>
-          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Build the cleared-card swatch-card artifact.</b> Title from a curated ΔE-band list, date, attempt strip with best outlined. Save to local storage as the first "Past Daily."</li>
-          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Hand-curate the first 7 daily targets.</b> Day 1 starts with a B+W value target (no Ultramarine yet — onboarding's job), then mixed-color targets reachable from Carder pigments.</li>
-          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Build the Value practice mode + Tuner.</b> Cleanest single-axis surface. Hue and Temperature follow once the Tuner pattern lands.</li>
-          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">My Studio surface with: streak counter, calendar (filled from Past Dailies), pigment dock with + affordance.</b> Master palettes and the gallery are placeholder cards behind a "Studio Pass" disabled-state for now.</li>
+          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Set up the feature-flag scaffold first.</b> Create <code>packages/game-shell/src/featureFlags.ts</code> with the six flags listed above + a hidden Settings → Developer screen for runtime overrides. Add <code>docs/feature-flags.md</code>.</li>
+          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Wire onboarding into <code>apps/staging/website.html</code>.</b> Three screens: orientation animation (Meet Ultramarine bloom) → B+W value lesson → +Ultramarine value lesson. Skip available at every step. State saved so it's never shown twice.</li>
+          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Home screen + hamburger nav.</b> Manrope loaded. Hamburger opens to: Today's Mix · Past Dailies · Practice · Photo Match (soon) · My Studio · Studio Pass · Settings.</li>
+          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Wire Today's Mix to the existing color-match game mode.</b> <em>No new mixing UI built.</em> Swap pigment list to Carder (Ultramarine, Cad Yellow, Cad Red Light, Titanium White). Layer the lock-in attempt model on top — keep adjusting freely, tap Lock in to commit one attempt, max 6.</li>
+          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Build the cleared swatch-card artifact.</b> Title from a curated ΔE-band list, date, attempt strip with best outlined. Save to local storage as the first "Past Daily."</li>
+          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Hand-curate the first 7 daily targets.</b> Day 1: a 2-pigment mixed value-only target. Day 2–7: mixed colors reachable from Carder pigments. Where possible, anchor to a famous painting.</li>
+          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Practice hub.</b> Three lesson tiles. Only Value is live (links back to the onboarding screen 3 surface). Hue + Temperature dimmed with "coming soon" — gated by feature flags.</li>
+          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">My Studio surface.</b> Order: Calendar · My Paintings (Photo Match placeholder) · My Pigments (with + → swap-your-set screen) · Master Palettes (coming soon, Pass-gated). Cozy variant behind <code>personalizedStudio</code> flag.</li>
+          <li style="color: rgba(241, 236, 224, 0.92)"><b style="color: var(--paper)">Studio Pass screen.</b> 30-day free trial CTA at top. Three tiers below. Purchase flow mocked.</li>
         </ol>
-        <p style="margin-top: 14px"><b style="color: var(--paper)">Out of scope for the staging prototype:</b> real Studio Pass purchase flow (mocked), photo-to-palette (placeholder), Hue color-wheel mode (placeholder card linking back to "soon"), real-paint-set licensing.</p>
+        <p style="margin-top: 14px"><b style="color: var(--paper)">Sibling branches (parallel, separate merges):</b></p>
+        <ol class="numbered" style="margin-top: 6px">
+          <li style="color: rgba(241, 236, 224, 0.92)"><code style="background: rgba(241, 236, 224, 0.15); color: var(--paper)">feat/value-tuner</code> — designs the Tuner UI for the Value lesson. Behind <code style="background: rgba(241, 236, 224, 0.15); color: var(--paper)">valueTuner</code> flag.</li>
+          <li style="color: rgba(241, 236, 224, 0.92)"><code style="background: rgba(241, 236, 224, 0.15); color: var(--paper)">feat/photo-match</code> — your parallel game mode. Behind <code style="background: rgba(241, 236, 224, 0.15); color: var(--paper)">photoMatch</code> flag.</li>
+          <li style="color: rgba(241, 236, 224, 0.92)"><code style="background: rgba(241, 236, 224, 0.15); color: var(--paper)">feat/personalized-studio</code> — the cozy My Studio variant with plants and tea. Behind <code style="background: rgba(241, 236, 224, 0.15); color: var(--paper)">personalizedStudio</code> flag.</li>
+        </ol>
+        <p style="margin-top: 14px"><b style="color: var(--paper)">Out of scope for the staging prototype:</b> real Studio Pass purchase flow (mocked), photo-to-palette (placeholder), Hue color-wheel mode (flag off), Temperature mode (flag off), real-paint-set licensing.</p>
       </div>
 
       <footer>

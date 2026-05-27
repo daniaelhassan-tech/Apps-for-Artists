@@ -173,6 +173,36 @@ This is the top of the [learning spine](#3-progression--mode-tree--build-to-hard
 
 ---
 
+### 3b. Photo Match — game mode in parallel development
+
+> Snap or import a photo of a scene. The app reduces it to ~5 anchor colors. The player mixes each one in turn using their current pigment set. Output: a saved "painting palette" (a swatch set keyed to that photo) that the player can use as a recipe map when painting the actual scene on canvas.
+
+| Value fit | Addictive pull | ASMR coherence | Build cost (inv.) |
+| --------- | -------------- | -------------- | ----------------- |
+| 5         | 4              | 4              | 2                 |
+
+**Call: 🟢 Build (in a parallel branch under feature flag `photoMatch`).**
+
+This is the killer feature for working painters and one of the strongest Studio Pass anchors. Dania is developing it on a sibling branch; the main progression branch only stubs it (a "soon" entry in the hamburger and a "My Paintings" row in My Studio that fills in once the feature ships).
+
+The hard part is the reverse mapping — turning extracted Lab colors back into mixable recipes using only the player's current pigment set. Engine work, not UI work.
+
+---
+
+### 3c. Personalized Studio — plants, tea, brushes in water
+
+> The My Studio surface is the player's home in the app. It should be customizable in subtle, cozy ways: a small plant in the corner, a cup of tea, brushes resting in a jar of water. None of them functional — they're just the apartment around the work. Earned over time (one new item per N weeks of play) or available as cosmetic IAP.
+
+| Value fit | Addictive pull | ASMR coherence | Build cost (inv.) |
+| --------- | -------------- | -------------- | ----------------- |
+| 4         | 4              | 5              | 4                 |
+
+**Call: 🟡 Build behind feature flag `personalizedStudio`.** v1 ships the clean My Studio surface. The cozy variant lives behind a flag until the items themselves are designed. Eventual loose-IAP candidate inside Studio Pass — or a Forest-style earn-them-by-playing system.
+
+The flag exists so the cozy version can be turned on for user-testing without a code rebuild. Order of operations: ship clean first, design the items, flip the flag.
+
+---
+
 ### 4. Multi-color palette mix — 3 colors in the same target space
 
 > A palette where you have to mix 3 colors that all sit in the same target space.
