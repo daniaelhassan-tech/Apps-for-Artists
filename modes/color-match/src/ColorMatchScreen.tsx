@@ -161,9 +161,27 @@ const GAME_PAINT_CONFIG: Partial<FluidConfig> = {
  */
 export interface ColorMatchScreenProps extends GameModeProps<ColorMatchState, ColorMatchScore> {
   readonly externalTarget?: RandomTarget;
+  /**
+   * Optional restriction of the dock to a subset of pigment ids. When
+   * supplied, the palette grid and selectable swatches are filtered to
+   * only these pigments (in PALETTE's canonical row-major order — cool /
+   * warm / neutral).
+   *
+   * Use cases: the journey shell's active-palette swap (Carder, custom
+   * sets), and Value Lesson's progression (white + black, then add
+   * Ultramarine).
+   *
+   * Omitting it falls back to the full 12-pigment PALETTE.
+   */
+  readonly paletteSubsetIds?: readonly string[];
 }
 
-export function ColorMatchScreen({ state, onStateChange, externalTarget }: ColorMatchScreenProps) {
+export function ColorMatchScreen({
+  state,
+  onStateChange,
+  externalTarget,
+  paletteSubsetIds,
+}: ColorMatchScreenProps) {
   const engineRef = useRef<FluidEngineHandle>(null);
   // Re-render trigger so <DebugConfigPanel> mounts with a non-null engine
   // prop once the canvas is ready. engineRef stays the hot-path source of truth.
@@ -176,11 +194,44 @@ export function ColorMatchScreen({ state, onStateChange, externalTarget }: Color
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  const [selectedIdx, setSelectedIdx] = useState(DEFAULT_PIGMENT_INDEX);
+  // Active palette: full PALETTE when paletteSubsetIds is not provided,
+  // otherwise PALETTE filtered to those ids (preserving canonical order).
+  // Re-chunked into rows for the grid; DEFAULT_PIGMENT_INDEX in the
+  // unfiltered list may be absent — fall back to index 0 when so.
+  const activePalette = useMemo(() => {
+    if (paletteSubsetIds == null || paletteSubsetIds.length === 0) return PALETTE;
+    const set = new Set(paletteSubsetIds);
+    return PALETTE.filter((s) => set.has(s.id));
+  }, [paletteSubsetIds]);
+  const activePaletteRows = useMemo(() => {
+    if (paletteSubsetIds == null || paletteSubsetIds.length === 0) return PALETTE_ROWS;
+    const set = new Set(paletteSubsetIds);
+    return PALETTE_ROWS.map((row) => row.filter((s) => set.has(s.id))).filter(
+      (row) => row.length > 0,
+    );
+  }, [paletteSubsetIds]);
+  const defaultIdxInActive = useMemo(() => {
+    const def = activePalette.findIndex(
+      (s, i) => i === DEFAULT_PIGMENT_INDEX || s.id === PALETTE[DEFAULT_PIGMENT_INDEX]?.id,
+    );
+    return def >= 0 ? def : 0;
+  }, [activePalette]);
+
+  const [selectedIdx, setSelectedIdx] = useState(defaultIdxInActive);
   const [tool, setTool] = useState<ColorMatchTool>('brush');
+
+  // If the active palette changes (Studio Mix swap, value-lesson round
+  // advance), keep the selection valid.
+  useEffect(() => {
+    if (selectedIdx >= activePalette.length) {
+      setSelectedIdx(0);
+    }
+  }, [activePalette, selectedIdx]);
 
   const selectedRef = useRef(selectedIdx);
   selectedRef.current = selectedIdx;
+  const activePaletteRef = useRef(activePalette);
+  activePaletteRef.current = activePalette;
   const toolRef = useRef(tool);
   toolRef.current = tool;
 
@@ -365,7 +416,7 @@ export function ColorMatchScreen({ state, onStateChange, externalTarget }: Color
         engine.splat({ x: xN, y: yN, dx, dy, color: { r: 0, g: 0, b: 0 } }, false);
         return;
       }
-      const swatch = PALETTE[selectedRef.current];
+      const swatch = activePaletteRef.current[selectedRef.current];
       const pigId = swatch ? pigmentIdsRef.current.get(swatch.id) : undefined;
       if (!swatch || pigId == null) return;
       if (hasPrev) {
@@ -615,6 +666,8 @@ export function ColorMatchScreen({ state, onStateChange, externalTarget }: Color
         onPickPigment={onPickPigment}
         onToggleKnife={onToggleKnife}
         onFullyMix={onFullyMix}
+        palette={activePalette}
+        paletteRows={activePaletteRows}
       />
       {/* Tuning HUD. Web-only, gated by ?dev=1 query string. Hot-updates
           the running engine; never renders on native. phase="mix" seeds
@@ -728,6 +781,8 @@ function PaletteBlock({
   onPickPigment,
   onToggleKnife,
   onFullyMix,
+  palette,
+  paletteRows,
 }: {
   selectedIdx: number;
   tool: ColorMatchTool;
@@ -737,6 +792,8 @@ function PaletteBlock({
   onPickPigment: (idx: number) => void;
   onToggleKnife: () => void;
   onFullyMix: () => void;
+  palette: ReadonlyArray<Swatch>;
+  paletteRows: ReadonlyArray<ReadonlyArray<Swatch>>;
 }) {
   const swirlRotation = swirlSpin.interpolate({
     inputRange: [0, 1],
@@ -745,7 +802,7 @@ function PaletteBlock({
   // Read-out of the currently-selected tool. Shown above the palette so
   // the player can see which pigment / tool they're painting with as
   // they're working on the canvas.
-  const selectedSwatch = PALETTE[selectedIdx];
+  const selectedSwatch = palette[selectedIdx];
   const selectedLabel =
     tool === 'knife'
       ? 'Palette Knife — smears, no paint'
@@ -759,10 +816,10 @@ function PaletteBlock({
       </Text>
       <View style={styles.paletteRowsAndTools}>
         <View style={styles.swatchColumn}>
-          {PALETTE_ROWS.map((row, rowIdx) => (
+          {paletteRows.map((row, rowIdx) => (
             <View key={rowIdx} style={styles.paletteRow}>
-              {row.map((swatch, colIdx) => {
-                const idx = rowIdx * SWATCHES_PER_ROW + colIdx;
+              {row.map((swatch) => {
+                const idx = palette.findIndex((s) => s.id === swatch.id);
                 const selected = idx === selectedIdx && tool === 'brush';
                 return (
                   <SwatchCell

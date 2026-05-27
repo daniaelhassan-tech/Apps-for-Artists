@@ -10,11 +10,12 @@
  * previous day was also cleared or this is the first clear ever), then
  * navigates back to Home so the inline cleared card surfaces.
  *
- * NOTE: the Carder palette restriction the plan describes is not yet
- * enforced — ColorMatchScreen still renders its built-in 12-pigment
- * palette. Wiring it to read from the active-palette slot is a follow-up.
+ * The mix dock is the player's currently-active palette (per
+ * @afa/game-shell's activePalette slot). v2.0.3: swapping sets in
+ * SwapSet actually limits the dock the player sees here.
  */
 
+import { getActivePalette } from '@afa/game-shell';
 import {
   ColorMatchScreen,
   colorMatchStateForTarget,
@@ -41,6 +42,7 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
   const iso = todayIso();
   const target = useMemo(() => targetForDate(iso), [iso]);
   const externalTarget = useMemo(() => ({ hex: target.hex, recipe: [] as never[] }), [target.hex]);
+  const activePaletteIds = useMemo(() => getActivePalette(), []);
 
   const journey = loadJourneyState();
   const existingCleared = journey.cleared[iso];
@@ -137,6 +139,7 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
             /* Lock-in clear is handled by the attempts-watcher effect. */
           }}
           externalTarget={externalTarget}
+          paletteSubsetIds={activePaletteIds}
         />
       </View>
       {cleared && (
