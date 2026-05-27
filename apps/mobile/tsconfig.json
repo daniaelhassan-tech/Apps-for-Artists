@@ -3,5 +3,6 @@
   "compilerOptions": {
     "strict": true,
     "types": ["react", "react-native"]
-  }
+  },
+  "exclude": ["node_modules", "node_modules.stale", "**/node_modules.stale"]
 }
