@@ -186,6 +186,32 @@
       }
       .cta.outline:active { background: var(--paper-warm); }
       .cta.warm { background: var(--paper); color: var(--ink); }
+      .cta.tilted {
+        transform: rotate(-1.4deg);
+        transition: transform 0.18s ease;
+      }
+      .cta.tilted:active { transform: rotate(0deg) scale(0.97); }
+      .cta.compact {
+        font-size: 15px; padding: 11px 14px; min-height: 42px;
+        border-radius: 7px;
+      }
+      .link-action {
+        display: inline-flex; align-items: center; gap: 6px;
+        background: transparent; border: none;
+        color: var(--ink-soft); font-family: inherit;
+        font-size: 13px; font-weight: 600;
+        padding: 6px 4px; cursor: pointer;
+        border-radius: 4px;
+      }
+      .link-action:active { color: var(--accent); }
+      .link-action .icon {
+        display: inline-block; font-size: 14px; line-height: 1;
+        transform: scaleX(-1);
+      }
+      .cleared-footer-row {
+        display: flex; align-items: center; justify-content: space-between;
+        margin-top: var(--space-2);
+      }
 
       /* Headings */
       .h-display {
@@ -1063,6 +1089,14 @@
         if (de < 12) return "Honest miss";
         return "Drifting";
       }
+      function shareLabel(cleared) {
+        const de = cleared.deltaE;
+        if (de < 2) return "You're a real master ✨";
+        if (de < 4) return "Brag a little";
+        if (de < 7) return "Show your mix";
+        if (de < 12) return "Share anyway";
+        return "Share the attempt";
+      }
       function hintForMix(target, mix) {
         if (!mix) return '';
         const dr = mix[0] - target[0];
@@ -1247,15 +1281,17 @@
         const dateLabel = formatDate(state.currentDate);
 
         if (cleared) {
-          // Cleared state: full artifact inline. Share button. No separate screen.
+          // Cleared state: full artifact inline. Share is the primary action.
           card.classList.add('done');
           card.innerHTML = `
             <div class="caption">today · ${dateLabel}</div>
-            <h2 style="margin: 4px 0 4px">${cleared.title}</h2>
-            <div class="caption" style="font-size: 10px; color: var(--ink-quiet)">${cleared.attempts} of 6 attempts</div>
-            <div class="cleared-strip" id="home-cleared-strip" style="margin-top: 10px"></div>
-            <button class="cta" style="margin-top: 12px" onclick="shareCleared()">Share today</button>
-            <button class="cta outline" style="margin-top: 6px" onclick="replayToday()">Try again</button>
+            <h2 style="margin: 4px 0 10px">${cleared.title}</h2>
+            <div class="cleared-strip" id="home-cleared-strip"></div>
+            <div class="cleared-footer-row">
+              <span class="caption" style="font-size: 10px">${cleared.attempts} of 6 attempts</span>
+              <button class="link-action" onclick="replayToday()"><span class="icon">↺</span> Try again</button>
+            </div>
+            <button class="cta accent compact tilted" style="margin-top: 14px" onclick="shareCleared()">${shareLabel(cleared)}</button>
           `;
           const strip = card.querySelector('#home-cleared-strip');
           for (let i = 0; i < 6; i++) {
