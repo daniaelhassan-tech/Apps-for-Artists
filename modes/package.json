@@ -14,7 +14,8 @@
   },
   "dependencies": {
     "@afa/game-shell": "workspace:*",
-    "@afa/mode-color-match": "workspace:*"
+    "@afa/mode-color-match": "workspace:*",
+    "@afa/mode-photo-paint": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.6.3"

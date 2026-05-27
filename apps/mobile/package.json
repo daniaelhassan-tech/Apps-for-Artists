@@ -15,6 +15,7 @@
     "@afa/fluid-engine": "workspace:*",
     "@afa/game-shell": "workspace:*",
     "@afa/mode-color-match": "workspace:*",
+    "@afa/mode-photo-paint": "workspace:*",
     "@afa/modes": "workspace:*",
     "@afa/paint-data": "workspace:*",
     "@expo/metro-runtime": "~6.1.2",

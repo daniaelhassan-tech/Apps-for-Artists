@@ -102,6 +102,138 @@ async function inlineToWebsiteHtml() {
   // Drop the favicon <link> too (we're not shipping the favicon alongside).
   html = html.replace(/<link rel="icon"[^>]*>/g, '');
 
+  // Inject the phone-frame chrome — staging HTML is a clickable mockup, not
+  // the real native render. On viewports < 480px we drop the chrome and let
+  // the app fill the screen (a real mobile device opening this HTML directly
+  // gets the native-fit experience).
+  const phoneFrameStyle = `
+    <style id="phone-frame">
+      /* Pixel 10 Pro CSS viewport: 412 × 915. */
+      :root {
+        --phone-w: 412px;
+        --phone-h: 915px;
+        --bezel: 14px;
+        --bezel-radius: 48px;
+      }
+      html, body {
+        background: linear-gradient(180deg, #2a2a2a 0%, #181818 100%);
+      }
+      body {
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 12px;
+        box-sizing: border-box;
+      }
+      /* Phone-frame WRAPPER is a separate div we inject around #root in the
+         body markup. #root itself stays at its expo-reset behavior (flex: 1,
+         height: 100%) so React Native Web's flex layout isn't disturbed —
+         the wrapper handles all the chrome. */
+      .phone-frame {
+        width: var(--phone-w);
+        height: var(--phone-h);
+        max-width: 100%;
+        max-height: 100%;
+        background: #FAF7F2;
+        border: var(--bezel) solid #0E0E0E;
+        border-radius: var(--bezel-radius);
+        box-shadow:
+          0 0 0 1px #2a2a2a,
+          0 0 0 3px #444,
+          0 30px 80px rgba(0, 0, 0, 0.55),
+          0 8px 30px rgba(0, 0, 0, 0.35),
+          inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+        position: relative;
+        overflow: hidden;
+        isolation: isolate;
+        display: flex;
+        flex-direction: column;
+      }
+      /* The app sits inside the frame. expo-reset gave #root display:flex
+         + height:100% — keep it. Push it down past the status-bar strip. */
+      .phone-frame #root {
+        flex: 1;
+        height: auto !important;
+        margin-top: 28px;
+      }
+      /* Front camera punch-hole, top center. */
+      .phone-frame::before {
+        content: '';
+        position: absolute;
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 12px;
+        height: 12px;
+        background: #0a0a0a;
+        border-radius: 50%;
+        z-index: 9999;
+        pointer-events: none;
+        box-shadow: 0 0 0 1px #1a1a1a;
+      }
+      /* Status-bar mock — pseudo-element overlay. */
+      .phone-frame::after {
+        content: '9:41                                              ● ● ●';
+        position: absolute;
+        top: 8px;
+        left: 0;
+        right: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-size: 11px;
+        font-weight: 600;
+        color: #1F1B17;
+        text-align: center;
+        letter-spacing: 0.3px;
+        z-index: 9998;
+        padding: 0 28px;
+        pointer-events: none;
+        white-space: pre;
+      }
+      /* On small viewports (real phones), drop the frame entirely. */
+      @media (max-width: 480px) {
+        html, body { background: #FAF7F2; }
+        body { padding: 0; }
+        .phone-frame {
+          width: 100%;
+          height: 100%;
+          border: none;
+          border-radius: 0;
+          box-shadow: none;
+        }
+        .phone-frame #root { margin-top: 0; }
+        .phone-frame::before, .phone-frame::after { display: none; }
+      }
+    </style>
+  `;
+  html = html.replace('</head>', `${phoneFrameStyle}</head>`);
+
+  // Staging-only: nuke any persisted state at load. The prototype iterates
+  // schema shapes faster than the persistence layer's CURRENT_VERSION can
+  // keep up; rather than chase migrations, the staging artifact always
+  // starts fresh. Real builds keep persistence intact.
+  const nukePersistedScript = `
+    <script id="staging-reset">
+      (function () {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            for (var i = localStorage.length - 1; i >= 0; i--) {
+              var k = localStorage.key(i);
+              if (k != null && k.indexOf('gameshell') === 0) localStorage.removeItem(k);
+            }
+          }
+        } catch (e) { /* file:// can block storage access — that's fine */ }
+      })();
+    </script>
+  `;
+  html = html.replace('<body>', `<body>${nukePersistedScript}`);
+
+  // Wrap <div id="root"> in a phone-frame chrome div, so #root keeps its
+  // expo-reset flex behavior and our chrome lives on the wrapper.
+  html = html.replace(
+    /<div id="root"><\/div>/,
+    '<div class="phone-frame"><div id="root"></div></div>',
+  );
+
   // Replace the external script tag with an inline <script> block. End-tag
   // safety: split any "</script" inside the bundle so the parser can't
   // terminate the wrapping script prematurely.
