@@ -24,6 +24,7 @@ import { Home } from './src/screens/Home';
 import { Orientation } from './src/screens/Orientation';
 import { Placeholder } from './src/screens/Placeholder';
 import { Settings } from './src/screens/Settings';
+import { TodaysMix } from './src/screens/TodaysMix';
 import { loadJourneyState } from './src/lib/journeyState';
 import { colors } from './src/theme';
 
@@ -109,10 +110,9 @@ function MainDrawer() {
       <Drawer.Screen name="TodaysMix">
         {({ navigation }) => (
           <SafeAreaView style={styles.root}>
-            <Placeholder
-              title="Today's Mix"
-              body="The mixing screen lands in Phase 5. The existing color-match mode runs here with today's curated target plus the Carder palette and a lock-in six-attempts model."
+            <TodaysMix
               onOpenDrawer={() => navigation.openDrawer()}
+              onCleared={() => navigation.navigate('Home')}
             />
           </SafeAreaView>
         )}
