@@ -176,6 +176,9 @@ importers:
       '@afa/color-engine':
         specifier: workspace:*
         version: link:../color-engine
+      '@afa/paint-data':
+        specifier: workspace:*
+        version: link:../paint-data
       react:
         specifier: '>=18'
         version: 19.2.6
