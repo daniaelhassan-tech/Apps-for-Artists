@@ -250,6 +250,20 @@ Branch: `feat/journey-smoke-and-ship` (only docs/changelog changes; the actual s
 
 - **2026-05-28** — Goal authored. Pre-merge: experiment/game-progression-goal still pending merge to main; feat/photo-paint-native-picker still pending merge. Once both land, Phase 1 begins. Phases 2–12 follow sequentially; some phases (4, 11, 12) are quick (~30 min); others (3, 5, 6) are full-session efforts.
 
+- **2026-05-27** (session 2) — Pre-merges landed (#48 photo-paint-native-picker; #49 design system / prototype). Note: photo-paint registration in `modes/index.ts` was reverted in d5f3226 due to image-picker SDK mismatch; Phase 8 must re-enable it carefully. Worktree created at `worktrees/journey-rn-port` on `experiment/journey-rn-port`. Branches use `feat/journey-*` per the plan. **4 PRs opened (all stacked off the prior phase, base = main):**
+  - **Phase 1** — `feat/feature-flags` → [#50](https://github.com/daniaelhassan-tech/Apps-for-Artists/pull/50). `FeatureFlags`, `DEFAULT_FLAGS`, `getFlags`, `setFlagOverride`, `resetFlagOverrides` in `packages/game-shell/src/featureFlags.ts` with MMKV-backed overrides + 15 unit tests. `photoMatch` defaults to true; others false. **Open.**
+  - **Phase 2** — `feat/journey-orientation` → [#52](https://github.com/daniaelhassan-tech/Apps-for-Artists/pull/52). React Navigation native-stack scaffold (`@react-navigation/native@^7`, `@react-navigation/native-stack@^7`, `react-native-screens@~4.16.0` pinned for RN 0.81 peer compat). `Orientation.tsx` with staggered dollop bloom + "Meet Ultramarine" + Begin CTA. `lib/journeyState.ts` (MMKV-backed `orientationDone` / `streak` / `cleared` / `hasPass`). `theme.ts` with design tokens. App.tsx now mounts a NavigationContainer + native stack with `Orientation` as initial route when `!orientationDone`. **Stacked on #50.**
+  - **Phase 3** — `feat/journey-home` → [#53](https://github.com/daniaelhassan-tech/Apps-for-Artists/pull/53). `Home.tsx` with top chrome (hamburger + Studio orb), greeting line, StreakSmear, TodayCard (not-cleared + cleared states), Calendar (current month). Components: `StreakSmear` (v1 colored bar — masked-PNG variant deferred, needs react-native-svg or tinted-image fallback), `TodayCard`, `Calendar`. `lib/date.ts` (todayIso/formatDate/timeOfDayGreeting/buildMonthGrid). `data/dailyTargets.ts` with 7 starter targets and `targetForDate(iso)` deterministic picker. Home navigations land on a temporary `ModeBrowse` route until Phases 4/5/9 land. **Stacked on #52.**
+  - **Phase 12** — `feat/journey-dev-panel` → [#54](https://github.com/daniaelhassan-tech/Apps-for-Artists/pull/54). `Settings.tsx` (thin shell with 5-tap version label) + `DevPanel.tsx` (per-flag switches with descriptions, Reset all). Persists via `setFlagOverride`. Settings reachable from ModeBrowse for now; Phase 4's Drawer will surface it from the hamburger menu. **Stacked on #53.**
+
+  Phases done out of plan order: 12 landed before 4 because (a) it had no new dependencies and (b) it unblocks QA of all subsequent phases. Phases 4 (Drawer), 5 (TodaysMix wrapper + lock-in attempts), 6 (Share modal — needs react-native-view-shot + expo-sharing), 7 (Practice + ValueLesson), 8 (Photo Match register + fix SDK mismatch from d5f3226), 9 (My Studio), 10 (Swap your set + CustomSetPicker — adds `packages/paint-data/src/pigmentSets.ts`), 11 (Studio Pass mocked purchase) remain.
+
+  Phase 13 (`pnpm staging`) requires Play credentials + `GOOGLE_SERVICE_ACCOUNT_KEY_PATH` env on the operator's machine — it is a Dania-only step, not Claude-executable.
+
+  **Open follow-ups beyond the phase list:**
+  - StreakSmear: implement the masked PaletteKnife smear PNG (react-native-svg mask or platform-split tinted-image).
+  - `docs/feature-flags.md` references a `FEATURES` import; the implementation uses `getFlags()` instead so runtime overrides take effect. Reconcile the doc when Phase 4 lands.
+
 ## Acceptance criteria
 
 The goal is complete when:
