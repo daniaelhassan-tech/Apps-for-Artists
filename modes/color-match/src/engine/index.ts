@@ -135,8 +135,23 @@ export function recipePartsString(inputs: ReadonlyArray<MixInput>): string {
 
 // ─── lifecycle ──────────────────────────────────────────────────────────────
 
-export function initialColorMatchState(seed: number): ColorMatchState {
-  const target = pickRandomAchievableTarget(MIXER, { rng: makeRng(seed) });
+/**
+ * Build a fresh ColorMatchState centered on `target`. Used by:
+ *   - `initialColorMatchState` (seeded GameMode entrypoint), which generates a
+ *     random target then passes it here.
+ *   - photo-paint-game and any other consumer that drives the screen with an
+ *     externally-supplied target (a snapped photo cluster, a specific
+ *     practice color, etc.). The consumer supplies the target; this function
+ *     produces the matching initial state.
+ *
+ * When `prev` is provided, cumulative stats (`mixesCompleted`, `lastZenIndex`)
+ * carry over — important for photo-paint-game's card stack, where each card
+ * is a new target but the player's session continues.
+ */
+export function colorMatchStateForTarget(
+  target: RandomTarget,
+  prev?: ColorMatchState,
+): ColorMatchState {
   return {
     target,
     phase: 'placing',
@@ -145,9 +160,13 @@ export function initialColorMatchState(seed: number): ColorMatchState {
     swatchedScore: null,
     hint: null,
     showRecipe: false,
-    mixesCompleted: 0,
-    lastZenIndex: null,
+    mixesCompleted: prev?.mixesCompleted ?? 0,
+    lastZenIndex: prev?.lastZenIndex ?? null,
   };
+}
+
+export function initialColorMatchState(seed: number): ColorMatchState {
+  return colorMatchStateForTarget(pickRandomAchievableTarget(MIXER, { rng: makeRng(seed) }));
 }
 
 /** Implements GameMode.score: meaningful only after phase==='revealed'. */

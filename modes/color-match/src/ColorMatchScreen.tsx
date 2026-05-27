@@ -38,7 +38,7 @@
  * accumulated in state.dollops. The fluid sim is the visual surface.
  */
 
-import { describeHex, nameForHex } from '@afa/color-engine';
+import { describeHex, nameForHex, type RandomTarget } from '@afa/color-engine';
 import {
   DebugConfigPanel,
   FluidCanvas,
@@ -64,6 +64,7 @@ import {
   addDollopStamp,
   beginMix,
   clearDollops,
+  colorMatchStateForTarget,
   finalizeMix,
   mixedTruthK,
   mixInputsFromDollops,
@@ -145,10 +146,24 @@ const GAME_PAINT_CONFIG: Partial<FluidConfig> = {
 // PALETTE_ROWS comes from ./palette pre-grouped into cool / warm /
 // neutral rows so the UI doesn't need to know the structure.
 
-export function ColorMatchScreen({
-  state,
-  onStateChange,
-}: GameModeProps<ColorMatchState, ColorMatchScore>) {
+/**
+ * Props for ColorMatchScreen. Extends the standard GameModeProps with an
+ * optional `externalTarget` — when supplied, the screen resets its state
+ * to a fresh "placing" phase centered on that target whenever the target's
+ * hex differs from what state currently holds. Cumulative stats
+ * (`mixesCompleted`, `lastZenIndex`) carry over.
+ *
+ * The seeded `initialState(seed)` path is untouched. Color-match-game's own
+ * GameMode wiring never sets `externalTarget`; photo-paint-game (and any
+ * future consumer driving the screen against a known target) does.
+ *
+ * Internal API — color-match-game does not call this from itself.
+ */
+export interface ColorMatchScreenProps extends GameModeProps<ColorMatchState, ColorMatchScore> {
+  readonly externalTarget?: RandomTarget;
+}
+
+export function ColorMatchScreen({ state, onStateChange, externalTarget }: ColorMatchScreenProps) {
   const engineRef = useRef<FluidEngineHandle>(null);
   // Re-render trigger so <DebugConfigPanel> mounts with a non-null engine
   // prop once the canvas is ready. engineRef stays the hot-path source of truth.
@@ -205,6 +220,20 @@ export function ColorMatchScreen({
     const t = setTimeout(fadeToast, TOAST_AUTO_FADE_MS);
     return () => clearTimeout(t);
   }, [fadeToast]);
+
+  // Sync externalTarget into state. When the consumer supplies a target (e.g.
+  // photo-paint-game driving its card stack) and the hex differs from what
+  // state currently holds, reset the screen to a fresh "placing" phase
+  // centered on the new target. Cumulative stats carry over via
+  // colorMatchStateForTarget(target, prev).
+  //
+  // Guarded by the hex comparison so the effect doesn't re-fire on every
+  // state change — only when the target itself changes.
+  useEffect(() => {
+    if (externalTarget != null && externalTarget.hex !== stateRef.current.target.hex) {
+      onStateChange(colorMatchStateForTarget(externalTarget, stateRef.current));
+    }
+  }, [externalTarget, onStateChange]);
 
   // Spin the swirl icon while phase === 'mixing'.
   useEffect(() => {
