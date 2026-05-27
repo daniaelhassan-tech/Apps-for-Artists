@@ -1,0 +1,1346 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ultramarine — Design Picker</title>
+    <style>
+      :root {
+        /* Live design tokens — these are rewritten by JS as you pick */
+        --u-ink: #1f1f1d;
+        --u-ink-soft: #555149;
+        --u-ink-quiet: #8a8579;
+        --u-paper: #f4efe4;
+        --u-paper-warm: #ebe3d3;
+        --u-accent: #1b4fb4;
+        --u-accent-deep: #142f78;
+        --u-warm: #b66439;
+        --u-line: #d8cfbe;
+        --u-line-soft: #e6dfd0;
+        --u-display: 'Source Serif Pro', Charter, Georgia, serif;
+        --u-body: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        --u-num: 'Inter', -apple-system, system-ui, sans-serif;
+        --u-num-features: 'tnum';
+        --u-display-weight: 600;
+        --u-space-1: 4px;
+        --u-space-2: 8px;
+        --u-space-3: 16px;
+        --u-space-4: 24px;
+        --u-space-5: 40px;
+        --u-space-6: 64px;
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+        font-size: 15px;
+        line-height: 1.5;
+        color: #1f1f1d;
+        background: #faf7f0;
+      }
+      .app {
+        display: grid;
+        grid-template-columns: 1fr 380px;
+        gap: 32px;
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 32px;
+      }
+      @media (max-width: 1100px) {
+        .app { grid-template-columns: 1fr; }
+      }
+      header {
+        grid-column: 1 / -1;
+        border-bottom: 1px solid #e0d8c4;
+        padding-bottom: 24px;
+        margin-bottom: 8px;
+      }
+      header h1 {
+        font-size: 34px; margin: 0 0 6px;
+        font-weight: 700; letter-spacing: -0.015em;
+      }
+      header p { max-width: 68ch; color: #555149; margin: 0; }
+
+      /* Live preview phone */
+      .preview-col { position: sticky; top: 24px; align-self: start; }
+      .preview-label {
+        font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+        color: #8a8579; font-weight: 600; margin-bottom: 8px;
+      }
+      .phone-frame {
+        width: 360px; height: 720px;
+        border-radius: 36px;
+        border: 12px solid #1f1f1d;
+        background: var(--u-paper);
+        color: var(--u-ink);
+        font-family: var(--u-body);
+        font-size: 16px; line-height: 1.5;
+        overflow: hidden; position: relative;
+        display: flex; flex-direction: column;
+        box-shadow: 0 24px 48px -16px rgba(31, 31, 29, 0.18);
+      }
+      .phone-frame .notch {
+        height: 22px; background: #1f1f1d;
+        border-radius: 0 0 14px 14px;
+        width: 100px; margin: 0 auto; flex-shrink: 0;
+      }
+      .phone-inner {
+        flex: 1;
+        padding: var(--u-space-4) var(--u-space-4) var(--u-space-3);
+        display: flex; flex-direction: column;
+        overflow-y: auto;
+      }
+      .phone-inner h2 {
+        font-family: var(--u-display);
+        font-weight: var(--u-display-weight);
+        font-size: 26px; line-height: 1.15;
+        margin: 0 0 var(--u-space-2);
+        color: var(--u-ink); letter-spacing: -0.005em;
+      }
+      .phone-inner .greeting { color: var(--u-ink-soft); font-size: 15px; margin: 0 0 var(--u-space-4); }
+      .phone-inner .target-swatch {
+        width: 100%; height: 90px; border-radius: 8px;
+        background: var(--u-accent); position: relative; margin-bottom: var(--u-space-3);
+      }
+      .phone-inner .target-swatch::after {
+        content: ''; position: absolute; inset: 0;
+        background: radial-gradient(rgba(255,255,255,0.04) 1px, transparent 1px);
+        background-size: 4px 4px; border-radius: inherit;
+      }
+      .phone-inner .stat-row {
+        font-family: var(--u-num);
+        font-feature-settings: var(--u-num-features);
+        color: var(--u-ink-soft); font-size: 14px;
+        display: flex; gap: var(--u-space-3);
+        margin-bottom: var(--u-space-4); flex-wrap: wrap;
+      }
+      .phone-inner .stat-row span b { color: var(--u-ink); font-weight: 600; }
+      .phone-inner .hint-card {
+        background: var(--u-paper-warm); padding: var(--u-space-3);
+        border-radius: 8px; font-size: 15px; color: var(--u-ink);
+        margin-bottom: var(--u-space-4); position: relative;
+      }
+      .phone-inner .hint-card .ctx {
+        font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
+        color: var(--u-ink-quiet); font-weight: 700; margin-bottom: var(--u-space-1);
+      }
+      .phone-inner .palette-dock {
+        display: flex; gap: var(--u-space-2); margin-top: auto;
+      }
+      .phone-inner .palette-dock .pigment {
+        flex: 1; height: 56px; border-radius: 8px; position: relative;
+      }
+      .phone-inner .palette-dock .pigment .pname {
+        position: absolute; bottom: 4px; left: 0; right: 0;
+        text-align: center; font-size: 9px;
+        color: rgba(255,255,255,0.85); font-family: var(--u-num);
+      }
+
+      /* Motif classes — toggled on .phone-frame */
+      .phone-frame.m-brushstroke .hint-card::before {
+        content: ''; position: absolute;
+        left: 0; right: 0; top: 0; height: 2px;
+        background: linear-gradient(90deg, transparent 0%, var(--u-accent) 12%, var(--u-accent-deep) 50%, var(--u-accent) 88%, transparent 100%);
+      }
+      .phone-frame.m-dollop .palette-dock .pigment {
+        border-radius: 60% 40% 55% 45% / 50% 60% 40% 50%;
+      }
+      .phone-frame.m-papergrain .phone-inner {
+        background-image: radial-gradient(rgba(31,31,29,0.05) 1px, transparent 1px), radial-gradient(rgba(31,31,29,0.03) 1px, transparent 1px);
+        background-position: 0 0, 7px 11px;
+        background-size: 13px 13px, 17px 17px;
+      }
+      .phone-frame.m-handnum .stat-row {
+        font-family: 'Iowan Old Style', 'Hoefler Text', 'Iowan Old Style BT', Georgia, serif;
+        font-style: italic;
+        font-weight: 400;
+        font-size: 17px; line-height: 1;
+      }
+      .phone-frame.m-margin .hint-card {
+        background: transparent; border: 1px dashed var(--u-line);
+      }
+      .phone-frame.m-margin .hint-card::after {
+        content: '↗ a touch warmer'; position: absolute;
+        right: -2px; top: -10px; font-family: 'Iowan Old Style', 'Hoefler Text', Georgia, serif;
+        font-size: 11px; color: var(--u-warm); background: var(--u-paper); padding: 0 6px;
+      }
+      .phone-frame.m-stamp .stat-row::after {
+        content: 'cleared'; font-family: 'Iowan Old Style', 'Hoefler Text', Georgia, serif;
+        color: var(--u-warm); border: 1.5px solid var(--u-warm);
+        padding: 2px 8px; font-size: 11px; border-radius: 4px;
+        transform: rotate(-4deg); display: inline-block; opacity: 0.85;
+      }
+      .phone-frame.m-swatchcard .target-swatch {
+        border-radius: 6px;
+        box-shadow: 0 2px 0 var(--u-paper-warm), 0 8px 0 -3px var(--u-accent-deep);
+      }
+      .phone-frame.m-tornedge .target-swatch {
+        mask-image: radial-gradient(circle at 50% 0%, black 98%, transparent 100%);
+        clip-path: polygon(0 4%, 3% 0, 7% 3%, 12% 0, 18% 3%, 24% 0, 32% 3%, 40% 0, 48% 2%, 56% 0, 64% 3%, 72% 0, 80% 2%, 88% 0, 95% 3%, 100% 0, 100% 100%, 0 100%);
+      }
+      .phone-frame.m-coffeestain .phone-inner::before {
+        content: ''; position: absolute;
+        top: 200px; right: 30px;
+        width: 60px; height: 60px;
+        border-radius: 50%;
+        background: radial-gradient(circle, transparent 30%, rgba(166, 99, 64, 0.18) 50%, rgba(166, 99, 64, 0.28) 65%, transparent 70%);
+        pointer-events: none;
+      }
+
+      /* Controls */
+      .controls { display: flex; flex-direction: column; gap: 12px; }
+      .section {
+        background: white; border: 1px solid #e0d8c4; border-radius: 12px;
+        padding: 20px 22px;
+      }
+      .section h2 {
+        font-size: 17px; margin: 0 0 4px;
+        font-weight: 700; letter-spacing: -0.01em; color: #1f1f1d;
+      }
+      .section .lede { color: #555149; margin: 0 0 14px; font-size: 14px; }
+      .opt-grid { display: grid; gap: 10px; }
+      .opt {
+        border: 1px solid #e6dfd0; border-radius: 10px;
+        padding: 14px; cursor: pointer;
+        display: flex; gap: 14px;
+        align-items: flex-start;
+        font-size: 14px;
+        transition: border-color 0.15s, background 0.15s;
+        background: #fdfbf6;
+      }
+      .opt:hover { border-color: #c9bda5; }
+      .opt input[type='radio'], .opt input[type='checkbox'] {
+        flex-shrink: 0; margin-top: 4px;
+      }
+      .opt.selected {
+        border-color: #1b4fb4; background: white;
+        box-shadow: 0 0 0 1px #1b4fb4 inset;
+      }
+      .opt-name { font-weight: 600; font-size: 14px; }
+      .opt-note { color: #8a8579; font-size: 12.5px; margin-top: 3px; max-width: 36ch; }
+      .opt-meta { flex: 1; min-width: 0; }
+
+      /* Palette card preview — a real UI fragment in palette colors */
+      .palette-preview {
+        flex-shrink: 0;
+        width: 170px;
+        border-radius: 8px;
+        padding: 10px 12px;
+        border: 1px solid var(--p-line, #d8cfbe);
+        background: var(--p-paper, #f4efe4);
+        color: var(--p-ink, #1f1f1d);
+      }
+      .palette-preview .pp-h {
+        font-family: Georgia, serif;
+        font-weight: 600; font-size: 14px; line-height: 1.1;
+        margin: 0 0 4px;
+      }
+      .palette-preview .pp-body {
+        font-size: 11px; color: var(--p-ink-soft, #555149);
+        margin: 0 0 6px;
+      }
+      .palette-preview .pp-row {
+        display: flex; gap: 4px; margin-bottom: 8px;
+      }
+      .palette-preview .pp-row span { width: 16px; height: 16px; border-radius: 3px; }
+      .palette-preview .pp-button {
+        font-size: 11px; padding: 4px 8px;
+        background: var(--p-accent, #1b4fb4);
+        color: var(--p-paper, white);
+        border-radius: 4px; display: inline-block;
+        font-weight: 600;
+      }
+      .palette-preview .pp-dot {
+        display: inline-block; width: 6px; height: 6px;
+        border-radius: 50%; background: var(--p-warm, #b66439);
+        margin-left: 4px; vertical-align: middle;
+      }
+
+      /* Typography preview — 3 lines */
+      .type-preview {
+        flex-shrink: 0;
+        width: 200px;
+        padding: 10px 12px;
+        border: 1px solid #e6dfd0;
+        border-radius: 8px;
+        background: #fdfbf6;
+      }
+      .type-preview .tp-display {
+        font-size: 22px; line-height: 1.1;
+        color: #1f1f1d;
+        margin: 0 0 4px;
+      }
+      .type-preview .tp-body {
+        font-size: 12px; line-height: 1.45;
+        color: #555149;
+        margin: 0 0 6px;
+      }
+      .type-preview .tp-num {
+        font-size: 13px;
+        color: #1f1f1d;
+        letter-spacing: 0.01em;
+      }
+
+      /* Spacing preview */
+      .space-preview {
+        flex-shrink: 0;
+        width: 200px;
+        display: flex; flex-direction: column;
+        align-items: stretch;
+      }
+      .space-preview .row {
+        background: #1f1f1d;
+        opacity: 0.85; color: white;
+        font-size: 10px;
+        padding: 4px 6px;
+        border-radius: 3px;
+        text-align: center;
+        font-family: monospace;
+      }
+      .space-preview .gap {
+        background: transparent;
+        font-size: 10px;
+        text-align: center;
+        color: #8a8579;
+        font-family: monospace;
+      }
+
+      /* Motif demos */
+      .motif-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+      .motif-opt { display: flex; gap: 14px; align-items: center; }
+      .motif-opt .motif-preview {
+        flex-shrink: 0;
+        width: 200px;
+        min-height: 70px;
+        padding: 12px;
+        border-radius: 6px;
+        background: #f4efe4;
+        border: 1px solid #d8cfbe;
+        display: flex; align-items: center; justify-content: center;
+        position: relative;
+        overflow: hidden;
+      }
+      .mp-brushstroke {
+        position: relative;
+        padding: 10px 18px;
+        color: #142F78; font-weight: 600;
+        font-size: 13px;
+      }
+      .mp-brushstroke::before, .mp-brushstroke::after {
+        content: ''; position: absolute; left: 0; right: 0; height: 2px;
+        background: linear-gradient(90deg, transparent, #1B4FB4 15%, #142F78 50%, #1B4FB4 85%, transparent);
+      }
+      .mp-brushstroke::before { top: 0; } .mp-brushstroke::after { bottom: 0; }
+
+      .mp-dollop {
+        width: 48px; height: 48px;
+        background: #1B4FB4;
+        border-radius: 60% 40% 55% 45% / 50% 60% 40% 50%;
+        position: relative;
+      }
+      .mp-dollop::after {
+        content: ''; position: absolute; inset: 5px 7px 9px 5px;
+        background: #142F78; opacity: 0.4;
+        border-radius: 55% 45% 60% 40% / 45% 55% 50% 50%;
+      }
+      .mp-swatchcard {
+        width: 60px; height: 76px; background: #1B4FB4;
+        border-radius: 4px;
+        box-shadow: 0 1px 0 #ebe3d3, 0 6px 0 -3px #142F78;
+      }
+      .mp-margin {
+        position: relative; padding: 8px 14px;
+        background: transparent;
+        border: 1px dashed #d8cfbe;
+        border-radius: 5px;
+        font-size: 12px; color: #1f1f1d;
+        max-width: 140px;
+      }
+      .mp-margin::after {
+        content: '↗ a touch warmer'; position: absolute;
+        right: -4px; top: -9px;
+        font-family: 'Iowan Old Style', 'Hoefler Text', Georgia, serif;
+        font-size: 10px; color: #b66439;
+        background: #f4efe4; padding: 0 5px;
+      }
+      .mp-papergrain {
+        width: 80px; height: 50px;
+        background-color: #ebe3d3;
+        background-image: radial-gradient(rgba(31,31,29,0.18) 1px, transparent 1px), radial-gradient(rgba(31,31,29,0.10) 1px, transparent 1px);
+        background-position: 0 0, 5px 7px;
+        background-size: 9px 9px, 13px 13px;
+        border-radius: 4px;
+      }
+      .mp-handnum {
+        font-family: 'Iowan Old Style', 'Hoefler Text', 'Iowan Old Style BT', Georgia, serif;
+        font-size: 28px; font-weight: 700; color: #142F78;
+      }
+      .mp-stamp {
+        font-family: 'Iowan Old Style', 'Hoefler Text', Georgia, serif;
+        color: #b66439; border: 2px solid #b66439;
+        padding: 4px 14px; font-size: 13px;
+        border-radius: 4px; transform: rotate(-5deg);
+        opacity: 0.9;
+      }
+      .mp-tornedge {
+        width: 100px; height: 50px;
+        background: #1B4FB4;
+        clip-path: polygon(0 8%, 4% 0, 9% 5%, 16% 0, 23% 5%, 32% 0, 42% 5%, 51% 0, 60% 5%, 70% 0, 78% 5%, 86% 0, 94% 5%, 100% 0, 100% 100%, 0 100%);
+      }
+      .mp-coffeestain {
+        width: 60px; height: 60px;
+        border-radius: 50%;
+        background: radial-gradient(circle, transparent 30%, rgba(166, 99, 64, 0.25) 50%, rgba(166, 99, 64, 0.4) 65%, transparent 72%);
+      }
+
+      /* Icons — section much larger */
+      .icon-card {
+        display: block;
+        margin-bottom: 12px;
+      }
+      .icon-card .icon-row {
+        margin-top: 10px;
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 8px;
+        padding: 14px;
+        background: #fdfbf6;
+        border-radius: 8px;
+        border: 1px solid #e6dfd0;
+      }
+      .icon-card .icon-row > div {
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: flex-start;
+        gap: 4px;
+      }
+      .icon-card .icon-row svg {
+        width: 28px; height: 28px;
+      }
+      .icon-card .icon-row .iname {
+        font-size: 9px; color: #8a8579;
+        font-family: monospace;
+        line-height: 1;
+      }
+      .icon-card.selected .icon-row {
+        background: white;
+        border-color: #1b4fb4;
+        box-shadow: 0 0 0 1px #1b4fb4 inset;
+      }
+      .icon-card .opt-meta { padding: 0; }
+
+      /* Per-section comment box — visible on screen, captured in screenshots, included in export */
+      .comment-box {
+        margin-top: 14px;
+        background: #fffbe6;
+        border: 1px dashed #d4c896;
+        border-radius: 8px;
+        padding: 10px 12px;
+      }
+      .comment-box label {
+        display: block;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #8a7e3c;
+        font-weight: 700;
+        margin-bottom: 6px;
+      }
+      .comment-box textarea {
+        width: 100%;
+        min-height: 50px;
+        background: transparent;
+        border: none;
+        resize: vertical;
+        font-family: 'Iowan Old Style', 'Hoefler Text', 'Iowan Old Style BT', Georgia, serif, system-ui;
+        font-size: 15px;
+        color: #4a3f0e;
+        outline: none;
+        padding: 0;
+      }
+      .comment-box textarea::placeholder {
+        color: #b8a96b;
+        font-style: italic;
+      }
+
+      /* Voice */
+      .voice-card {
+        background: #fbf7ec; border-radius: 6px;
+        padding: 10px 12px; margin-top: 10px;
+        font-size: 14px;
+      }
+      .voice-card .ctx {
+        font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em;
+        color: #8a8579; font-weight: 700; margin-bottom: 2px;
+      }
+
+      /* Glossary */
+      .glossary table { width: 100%; border-collapse: collapse; font-size: 14px; }
+      .glossary td { padding: 6px 4px; vertical-align: middle; }
+      .glossary td:first-child { color: #555149; font-size: 13px; width: 40%; }
+      .glossary select {
+        width: 100%; padding: 6px 8px;
+        border: 1px solid #d8cfbe; border-radius: 6px;
+        background: white; font-family: inherit; font-size: 14px;
+      }
+      .gloss-preview {
+        font-style: italic; color: #1b4fb4;
+        margin-top: 10px; padding: 10px 12px;
+        background: #f4efe4; border-radius: 6px;
+        font-size: 14px;
+      }
+
+      /* Export */
+      .export {
+        background: #1f1f1d; color: #f4efe4;
+        border-radius: 12px; padding: 22px;
+      }
+      .export h2 { color: white; font-size: 17px; margin: 0 0 8px; }
+      .export .lede { color: #c5bda6; font-size: 14px; margin: 0 0 14px; }
+      .export textarea {
+        width: 100%; background: #0f0f0e; color: #f4efe4;
+        border: 1px solid #2c2b27; border-radius: 8px;
+        padding: 14px;
+        font-family: 'SF Mono', ui-monospace, Menlo, monospace;
+        font-size: 12px; line-height: 1.55;
+        min-height: 280px; resize: vertical;
+      }
+      .export button {
+        margin-top: 10px; background: #f4efe4;
+        color: #1f1f1d; border: none; padding: 10px 16px;
+        border-radius: 6px; font-weight: 600; cursor: pointer;
+        font-family: inherit; font-size: 14px;
+      }
+      .export button:hover { background: white; }
+
+      .hint-tag {
+        font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
+        color: #1b4fb4; font-weight: 700; margin-left: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header>
+        <h1>Ultramarine — Design Picker</h1>
+        <p>
+          Pick along the left column. The phone on the right updates live.
+          When you're done, scroll to the bottom right and copy the
+          export-your-picks block back to me. Picks marked with a small blue
+          tag are my recommendations; ignore them freely.
+        </p>
+      </header>
+
+      <div class="controls">
+        <div class="section">
+          <h2>1. Palette</h2>
+          <p class="lede">
+            Pick one. Each card shows the palette applied to a small UI
+            fragment — heading, body, accent dot, button — so you can see how
+            it actually reads in product, not just as a chip row.
+          </p>
+          <div class="opt-grid" id="palette-grid"></div>
+          <div class="comment-box">
+            <label>Your notes on palette</label>
+            <textarea data-comment="palette" placeholder="What you liked, what you hated, what you'd change about any of these. e.g. 'sienna feels too orange — needs a deeper rust' or 'love Atelier Linen but the coral is too loud'"></textarea>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>2. Typography</h2>
+          <p class="lede">
+            Display + body + numerals. Each preview shows a real headline, a
+            body line, and a tabular numeric row so you can see how the stack
+            actually composes in a real screen.
+          </p>
+          <div class="opt-grid" id="type-grid"></div>
+          <div class="comment-box">
+            <label>Your notes on typography</label>
+            <textarea data-comment="type" placeholder="e.g. 'Old Master reads dated, but pair its body with Inter's body and that's interesting' or 'the handwritten display is too informal — try uppercase tracked instead'"></textarea>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>3. Spacing scale</h2>
+          <p class="lede">
+            Visual stack at scale. Compare the gaps between rows directly.
+          </p>
+          <div class="opt-grid" id="space-grid"></div>
+          <div class="comment-box">
+            <label>Your notes on spacing</label>
+            <textarea data-comment="space" placeholder="e.g. 'tight feels right for the in-mode HUD; generous for the home screen' or 'try a third option between these'"></textarea>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>4. Motifs</h2>
+          <p class="lede">
+            Multi-select. Each motif shown as a real rendered component.
+            Toggle individually — the phone preview updates live. Pick 3–5 to
+            keep canonical.
+          </p>
+          <div class="motif-grid" id="motif-grid"></div>
+          <div class="comment-box">
+            <label>Your notes on motifs</label>
+            <textarea data-comment="motifs" placeholder="e.g. 'love dollop, hate hand-numerals' or 'torn paper edge is too kitsch but I like the spirit — try a softer wash gradient instead'"></textarea>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>5. Iconography</h2>
+          <p class="lede">
+            Five icon styles, each rendered with the full canonical icon set
+            (palette knife, swatch, target, lock, check, plus, settings,
+            home) so you can see how the whole vocabulary feels, not just one
+            icon.
+          </p>
+          <div id="icon-grid"></div>
+          <div class="comment-box">
+            <label>Your notes on iconography</label>
+            <textarea data-comment="icons" placeholder="e.g. 'painterly silhouette works for the knife but is unreadable for gear' or 'mix hand-drawn with the minimal swatch — they go together'"></textarea>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>6. Voice &amp; tone</h2>
+          <p class="lede">
+            Same information, different speaker. Copy in the phone preview
+            updates live.
+          </p>
+          <div class="opt-grid" id="voice-grid"></div>
+          <div id="voice-samples"></div>
+          <div class="comment-box">
+            <label>Your notes on voice</label>
+            <textarea data-comment="voice" placeholder="e.g. 'gallerist for paywall + locked, sketchbook for greeting + near-miss — mix two voices' or 'rewrite the near-miss in studio-quiet but warmer'"></textarea>
+          </div>
+        </div>
+
+        <div class="section glossary">
+          <h2>7. In-app glossary</h2>
+          <p class="lede">
+            Pick the canonical word for each concept. A live sentence
+            constructed from your picks appears below.
+          </p>
+          <table id="glossary-table"></table>
+          <div class="gloss-preview" id="gloss-preview"></div>
+          <div class="comment-box">
+            <label>Your notes on glossary</label>
+            <textarea data-comment="glossary" placeholder="e.g. 'replace chapter with study — chapter sounds like a textbook' or 'dollop is right but only for the verb; the noun is dab'"></textarea>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>8. Anything else</h2>
+          <p class="lede">Whole-page reactions, things you wish were here, things you'd cut entirely, references to send my way.</p>
+          <div class="comment-box">
+            <label>Freeform notes</label>
+            <textarea data-comment="freeform" style="min-height: 100px" placeholder="What's missing from this picker? What direction do you want me to push next? Any reference apps or moodboards I should look at?"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="preview-col">
+        <div class="preview-label">Live preview · home screen + near-miss hint</div>
+        <div class="phone-frame" id="phone">
+          <div class="notch"></div>
+          <div class="phone-inner">
+            <h2 id="p-heading">Brightness</h2>
+            <p class="greeting" id="p-greeting">Welcome back. There's a new target waiting.</p>
+            <div class="target-swatch"></div>
+            <div class="stat-row">
+              <span>ΔE <b>2.4</b></span>
+              <span><b>3</b> / 5 cleared</span>
+              <span>L <b>78</b> · C <b>14</b></span>
+            </div>
+            <div class="hint-card">
+              <div class="ctx" id="p-copy-ctx">Near-miss</div>
+              <div id="p-copy-body">A touch warmer would land it.</div>
+            </div>
+            <div class="palette-dock">
+              <div class="pigment" id="pig1"><span class="pname">Ultramarine</span></div>
+              <div class="pigment" id="pig2"><span class="pname">White</span></div>
+              <div class="pigment" id="pig3" style="opacity: 0.35"><span class="pname">locked</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="height: 24px"></div>
+
+        <div class="export">
+          <h2>Your picks</h2>
+          <p class="lede">Updates as you select. Copy this and paste it back to Claude.</p>
+          <textarea id="export" readonly></textarea>
+          <button id="copy-btn">Copy to clipboard</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      /* ============================================================
+       * Icon SVGs — 8 icons × 5 styles
+       * Each style is a function that takes an icon name and returns SVG.
+       * ============================================================ */
+
+      const ICON_NAMES = ['knife', 'swatch', 'target', 'lock', 'check', 'plus', 'gear', 'home'];
+
+      // Helper to build SVG with style-specific defaults
+      function svg(inner, opts = {}) {
+        const fill = opts.fill || 'none';
+        const stroke = opts.stroke || '#1F1F1D';
+        const sw = opts.sw || 1.8;
+        const linecap = opts.linecap || 'round';
+        const linejoin = opts.linejoin || 'round';
+        return `<svg viewBox="0 0 24 24" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="${linecap}" stroke-linejoin="${linejoin}">${inner}</svg>`;
+      }
+
+      // STYLE 1 — hand-drawn, even stroke
+      const ICON_HAND_DRAWN = {
+        knife: svg('<path d="M4 16 L9 11"/><path d="M8 12 Q11 5 18 3 L20 5 Q17 11 11 14 Z"/>'),
+        swatch: svg('<rect x="5" y="3" width="14" height="17" rx="2"/><circle cx="12" cy="14" r="3.5"/>'),
+        target: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="#1F1F1D"/>'),
+        lock: svg('<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10 V7 a4 4 0 0 1 8 0 V10"/>'),
+        check: svg('<path d="M5 12 L10 17 L19 7"/>'),
+        plus: svg('<path d="M12 5 V19 M5 12 H19"/>'),
+        gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2 V5 M12 19 V22 M2 12 H5 M19 12 H22 M5 5 L7 7 M17 17 L19 19 M5 19 L7 17 M17 7 L19 5"/>'),
+        home: svg('<path d="M3 11 L12 3 L21 11 V20 a1 1 0 0 1 -1 1 H4 a1 1 0 0 1 -1 -1 Z"/><path d="M10 21 V14 H14 V21"/>'),
+      };
+
+      // STYLE 2 — crisp geometric, filled
+      const ICON_GEOMETRIC = {
+        knife: svg('<path d="M4 17 L9 12 L7 10 L2 15 Z M9 12 L14 4 L20 4 L20 10 L12 15 Z"/>', { fill: '#1F1F1D', stroke: 'none' }),
+        swatch: svg('<rect x="5" y="3" width="14" height="17" rx="2"/><circle cx="12" cy="14" r="3.5" fill="#F4EFE4" stroke="none"/>', { fill: '#1F1F1D', stroke: 'none' }),
+        target: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5" fill="#F4EFE4" stroke="none"/><circle cx="12" cy="12" r="2"/>', { fill: '#1F1F1D', stroke: 'none' }),
+        lock: svg('<path d="M5 10 H19 V21 H5 Z"/><path d="M8 10 V7 a4 4 0 0 1 8 0 V10 H14 V7 a2 2 0 0 0 -4 0 V10 Z"/>', { fill: '#1F1F1D', stroke: 'none' }),
+        check: svg('<path d="M4.5 11.5 L9.5 16.5 L20 6 L17.5 4 L9.5 12 L6.5 9 Z"/>', { fill: '#1F1F1D', stroke: 'none' }),
+        plus: svg('<rect x="10" y="4" width="4" height="16" rx="1"/><rect x="4" y="10" width="16" height="4" rx="1"/>', { fill: '#1F1F1D', stroke: 'none' }),
+        gear: svg('<path d="M12 8 a4 4 0 0 0 0 8 a4 4 0 0 0 0 -8 Z M11 2 H13 V5 H11 Z M11 19 H13 V22 H11 Z M2 11 V13 H5 V11 Z M19 11 V13 H22 V11 Z M5.6 4.2 L7 5.6 L5.6 7 L4.2 5.6 Z M16 5.6 L17.4 4.2 L18.8 5.6 L17.4 7 Z M5.6 17 L7 18.4 L5.6 19.8 L4.2 18.4 Z M16 18.4 L17.4 17 L18.8 18.4 L17.4 19.8 Z"/>', { fill: '#1F1F1D', stroke: 'none' }),
+        home: svg('<path d="M12 2 L2 11 L4 11 L4 21 L10 21 L10 14 L14 14 L14 21 L20 21 L20 11 L22 11 Z"/>', { fill: '#1F1F1D', stroke: 'none' }),
+      };
+
+      // STYLE 3 — line-only minimal (Phosphor-y, thin uniform)
+      const ICON_MINIMAL = {
+        knife: svg('<path d="M4 17 L10 11"/><path d="M9 12 Q12 6 18 4 L20 6 Q18 12 12 15 Z"/>', { sw: 1.3, linecap: 'butt' }),
+        swatch: svg('<rect x="6" y="3" width="12" height="18" rx="1"/><circle cx="12" cy="14" r="3"/>', { sw: 1.3, linecap: 'butt' }),
+        target: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>', { sw: 1.3, linecap: 'butt' }),
+        lock: svg('<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11 V7 a4 4 0 0 1 8 0 V11"/>', { sw: 1.3, linecap: 'butt' }),
+        check: svg('<path d="M5 12 L10 17 L19 8"/>', { sw: 1.3, linecap: 'butt' }),
+        plus: svg('<path d="M12 5 V19 M5 12 H19"/>', { sw: 1.3, linecap: 'butt' }),
+        gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 3 V5 M12 19 V21 M3 12 H5 M19 12 H21 M5.5 5.5 L7 7 M17 17 L18.5 18.5 M5.5 18.5 L7 17 M17 7 L18.5 5.5"/>', { sw: 1.3, linecap: 'butt' }),
+        home: svg('<path d="M3 11 L12 3 L21 11 V20 H3 Z"/><path d="M10 20 V13 H14 V20"/>', { sw: 1.3, linecap: 'butt' }),
+      };
+
+      // STYLE 4 — painterly silhouette (flat, organic shapes)
+      const ICON_PAINTERLY = {
+        knife: svg('<path d="M3 17 Q4 16 5 17 L9 13 Q11 11 13 8 Q15 5 19 3 Q21 3 21 5 Q19 9 16 11 Q13 13 11 14 L7 18 Q5 19 4 18 Z"/>', { fill: '#1F1F1D', stroke: 'none' }),
+        swatch: svg('<path d="M5 5 Q6 3 8 3 L17 3 Q19 3 19 5 L19 18 Q19 20 17 20 L7 20 Q5 20 5 18 Z M12 10 Q15 10 15 13.5 Q15 17 12 17 Q9 17 9 13.5 Q9 10 12 10 Z" fill-rule="evenodd"/>', { fill: '#1F1F1D', stroke: 'none' }),
+        target: svg('<path d="M12 3 Q21 3 21 12 Q21 21 12 21 Q3 21 3 12 Q3 3 12 3 Z M12 7 Q17 7 17 12 Q17 17 12 17 Q7 17 7 12 Q7 7 12 7 Z M12 10 Q14 10 14 12 Q14 14 12 14 Q10 14 10 12 Q10 10 12 10 Z" fill-rule="evenodd"/>', { fill: '#1F1F1D', stroke: 'none' }),
+        lock: svg('<path d="M6 11 Q6 10 7 10 L17 10 Q18 10 18 11 L18 20 Q18 21 17 21 L7 21 Q6 21 6 20 Z M8 10 V7 Q8 3 12 3 Q16 3 16 7 V10 H14 V7 Q14 5 12 5 Q10 5 10 7 V10 Z" fill-rule="evenodd"/>', { fill: '#1F1F1D', stroke: 'none' }),
+        check: svg('<path d="M4 11 Q5 10 6 11 L9 14 Q10 15 11 14 L18 7 Q19 6 20 7 Q21 8 20 9 L11 18 Q10 19 9 18 L4 13 Q3 12 4 11 Z"/>', { fill: '#1F1F1D', stroke: 'none' }),
+        plus: svg('<path d="M10 5 Q10 3 12 3 Q14 3 14 5 V10 H19 Q21 10 21 12 Q21 14 19 14 H14 V19 Q14 21 12 21 Q10 21 10 19 V14 H5 Q3 14 3 12 Q3 10 5 10 H10 Z"/>', { fill: '#1F1F1D', stroke: 'none' }),
+        gear: svg('<path d="M12 4 L13.5 2 H10.5 Z M12 20 L13.5 22 H10.5 Z M4 12 L2 10.5 V13.5 Z M20 12 L22 10.5 V13.5 Z M5 5 L4 4 L6 4 Z M19 5 L20 4 L18 4 Z M5 19 L4 20 L6 20 Z M19 19 L20 20 L18 20 Z M12 7 Q17 7 17 12 Q17 17 12 17 Q7 17 7 12 Q7 7 12 7 Z M12 10 Q9 10 9 12 Q9 14 12 14 Q15 14 15 12 Q15 10 12 10 Z" fill-rule="evenodd"/>', { fill: '#1F1F1D', stroke: 'none' }),
+        home: svg('<path d="M12 2 Q11 2 10 3 L2 10 Q1 11 1 12 Q1 13 3 13 L4 13 L4 21 Q4 22 5 22 L19 22 Q20 22 20 21 L20 13 L21 13 Q23 13 23 12 Q23 11 22 10 L14 3 Q13 2 12 2 Z M10 14 L14 14 L14 21 L10 21 Z" fill-rule="evenodd"/>', { fill: '#1F1F1D', stroke: 'none' }),
+      };
+
+      // STYLE 5 — sketchy, jittered stroke (multi-pass, wobbly)
+      const ICON_SKETCHY = {
+        knife: svg('<path d="M4 16.2 Q5 16 5 15.7 L8.7 12.1 L9 11.3"/><path d="M8.1 11.9 Q10.5 5.4 18 3 Q18.5 3.1 19.9 5.2 Q17.3 11.1 11.2 14.1 L11 14.2 Q10.7 14 8.1 11.9 Z"/>'),
+        swatch: svg('<path d="M5.1 3 Q5 3.2 5.3 4 L5.1 19.7 Q5.5 20.1 5.7 20 L18.3 20.1 Q18.9 20 19 19.8 L18.9 3.4 Q19 3 18.5 3 Z"/><path d="M12 10.7 Q15.4 10.5 15.4 14.1 Q15.3 17.4 11.8 17.3 Q8.7 17.5 8.6 14 Q8.5 10.6 12 10.7 Z"/>'),
+        target: svg('<path d="M12 3 Q21 3.1 21.1 12 Q20.9 21 12 21 Q3.1 20.9 3 12 Q3.1 3 12 3 Z"/><path d="M12 7 Q17 7.1 17 12 Q16.9 17 12 17 Q7 17 7 12 Q7.1 7 12 7 Z"/><circle cx="12" cy="12" r="1.5" fill="#1F1F1D" stroke="none"/>'),
+        lock: svg('<path d="M5.1 10.2 L18.9 10.1 Q19.1 10 19 11 L19 20.7 Q19 21 18.7 21 L5.3 20.9 Q5 21 5 20.7 Z"/><path d="M8 10.1 V7 Q8 3.1 12 3 Q16 3 16 7.1 V10.1"/>'),
+        check: svg('<path d="M4.9 12.1 L10 16.9 Q10 17.1 10.2 17 L19 7.2"/>'),
+        plus: svg('<path d="M11.9 5 V19.1 M5 11.9 H19.1"/>'),
+        gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2.1 V5.2 M11.9 18.9 V21.9 M2 12 H5 M19 12 H22.1 M5 5 L7.1 6.9 M17 16.9 L19 18.9 M5 19 L7.1 17 M16.9 7.2 L19 5.1"/>'),
+        home: svg('<path d="M3 11 L11.9 3 Q12 3 12.1 3 L21 11.1 L20.9 19.9 Q21 20.9 20.5 21 L3.5 20.9 Q3 21 3 20.5 Z"/><path d="M10.1 21 V14 L14.1 13.9 V21"/>'),
+      };
+
+      const ICON_STYLES = [
+        {
+          id: 'hand-drawn', name: 'Hand-drawn, even stroke', recommended: true,
+          note: 'Open paths, generous caps, single stroke weight. Drawn-by-someone-who-cares. Pairs with serif display.',
+          set: ICON_HAND_DRAWN,
+        },
+        {
+          id: 'geometric-filled', name: 'Crisp geometric, filled',
+          note: 'Hard-edge, no stroke. Lucide / Material-style. Familiar but generic. Cheapest to ship at scale.',
+          set: ICON_GEOMETRIC,
+        },
+        {
+          id: 'minimal-line', name: 'Minimal line (Phosphor-thin)',
+          note: 'Thin uniform stroke, square caps. Calmest, most modern. Pairs with Modernist Calm typography.',
+          set: ICON_MINIMAL,
+        },
+        {
+          id: 'painterly', name: 'Painterly silhouette',
+          note: 'Organic flat shapes, soft curves. Reads as paint, not UI. Highest identity, lowest scannability.',
+          set: ICON_PAINTERLY,
+        },
+        {
+          id: 'sketchy', name: 'Sketchy, jittered stroke',
+          note: 'Hand-trembled multi-pass lines. Riskiest — can read childish or charming depending on execution.',
+          set: ICON_SKETCHY,
+        },
+      ];
+
+      /* ============================================================
+       * Data
+       * ============================================================ */
+
+      const PALETTES = [
+        { id: 'sketchbook-gallery', name: 'Sketchbook Gallery', recommended: true,
+          ink: '#1F1F1D', inkSoft: '#555149', inkQuiet: '#8A8579',
+          paper: '#F4EFE4', paperWarm: '#EBE3D3',
+          accent: '#1B4FB4', accentDeep: '#142F78', warm: '#B66439',
+          line: '#D8CFBE', lineSoft: '#E6DFD0',
+          note: 'Ultramarine + warm cream + sienna accent. Gallery-on-paper. Restrained, adult.' },
+        { id: 'ceramic-studio', name: 'Ceramic Studio',
+          ink: '#28251F', inkSoft: '#4A443A', inkQuiet: '#857E70',
+          paper: '#F1ECE0', paperWarm: '#D8CEBD',
+          accent: '#4C7EB8', accentDeep: '#2F4D75', warm: '#A83B2C',
+          line: '#C8BEA8', lineSoft: '#DBD3BE',
+          note: 'Softer slip-blue + bisque + brick. Hand-built, less precious. Risk: undersells the name.' },
+        { id: 'indigo-dusk', name: 'Indigo Dusk',
+          ink: '#1B1A14', inkSoft: '#3A3527', inkQuiet: '#807652',
+          paper: '#F6EFDE', paperWarm: '#EFE3C3',
+          accent: '#1C3A8C', accentDeep: '#0E1D4D', warm: '#D29130',
+          line: '#D9CFA8', lineSoft: '#E6DCB7',
+          note: 'Deep indigo + candlepaper + saffron. Nocturne / oil painting. Best if dark-mode comes later.' },
+        { id: 'atelier-linen', name: 'Atelier Linen',
+          ink: '#262521', inkSoft: '#5F594E', inkQuiet: '#928A78',
+          paper: '#EDE7D5', paperWarm: '#E2DAC0',
+          accent: '#2A4F8A', accentDeep: '#1A335C', warm: '#D04A3F',
+          line: '#CFC4AA', lineSoft: '#DFD6BD',
+          note: 'Natural linen + ink + a single coral accent. Quieter, more textile. Coral is the surprise.' },
+        { id: 'cold-studio', name: 'Cold Studio',
+          ink: '#1A1D1F', inkSoft: '#4F555A', inkQuiet: '#8C9298',
+          paper: '#F5F4F0', paperWarm: '#E9E8E2',
+          accent: '#2E5A9C', accentDeep: '#1A3970', warm: '#6E7C8A',
+          line: '#D5D2C9', lineSoft: '#E5E2D9',
+          note: 'Cool greys, soft ice blue, no warm accent. Minimalist Apple-y. Risk: too clinical for a craft app.' },
+        { id: 'late-afternoon', name: 'Late Afternoon',
+          ink: '#2B201E', inkSoft: '#5F4E45', inkQuiet: '#988475',
+          paper: '#F1E6DA', paperWarm: '#E5D3C4',
+          accent: '#7A4F8C', accentDeep: '#4D2F5E', warm: '#C9842F',
+          line: '#D3BFAE', lineSoft: '#E0D0BC',
+          note: 'Dusty pink + plum + ochre. Late-afternoon-light mood. The blue is now plum — Ultramarine becomes a metaphor not a literal hex.' },
+        { id: 'botanical-studio', name: 'Botanical Studio',
+          ink: '#1F211C', inkSoft: '#4D5447', inkQuiet: '#878F80',
+          paper: '#F2EFE2', paperWarm: '#E5E0CD',
+          accent: '#3D6E5E', accentDeep: '#28493D', warm: '#C36A4A',
+          line: '#CFC9B0', lineSoft: '#DDD7BE',
+          note: 'Sage green primary, terracotta accent, cream paper. Soft. Risk: again, drifts from "Ultramarine."' },
+        { id: 'risograph-mono', name: 'Risograph Duotone',
+          ink: '#181816', inkSoft: '#3A3A37', inkQuiet: '#7A7A75',
+          paper: '#F1ECDD', paperWarm: '#E0DAC4',
+          accent: '#FF5A3C', accentDeep: '#D33F22', warm: '#1F1F1D',
+          line: '#CFC8B0', lineSoft: '#DCD5BC',
+          note: 'Risograph red-orange + black on cream. Print-shop. Punchier — closer to a zine than a gallery.' },
+
+        /* === Saturated set (added 2026-05-21 — Dania asked for more chroma) === */
+
+        { id: 'carder-set', name: 'Carder Set',
+          ink: '#1A1A18', inkSoft: '#4B4842', inkQuiet: '#8A8479',
+          paper: '#F1ECE0', paperWarm: '#E5DECF',
+          accent: '#1E2D8F', accentDeep: '#13205F', warm: '#E5311D',
+          line: '#D4CDB8', lineSoft: '#E2DBC8',
+          note: 'The Mark Carder oil-painter\'s palette as UI tokens — Ultramarine + Cadmium Red Light + Cadmium Yellow on raw-canvas neutral. The pigments she\'d know from the easel. Vibrant without electric.',
+          chips: ['#1E2D8F', '#13205F', '#F1ECE0', '#E5DECF', '#E5311D'] },
+
+        { id: 'iconic-pigments', name: 'Iconic Pigments',
+          ink: '#1C1A1A', inkSoft: '#4D4543', inkQuiet: '#8E8581',
+          paper: '#EFEAE0', paperWarm: '#E3DCCD',
+          accent: '#6A3D8E', accentDeep: '#3F1F5C', warm: '#C42B6A',
+          line: '#D4CDB8', lineSoft: '#E2DAC8',
+          note: 'The beloved-name set: Cobalt Violet primary + Quinacridone Magenta accent on linen-neutral. Unusual but instantly painterly. The palette of someone who knows their pigments by name.',
+          chips: ['#6A3D8E', '#3F1F5C', '#EFEAE0', '#E3DCCD', '#C42B6A'] },
+
+        { id: 'fauve-studio', name: 'Fauve Studio',
+          ink: '#1A1815', inkSoft: '#4A4035', inkQuiet: '#8A7E68',
+          paper: '#F2EDE2', paperWarm: '#E7DFD0',
+          accent: '#2E3A8E', accentDeep: '#1A2461', warm: '#E83A1A',
+          line: '#D5CDB6', lineSoft: '#E3DAC4',
+          note: 'High-saturation expressionist register — Indigo + Vermilion on warm-neutral canvas. Matisse / Derain mood. Loud on purpose; works if Ultramarine wants joy over restraint.',
+          chips: ['#2E3A8E', '#1A2461', '#F2EDE2', '#E7DFD0', '#E83A1A'] },
+
+        { id: 'cadmium-pop', name: 'Cadmium Pop',
+          ink: '#1F1F1D', inkSoft: '#52504A', inkQuiet: '#8C887B',
+          paper: '#F0EBE0', paperWarm: '#E5DECC',
+          accent: '#1B4FB4', accentDeep: '#0E2F78', warm: '#E1361D',
+          line: '#D5CDB8', lineSoft: '#E3DBC6',
+          note: 'The Ultramarine-Cadmium triad at full chroma on neutral linen. Saturated cousin of Sketchbook Gallery — same architecture, twice the punch.',
+          chips: ['#1B4FB4', '#0E2F78', '#F0EBE0', '#E5DECC', '#E1361D'] },
+
+        /* === Studio + experimental set (added 2026-05-21 — saturated colors, neutral canvas) === */
+
+        { id: 'studio-linen', name: 'Studio Linen',
+          ink: '#1A1A17', inkSoft: '#4D4A42', inkQuiet: '#888376',
+          paper: '#EEE9DD', paperWarm: '#E0D9C6',
+          accent: '#1F4AAE', accentDeep: '#11306E', warm: '#C0381F',
+          line: '#D4CCB6', lineSoft: '#E2D9C2',
+          note: 'Saturated paint colors on true raw-canvas. Reads as paint-on-linen at golden hour. The Carder palette\'s sober cousin — same pigments, less yellow paper, calmer overall.',
+          chips: ['#1F4AAE', '#11306E', '#EEE9DD', '#E0D9C6', '#C0381F'] },
+
+        { id: 'phthalo-mars', name: 'Phthalo &amp; Mars',
+          ink: '#171715', inkSoft: '#403E3B', inkQuiet: '#7E7A75',
+          paper: '#EEEBE2', paperWarm: '#E1DCC9',
+          accent: '#0E7894', accentDeep: '#06495B', warm: '#9C3429',
+          line: '#D2CCB8', lineSoft: '#E0D9C5',
+          note: 'Painter-loved cool set — Phthalo Turquoise + Mars Red on linen. Cooler than the Ultramarine palettes. Reads more printmaker than oil-painter.',
+          chips: ['#0E7894', '#06495B', '#EEEBE2', '#E1DCC9', '#9C3429'] },
+
+        { id: 'off-white-studio', name: 'Off-White Studio',
+          recommended: true,
+          ink: '#1A1A18', inkSoft: '#54534E', inkQuiet: '#8E8B82',
+          paper: '#F0EDE5', paperWarm: '#E2DECF',
+          accent: '#162E6F', accentDeep: '#0C1B47', warm: '#7A6E5A',
+          line: '#D8D2BF', lineSoft: '#E5DECC',
+          note: 'Minimal-but-artsy: deep ultramarine, warm grey, soft off-white. Three colors, very restrained. The blue is saturated; everything else recedes. Closest match to "minimal but artsy."',
+          chips: ['#162E6F', '#0C1B47', '#F0EDE5', '#E2DECF', '#7A6E5A'] },
+
+        { id: 'earth-vermilion', name: 'Earth + Vermilion',
+          ink: '#1B1410', inkSoft: '#4D3E36', inkQuiet: '#897262',
+          paper: '#EEE7D8', paperWarm: '#DFD3BD',
+          accent: '#1F3866', accentDeep: '#101F40', warm: '#C03A1A',
+          line: '#D2C5AB', lineSoft: '#E0D3B9',
+          note: 'Experimental: Yellow Ochre + Burnt Sienna + Vermilion + Indigo on greige. Quattrocento / fresco mood. Reads as Italian-art-historical rather than contemporary craft app.',
+          chips: ['#1F3866', '#C03A1A', '#EEE7D8', '#DFD3BD', '#7A4D2A'] },
+
+        { id: 'bauhaus', name: 'Bauhaus',
+          ink: '#101010', inkSoft: '#3D3D3D', inkQuiet: '#7E7E7E',
+          paper: '#F4F2EC', paperWarm: '#E8E5D8',
+          accent: '#1232B5', accentDeep: '#091D78', warm: '#E2231F',
+          line: '#D6D2C2', lineSoft: '#E5E1D0',
+          note: 'Experimental: pure primary triad (red / yellow-as-warm-paper / blue) at full chroma, on near-white. Bold, geometric, Itten / Albers. Reads as design-school, not painting-school.',
+          chips: ['#1232B5', '#E2231F', '#F4F2EC', '#E8E5D8', '#F1C40F'] },
+      ];
+
+      const TYPE_STACKS = [
+        { id: 'newsprint-quiet', name: 'Newsprint Quiet', recommended: true,
+          display: "'Source Serif Pro', Charter, Georgia, serif",
+          body: "'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
+          num: "'Inter', -apple-system, system-ui, sans-serif",
+          numFeatures: "'tnum'", weight: 600,
+          note: 'Serif display + clean sans body + tabular numerals. Editorial.' },
+        { id: 'sketchbook-margin', name: 'Sketchbook Margin',
+          display: "'Marker Felt', 'Caveat', cursive",
+          body: "Georgia, 'Lora', serif",
+          num: "'SF Mono', 'JetBrains Mono', ui-monospace, Menlo, monospace",
+          numFeatures: "'tnum'", weight: 600,
+          note: 'Handwritten display + serif body + mono numerals. Personal sketchbook.' },
+        { id: 'gallery-placard', name: 'Gallery Placard',
+          display: "'Playfair Display', 'Didot', 'Bodoni 72', 'Times New Roman', serif",
+          body: "Inter, -apple-system, system-ui, sans-serif",
+          num: "Inter, system-ui, sans-serif",
+          numFeatures: "'tnum'", weight: 500,
+          note: 'High-contrast Didone display + clean sans body. Museum placard, quiet authority.' },
+        { id: 'modernist-calm', name: 'Modernist Calm',
+          display: "'IBM Plex Sans', 'Söhne', -apple-system, system-ui, sans-serif",
+          body: "'IBM Plex Sans', 'Söhne', -apple-system, system-ui, sans-serif",
+          num: "'IBM Plex Mono', 'JetBrains Mono', ui-monospace, monospace",
+          numFeatures: "'tnum'", weight: 600,
+          note: 'No serif. Single sans family + mono numerals. Closer to a tool than a magazine.' },
+        { id: 'old-master', name: 'Old Master',
+          display: "'EB Garamond', 'Garamond', 'Adobe Garamond Pro', Georgia, serif",
+          body: "'EB Garamond', 'Garamond', Georgia, serif",
+          num: "'JetBrains Mono', 'SF Mono', ui-monospace, monospace",
+          numFeatures: "'tnum'", weight: 500,
+          note: 'Classical Garamond throughout + mono numerals. Pre-modern, painter-credible. Risk: dated.' },
+        { id: 'studio-notebook', name: 'Studio Notebook',
+          display: "-apple-system, 'Söhne', 'Inter', BlinkMacSystemFont, system-ui, sans-serif",
+          body: "-apple-system, 'Söhne', 'Inter', system-ui, sans-serif",
+          num: "'SF Mono', 'JetBrains Mono', ui-monospace, monospace",
+          numFeatures: "'tnum'", weight: 700,
+          note: 'Pure system-sans throughout. Cheapest to maintain, most familiar to users.' },
+
+        /* === Thin + experimental set (2026-05-21 — Dania wanted thinner letters) === */
+
+        { id: 'modernist-thin', name: 'Modernist Thin',
+          recommended: true,
+          display: "'Inter', 'IBM Plex Sans', -apple-system, system-ui, sans-serif",
+          body: "'Inter', 'IBM Plex Sans', -apple-system, system-ui, sans-serif",
+          num: "'Inter', 'IBM Plex Sans', system-ui, sans-serif",
+          numFeatures: "'tnum'", weight: 300,
+          note: 'Modernist Calm at light weight (300). Very thin letters throughout. Closer to a museum wall label than a magazine. Best at large display sizes; check 13-14px body readability before locking.' },
+
+        { id: 'editorial-italic', name: 'Editorial Italic',
+          display: "'Iowan Old Style', 'Hoefler Text', Georgia, serif",
+          body: "'Iowan Old Style', 'Hoefler Text', Georgia, serif",
+          num: "'Inter', system-ui, sans-serif",
+          numFeatures: "'tnum'", weight: 400,
+          note: 'Old-style serif throughout at book weight, italicized where it adds pen-warmth. Reads as a hand-set artist\'s monograph. The art-book option.' },
+
+        { id: 'mono-studio', name: 'Mono Studio',
+          display: "'JetBrains Mono', 'IBM Plex Mono', 'SF Mono', ui-monospace, monospace",
+          body: "'JetBrains Mono', 'IBM Plex Mono', 'SF Mono', ui-monospace, monospace",
+          num: "'JetBrains Mono', 'SF Mono', ui-monospace, monospace",
+          numFeatures: "'tnum'", weight: 400,
+          note: 'Experimental: full monospace UI throughout. Reads as a tool, a lab notebook, a terminal. Risk: cold + technical, not crafty. But surprising and identity-strong.' },
+      ];
+
+      const SPACINGS = [
+        { id: 'generous', name: 'Generous', recommended: true, s1:4,s2:8,s3:16,s4:24,s5:40,s6:64,
+          note: '4 · 8 · 16 · 24 · 40 · 64. More breathing room. Suits calm register.' },
+        { id: 'tight', name: 'Tight', s1:4,s2:8,s3:12,s4:20,s5:32,s6:48,
+          note: '4 · 8 · 12 · 20 · 32 · 48. Denser. More "tool" feel. ~25% less whitespace.' },
+      ];
+
+      const MOTIFS = [
+        { id: 'brushstroke', name: 'Brushstroke borders', cls: 'm-brushstroke', recommended: true,
+          note: 'Painted band as a divider instead of a 1-px rule.', preview: '<div class="mp-brushstroke">A painted divider</div>' },
+        { id: 'dollop', name: 'Dollop UI shapes', cls: 'm-dollop', recommended: true,
+          note: 'Asymmetric blobs for tappable pigment chips.', preview: '<div class="mp-dollop"></div>' },
+        { id: 'swatchcard', name: 'Swatch-card target', cls: 'm-swatchcard', recommended: true,
+          note: 'Target as a stacked-paper swatch with soft shadow.', preview: '<div class="mp-swatchcard"></div>' },
+        { id: 'margin', name: 'Margin-sketch hint', cls: 'm-margin', recommended: true,
+          note: 'Hints as annotated arrows in the margin of a sketch.', preview: '<div class="mp-margin">The mix is close.</div>' },
+        { id: 'papergrain', name: 'Paper-grain background', cls: 'm-papergrain',
+          note: 'Subtle radial-dot noise texture under everything.', preview: '<div class="mp-papergrain"></div>' },
+        { id: 'handnum', name: 'Hand-lettered numerals', cls: 'm-handnum',
+          note: 'Score readouts in a handwritten face. Use only on celebration moments.', preview: '<div class="mp-handnum">ΔE 2.4</div>' },
+        { id: 'stamp', name: '"Cleared" stamp', cls: 'm-stamp',
+          note: 'Hand-stamped mark on success rows.', preview: '<div class="mp-stamp">cleared</div>' },
+        { id: 'tornedge', name: 'Torn-paper edge', cls: 'm-tornedge',
+          note: 'Top edge of swatches and cards as torn paper, not a clean rule.', preview: '<div class="mp-tornedge"></div>' },
+        { id: 'coffeestain', name: 'Studio stains', cls: 'm-coffeestain',
+          note: 'Subtle coffee-ring / wet-edge stains under cards. Sparingly. Risk: tips into kitsch.', preview: '<div class="mp-coffeestain"></div>' },
+      ];
+
+      const VOICES = [
+        { id: 'gallerist', name: 'Warm gallerist', recommended: true,
+          note: 'Soft, specific praise. Never exclaims. "A touch / a little."',
+          copy: { heading: 'Brightness', greeting: "Welcome back. There's a new target waiting.",
+            success: "That's a good match. The blue's settled.", nearmiss: 'A touch warmer would land it.',
+            locked: 'Brightness first. Hue opens after a few clears here.',
+            paywall: 'The Glaze chapter is part of Ultramarine Studio. Tap to see what\'s in it.',
+            ctx: 'Near-miss' } },
+        { id: 'sketchbook', name: 'Sketchbook margin',
+          note: 'Personal, slightly playful. A friend who\'s been at this longer.',
+          copy: { heading: 'Brightness', greeting: 'Hey. New one for you today.',
+            success: 'Nailed it. That one was sneaky.', nearmiss: 'So close — try a hair more warm.',
+            locked: 'Hue\'s next. Get a couple more brightness clears under your belt first.',
+            paywall: 'Glaze chapter\'s behind the Studio pass — worth it if you\'re hooked.',
+            ctx: 'So close' } },
+        { id: 'placard', name: 'Museum placard',
+          note: 'Minimal, declarative. The numbers and the painting do the talking.',
+          copy: { heading: 'Brightness', greeting: 'Today\'s target.',
+            success: 'ΔE 2.1 · cleared.', nearmiss: 'ΔE 6.4 · 4.0 cool of target.',
+            locked: 'Hue Tuner — unlocks after 3 clears in Brightness.',
+            paywall: 'Glaze · Studio.', ctx: '' } },
+        { id: 'studio-quiet', name: 'Studio quiet',
+          note: 'Barely speaks. Only when needed. The app stays out of your way.',
+          copy: { heading: 'Brightness', greeting: '',
+            success: 'Cleared.', nearmiss: 'Warmer.',
+            locked: 'Locked.', paywall: 'Studio →', ctx: '' } },
+      ];
+
+      const GLOSSARY = [
+        { id: 'tool', label: 'Mixing tool', options: ['palette knife', 'knife', 'spatula', 'mixer'], rec: 0 },
+        { id: 'dollop', label: 'A blob of paint', options: ['dollop', 'drop', 'blob', 'daub'], rec: 0 },
+        { id: 'swatch', label: 'A saved color', options: ['swatch', 'chip', 'tile', 'square'], rec: 0 },
+        { id: 'round', label: 'One play', options: ['round', 'attempt', 'try', 'set'], rec: 0 },
+        { id: 'chapter', label: 'A teaching stage', options: ['chapter', 'level', 'lesson', 'study'], rec: 0 },
+        { id: 'clear', label: 'A successful round', options: ['clear', 'solve', 'finish', 'land'], rec: 0 },
+        { id: 'lockin', label: 'When an axis matches', options: ['lock-in', 'match', 'line up', 'hit'], rec: 0 },
+        { id: 'drift', label: 'When the mix is off', options: ['drift', 'miss', 'off', 'wrong'], rec: 0 },
+        { id: 'collection', label: 'Saved-swatch artifact', options: ['collection', 'library', 'book', 'set'], rec: 0 },
+        { id: 'spine', label: 'The pedagogical sequence', options: ['the spine', 'the ladder', 'the path', 'the course'], rec: 0 },
+      ];
+
+      const state = {
+        palette: 'sketchbook-gallery',
+        type: 'newsprint-quiet',
+        space: 'generous',
+        motifs: new Set(['brushstroke', 'dollop', 'swatchcard', 'margin']),
+        icon: 'hand-drawn',
+        voice: 'gallerist',
+        glossary: Object.fromEntries(GLOSSARY.map(g => [g.id, g.options[g.rec]])),
+        comments: { palette: '', type: '', space: '', motifs: '', icons: '', voice: '', glossary: '', freeform: '' },
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const recTag = (rec) => rec ? '<span class="hint-tag">Recommended</span>' : '';
+
+      function renderPalettes() {
+        $('palette-grid').innerHTML = PALETTES.map(p => `
+          <label class="opt ${state.palette === p.id ? 'selected' : ''}">
+            <input type="radio" name="palette" value="${p.id}" ${state.palette === p.id ? 'checked' : ''} />
+            <div class="opt-meta">
+              <div class="opt-name">${p.name}${recTag(p.recommended)}</div>
+              <div class="opt-note">${p.note}</div>
+            </div>
+            <div class="palette-preview" style="
+              --p-paper: ${p.paper}; --p-paper-warm: ${p.paperWarm};
+              --p-ink: ${p.ink}; --p-ink-soft: ${p.inkSoft};
+              --p-accent: ${p.accent}; --p-warm: ${p.warm};
+              --p-line: ${p.line};">
+              <div class="pp-h">Brightness<span class="pp-dot"></span></div>
+              <div class="pp-body">A touch warmer would land it.</div>
+              <div class="pp-row">
+                <span style="background:${p.accent}"></span>
+                <span style="background:${p.accentDeep}"></span>
+                <span style="background:${p.paperWarm}"></span>
+                <span style="background:${p.warm}"></span>
+                <span style="background:${p.ink}"></span>
+              </div>
+              <span class="pp-button">Mix again</span>
+            </div>
+          </label>
+        `).join('');
+      }
+
+      function renderTypes() {
+        $('type-grid').innerHTML = TYPE_STACKS.map(t => `
+          <label class="opt ${state.type === t.id ? 'selected' : ''}">
+            <input type="radio" name="type" value="${t.id}" ${state.type === t.id ? 'checked' : ''} />
+            <div class="opt-meta">
+              <div class="opt-name">${t.name}${recTag(t.recommended)}</div>
+              <div class="opt-note">${t.note}</div>
+            </div>
+            <div class="type-preview">
+              <div class="tp-display" style="font-family: ${t.display}; font-weight: ${t.weight};">Mix the brightness</div>
+              <div class="tp-body" style="font-family: ${t.body};">A touch warmer would land it.</div>
+              <div class="tp-num" style="font-family: ${t.num}; font-feature-settings: ${t.numFeatures};">ΔE 2.4 · 3 / 5 · L 78 C 14</div>
+            </div>
+          </label>
+        `).join('');
+      }
+
+      function renderSpaces() {
+        $('space-grid').innerHTML = SPACINGS.map(s => `
+          <label class="opt ${state.space === s.id ? 'selected' : ''}">
+            <input type="radio" name="space" value="${s.id}" ${state.space === s.id ? 'checked' : ''} />
+            <div class="opt-meta">
+              <div class="opt-name">${s.name}${recTag(s.recommended)}</div>
+              <div class="opt-note">${s.note}</div>
+            </div>
+            <div class="space-preview">
+              <div class="row">Heading</div>
+              <div class="gap" style="height: ${s.s2}px">${s.s2}</div>
+              <div class="row">Body row</div>
+              <div class="gap" style="height: ${s.s3}px">${s.s3}</div>
+              <div class="row">Footer row</div>
+              <div class="gap" style="height: ${s.s5}px">${s.s5}</div>
+              <div class="row" style="background:#1B4FB4">CTA</div>
+            </div>
+          </label>
+        `).join('');
+      }
+
+      function renderMotifs() {
+        $('motif-grid').innerHTML = MOTIFS.map(m => `
+          <label class="opt motif-opt ${state.motifs.has(m.id) ? 'selected' : ''}">
+            <input type="checkbox" value="${m.id}" ${state.motifs.has(m.id) ? 'checked' : ''} />
+            <div class="opt-meta">
+              <div class="opt-name">${m.name}${recTag(m.recommended)}</div>
+              <div class="opt-note">${m.note}</div>
+            </div>
+            <div class="motif-preview">${m.preview}</div>
+          </label>
+        `).join('');
+      }
+
+      function renderIcons() {
+        $('icon-grid').innerHTML = ICON_STYLES.map(s => `
+          <div class="icon-card ${state.icon === s.id ? 'selected' : ''}">
+            <label class="opt" style="padding: 0; border: none; background: transparent;">
+              <input type="radio" name="icon" value="${s.id}" ${state.icon === s.id ? 'checked' : ''} />
+              <div class="opt-meta">
+                <div class="opt-name">${s.name}${recTag(s.recommended)}</div>
+                <div class="opt-note">${s.note}</div>
+              </div>
+            </label>
+            <div class="icon-row">
+              ${ICON_NAMES.map(n => `<div>${s.set[n]}<div class="iname">${n}</div></div>`).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderVoices() {
+        $('voice-grid').innerHTML = VOICES.map(v => `
+          <label class="opt ${state.voice === v.id ? 'selected' : ''}">
+            <input type="radio" name="voice" value="${v.id}" ${state.voice === v.id ? 'checked' : ''} />
+            <div class="opt-meta">
+              <div class="opt-name">${v.name}${recTag(v.recommended)}</div>
+              <div class="opt-note">${v.note}</div>
+            </div>
+          </label>
+        `).join('');
+        const v = VOICES.find(x => x.id === state.voice);
+        $('voice-samples').innerHTML = `
+          <div class="voice-card"><div class="ctx">Daily-return greeting</div>${v.copy.greeting || '<i>(silent)</i>'}</div>
+          <div class="voice-card"><div class="ctx">Clear (success)</div>${v.copy.success}</div>
+          <div class="voice-card"><div class="ctx">Near-miss</div>${v.copy.nearmiss}</div>
+          <div class="voice-card"><div class="ctx">Locked content</div>${v.copy.locked}</div>
+          <div class="voice-card"><div class="ctx">Paywall</div>${v.copy.paywall}</div>
+        `;
+      }
+
+      function renderGlossary() {
+        $('glossary-table').innerHTML = GLOSSARY.map(g => `
+          <tr>
+            <td>${g.label}</td>
+            <td><select data-glossary="${g.id}">
+              ${g.options.map(o => `<option value="${o}" ${state.glossary[g.id] === o ? 'selected' : ''}>${o}</option>`).join('')}
+            </select></td>
+          </tr>
+        `).join('');
+        $('gloss-preview').innerHTML = `
+          Drop a <b>${state.glossary.dollop}</b> with the
+          <b>${state.glossary.tool}</b>, then watch the
+          <b>${state.glossary.swatch}</b> ${state.glossary.lockin}.
+          ${state.glossary.clear === 'clear' ? 'Three clears' : 'Three ' + state.glossary.clear + 's'} on this
+          <b>${state.glossary.chapter}</b> opens the next on
+          <b>${state.glossary.spine}</b>.
+        `;
+      }
+
+      function applyState() {
+        const root = document.documentElement.style;
+        const p = PALETTES.find(x => x.id === state.palette);
+        root.setProperty('--u-ink', p.ink);
+        root.setProperty('--u-ink-soft', p.inkSoft);
+        root.setProperty('--u-ink-quiet', p.inkQuiet);
+        root.setProperty('--u-paper', p.paper);
+        root.setProperty('--u-paper-warm', p.paperWarm);
+        root.setProperty('--u-accent', p.accent);
+        root.setProperty('--u-accent-deep', p.accentDeep);
+        root.setProperty('--u-warm', p.warm);
+        root.setProperty('--u-line', p.line);
+        root.setProperty('--u-line-soft', p.lineSoft);
+
+        const t = TYPE_STACKS.find(x => x.id === state.type);
+        root.setProperty('--u-display', t.display);
+        root.setProperty('--u-body', t.body);
+        root.setProperty('--u-num', t.num);
+        root.setProperty('--u-num-features', t.numFeatures);
+        root.setProperty('--u-display-weight', t.weight);
+
+        const s = SPACINGS.find(x => x.id === state.space);
+        root.setProperty('--u-space-1', s.s1 + 'px');
+        root.setProperty('--u-space-2', s.s2 + 'px');
+        root.setProperty('--u-space-3', s.s3 + 'px');
+        root.setProperty('--u-space-4', s.s4 + 'px');
+        root.setProperty('--u-space-5', s.s5 + 'px');
+        root.setProperty('--u-space-6', s.s6 + 'px');
+
+        const phone = $('phone');
+        MOTIFS.forEach(m => phone.classList.toggle(m.cls, state.motifs.has(m.id)));
+
+        const v = VOICES.find(x => x.id === state.voice);
+        $('p-heading').textContent = v.copy.heading;
+        $('p-greeting').textContent = v.copy.greeting;
+        $('p-copy-ctx').textContent = v.copy.ctx || 'Hint';
+        $('p-copy-body').textContent = v.copy.nearmiss;
+
+        $('pig1').style.background = p.accent;
+        $('pig2').style.background = p.paperWarm;
+        $('pig2').style.border = '1px solid ' + p.line;
+        $('pig3').style.background = p.inkQuiet;
+
+        renderExport();
+      }
+
+      function renderExport() {
+        const p = PALETTES.find(x => x.id === state.palette);
+        const t = TYPE_STACKS.find(x => x.id === state.type);
+        const s = SPACINGS.find(x => x.id === state.space);
+        const v = VOICES.find(x => x.id === state.voice);
+        const i = ICON_STYLES.find(x => x.id === state.icon);
+        const m = MOTIFS.filter(x => state.motifs.has(x.id));
+        const lines = [
+          '# Ultramarine — design picks', '',
+          '## Palette',
+          `- ${p.name} (\`${p.id}\`)`,
+          `- ink ${p.ink}, ink-soft ${p.inkSoft}, ink-quiet ${p.inkQuiet}`,
+          `- paper ${p.paper}, paper-warm ${p.paperWarm}`,
+          `- accent ${p.accent}, accent-deep ${p.accentDeep}, warm ${p.warm}`,
+          `- line ${p.line}, line-soft ${p.lineSoft}`, '',
+          '## Typography',
+          `- ${t.name} (\`${t.id}\`)`,
+          `- display: ${t.display}`,
+          `- body: ${t.body}`,
+          `- numerals: ${t.num} · ${t.numFeatures}`,
+          `- display weight: ${t.weight}`, '',
+          '## Spacing',
+          `- ${s.name} (\`${s.id}\`): ${s.s1}/${s.s2}/${s.s3}/${s.s4}/${s.s5}/${s.s6}`, '',
+          '## Motifs',
+          ...m.map(x => `- ${x.name} (\`${x.id}\`)`), '',
+          '## Iconography',
+          `- ${i.name} (\`${i.id}\`)`, '',
+          '## Voice',
+          `- ${v.name} (\`${v.id}\`)`,
+          `  - greeting: "${v.copy.greeting}"`,
+          `  - success: "${v.copy.success}"`,
+          `  - near-miss: "${v.copy.nearmiss}"`,
+          `  - locked: "${v.copy.locked}"`,
+          `  - paywall: "${v.copy.paywall}"`, '',
+          '## Glossary',
+          ...GLOSSARY.map(g => `- ${g.label}: **${state.glossary[g.id]}**`),
+        ];
+
+        // Append any non-empty comments
+        const commentLabels = {
+          palette: 'Palette', type: 'Typography', space: 'Spacing',
+          motifs: 'Motifs', icons: 'Iconography', voice: 'Voice',
+          glossary: 'Glossary', freeform: 'Freeform',
+        };
+        const hasComments = Object.values(state.comments).some(c => c && c.trim());
+        if (hasComments) {
+          lines.push('', '## Dania\'s notes');
+          for (const k of Object.keys(commentLabels)) {
+            const c = (state.comments[k] || '').trim();
+            if (c) lines.push('', `### ${commentLabels[k]}`, c);
+          }
+        }
+
+        $('export').value = lines.join('\n');
+      }
+
+      document.body.addEventListener('change', (e) => {
+        const t = e.target;
+        if (t.name === 'palette') { state.palette = t.value; renderPalettes(); }
+        else if (t.name === 'type') { state.type = t.value; renderTypes(); }
+        else if (t.name === 'space') { state.space = t.value; renderSpaces(); }
+        else if (t.type === 'checkbox' && t.closest('.motif-opt')) {
+          if (t.checked) state.motifs.add(t.value); else state.motifs.delete(t.value);
+          renderMotifs();
+        }
+        else if (t.name === 'icon') { state.icon = t.value; renderIcons(); }
+        else if (t.name === 'voice') { state.voice = t.value; renderVoices(); }
+        else if (t.matches('select[data-glossary]')) {
+          state.glossary[t.dataset.glossary] = t.value;
+          renderGlossary();
+        }
+        applyState();
+      });
+
+      // Live-capture comments on every keystroke
+      document.body.addEventListener('input', (e) => {
+        const t = e.target;
+        if (t.matches('textarea[data-comment]')) {
+          state.comments[t.dataset.comment] = t.value;
+          renderExport();
+        }
+      });
+
+      $('copy-btn').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText($('export').value);
+          $('copy-btn').textContent = 'Copied — paste back to Claude';
+          setTimeout(() => ($('copy-btn').textContent = 'Copy to clipboard'), 2500);
+        } catch (err) {
+          $('export').select(); document.execCommand('copy');
+        }
+      });
+
+      renderPalettes();
+      renderTypes();
+      renderSpaces();
+      renderMotifs();
+      renderIcons();
+      renderVoices();
+      renderGlossary();
+      applyState();
+    </script>
+  </body>
+</html>

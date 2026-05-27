@@ -111,7 +111,7 @@ Build cost 3/5 because it requires a save-state layer in `game-shell` that doesn
 3. **Chroma / saturation** — match how intense vs muted a color is, holding hue and value constant. Taught by the **Chroma Meter** (idea 1b below).
 4. **Multi-axis** — match all three at once. The full Tuner (idea 1).
 5. **Constraint mode (no black)** — mix any target without using black. Forces the player to learn how complementary pigments dull each other. The **Constraint hard mode** modifier (idea 3a below).
-6. **Constraint mode (no black, no white)** — hardest tier. Forces the player to learn how unmixed pigments themselves carry value and chroma.
+6. _(No-white constraint dropped 2026-05-22 per Dania's call. The no-black mode alone carries the constraint tier — doubling it was overkill.)_
 
 Progression's job is to wrap this spine in a habit-forming surface. The wrapping itself (Duolingo skill tree? Headspace chapters? Procreate palette collection?) is the open design question. The spine is fixed.
 
@@ -153,7 +153,7 @@ Build cost is 4 (not 5) because the chroma axis needs careful target generation 
 
 ---
 
-### 3a. Constraint hard mode — mix without black (and optionally without white)
+### 3a. Constraint hard mode — mix without black
 
 > A **modifier** applicable to any mixing mode. At the easy setting, black is removed from the available pigments; the player must dull complementary pigments against each other to reach low-chroma neutrals. At the hardest setting, white is also removed; the player must lighten with unmixed pale pigments or by pure dilution.
 
@@ -170,6 +170,36 @@ This is **not** a standalone mode. It is a _modifier_ that any mixing mode (Tune
 Build cost is 4 (not 5) because the unlock logic and dock-filtering plumbing exist as part of any progression layer; the only mode-specific work is verifying each level's target set is _reachable_ without the disallowed pigment(s) — a one-time engine check per level.
 
 This is the top of the [learning spine](#3-progression--mode-tree--build-to-harder-challenges). A player who clears multi-axis matching graduates to constraint mode and learns the part of color mixing that books cannot teach.
+
+---
+
+### 3b. Photo Match — game mode in parallel development
+
+> Snap or import a photo of a scene. The app reduces it to ~5 anchor colors. The player mixes each one in turn using their current pigment set. Output: a saved "painting palette" (a swatch set keyed to that photo) that the player can use as a recipe map when painting the actual scene on canvas.
+
+| Value fit | Addictive pull | ASMR coherence | Build cost (inv.) |
+| --------- | -------------- | -------------- | ----------------- |
+| 5         | 4              | 4              | 2                 |
+
+**Call: 🟢 Build (in a parallel branch under feature flag `photoMatch`).**
+
+This is the killer feature for working painters and one of the strongest Studio Pass anchors. Dania is developing it on a sibling branch; the main progression branch only stubs it (a "soon" entry in the hamburger and a "My Paintings" row in My Studio that fills in once the feature ships).
+
+The hard part is the reverse mapping — turning extracted Lab colors back into mixable recipes using only the player's current pigment set. Engine work, not UI work.
+
+---
+
+### 3c. Personalized Studio — plants, tea, brushes in water
+
+> The My Studio surface is the player's home in the app. It should be customizable in subtle, cozy ways: a small plant in the corner, a cup of tea, brushes resting in a jar of water. None of them functional — they're just the apartment around the work. Earned over time (one new item per N weeks of play) or available as cosmetic IAP.
+
+| Value fit | Addictive pull | ASMR coherence | Build cost (inv.) |
+| --------- | -------------- | -------------- | ----------------- |
+| 4         | 4              | 5              | 4                 |
+
+**Call: 🟡 Build behind feature flag `personalizedStudio`.** v1 ships the clean My Studio surface. The cozy variant lives behind a flag until the items themselves are designed. Eventual loose-IAP candidate inside Studio Pass — or a Forest-style earn-them-by-playing system.
+
+The flag exists so the cozy version can be turned on for user-testing without a code rebuild. Order of operations: ship clean first, design the items, flip the flag.
 
 ---
 

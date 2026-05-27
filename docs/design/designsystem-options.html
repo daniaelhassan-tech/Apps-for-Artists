@@ -1,0 +1,1172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ultramarine — Design System Options</title>
+    <style>
+      :root {
+        --paper: #f4efe4;
+        --paper-warm: #ebe3d3;
+        --ink: #1f1f1d;
+        --ink-soft: #555149;
+        --ink-quiet: #8a8579;
+        --ultramarine: #1b4fb4;
+        --ultramarine-deep: #142f78;
+        --sienna: #b66439;
+        --line: #d8cfbe;
+        --line-soft: #e6dfd0;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+        font-size: 17px;
+        line-height: 1.55;
+        color: var(--ink);
+        background: var(--paper);
+        padding: 64px 32px 96px;
+      }
+      .page {
+        max-width: 980px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 44px;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        margin: 0 0 8px;
+        font-weight: 600;
+      }
+      h2 {
+        font-size: 28px;
+        line-height: 1.2;
+        margin: 64px 0 8px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        border-top: 1px solid var(--line);
+        padding-top: 40px;
+      }
+      h3 {
+        font-size: 20px;
+        line-height: 1.3;
+        margin: 32px 0 12px;
+        font-weight: 600;
+      }
+      h2:first-of-type {
+        border-top: none;
+        padding-top: 0;
+      }
+      .lede {
+        font-size: 19px;
+        color: var(--ink-soft);
+        max-width: 64ch;
+        margin: 0 0 8px;
+      }
+      .meta {
+        font-size: 14px;
+        color: var(--ink-quiet);
+        font-style: italic;
+        margin-bottom: 32px;
+      }
+      p {
+        margin: 8px 0 16px;
+        max-width: 70ch;
+      }
+      .quiet {
+        color: var(--ink-soft);
+      }
+      ul,
+      ol {
+        max-width: 70ch;
+      }
+      code {
+        font-family: 'SF Mono', ui-monospace, Menlo, monospace;
+        font-size: 0.92em;
+        background: var(--paper-warm);
+        padding: 1px 5px;
+        border-radius: 3px;
+      }
+
+      /* Decision callout */
+      .call {
+        background: var(--paper-warm);
+        border-left: 3px solid var(--ultramarine);
+        padding: 14px 18px;
+        margin: 20px 0;
+        font-size: 16px;
+      }
+      .call b {
+        color: var(--ultramarine-deep);
+      }
+
+      /* Option card */
+      .option {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 24px;
+        margin: 16px 0;
+        background: #fbf8f0;
+      }
+      .option .label {
+        display: inline-block;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-weight: 600;
+        color: var(--ink-quiet);
+        margin-bottom: 6px;
+      }
+      .option h4 {
+        font-size: 19px;
+        margin: 0 0 6px;
+        font-weight: 600;
+      }
+      .annotate {
+        font-size: 15px;
+        color: var(--ink-soft);
+        margin: 10px 0 0;
+      }
+
+      /* Palette swatches */
+      .swatch-row {
+        display: flex;
+        gap: 0;
+        margin: 14px 0 4px;
+        border-radius: 8px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+      }
+      .swatch {
+        flex: 1;
+        min-height: 100px;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        padding: 12px;
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .swatch .name {
+        opacity: 0.85;
+      }
+      .swatch .hex {
+        font-family: 'SF Mono', ui-monospace, monospace;
+        opacity: 0.7;
+        margin-top: 2px;
+      }
+
+      /* Typography demo */
+      .type-demo {
+        padding: 20px 0 8px;
+      }
+      .type-demo .display {
+        font-size: 36px;
+        line-height: 1.1;
+        margin: 0 0 8px;
+      }
+      .type-demo .body {
+        font-size: 17px;
+        line-height: 1.55;
+        max-width: 56ch;
+        margin: 0 0 10px;
+      }
+      .type-demo .numerals {
+        font-feature-settings: 'tnum';
+        font-size: 22px;
+        letter-spacing: 0.02em;
+      }
+
+      /* Spacing demo */
+      .spacing-row {
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+        margin: 14px 0 4px;
+      }
+      .spacing-row > div {
+        background: var(--ultramarine);
+        opacity: 0.85;
+        color: white;
+        font-size: 11px;
+        font-family: monospace;
+        padding: 4px 6px;
+        border-radius: 3px;
+        text-align: center;
+        min-width: 36px;
+      }
+
+      /* Motif demos */
+      .motif-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+        margin-top: 12px;
+      }
+      .motif {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 16px;
+        background: #fbf8f0;
+      }
+      .motif .demo {
+        min-height: 80px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 10px 0;
+      }
+      .motif .caption {
+        font-size: 13px;
+        color: var(--ink-soft);
+        font-style: italic;
+      }
+      .motif h5 {
+        font-size: 15px;
+        margin: 0 0 4px;
+        font-weight: 600;
+      }
+
+      /* Specific motif components */
+      .brushstroke-border {
+        padding: 14px 22px;
+        position: relative;
+        background: var(--paper);
+        font-weight: 500;
+        color: var(--ultramarine-deep);
+      }
+      .brushstroke-border::before,
+      .brushstroke-border::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          var(--ultramarine) 12%,
+          var(--ultramarine-deep) 50%,
+          var(--ultramarine) 88%,
+          transparent 100%
+        );
+        border-radius: 3px;
+      }
+      .brushstroke-border::before {
+        top: 0;
+      }
+      .brushstroke-border::after {
+        bottom: 0;
+      }
+
+      .dollop {
+        width: 64px;
+        height: 64px;
+        background: var(--ultramarine);
+        border-radius: 60% 40% 55% 45% / 50% 60% 40% 50%;
+        position: relative;
+      }
+      .dollop::after {
+        content: '';
+        position: absolute;
+        inset: 8px 10px 12px 8px;
+        background: var(--ultramarine-deep);
+        border-radius: 55% 45% 60% 40% / 45% 55% 50% 50%;
+        opacity: 0.4;
+      }
+
+      .palette-knife-icon {
+        font-size: 14px;
+        color: var(--ink-soft);
+      }
+      .palette-knife-svg {
+        width: 56px;
+        height: 56px;
+      }
+
+      .swatch-card {
+        width: 80px;
+        height: 100px;
+        background: var(--ultramarine);
+        border-radius: 4px;
+        position: relative;
+        box-shadow: 0 1px 0 var(--paper-warm),
+          0 8px 0 -4px var(--ultramarine-deep);
+      }
+      .swatch-card::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: radial-gradient(
+          rgba(255, 255, 255, 0.03) 1px,
+          transparent 1px
+        );
+        background-size: 4px 4px;
+      }
+      .swatch-card .label {
+        position: absolute;
+        bottom: 6px;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font-size: 10px;
+        color: rgba(255, 255, 255, 0.85);
+        font-family: 'SF Mono', monospace;
+      }
+
+      .paper-grain {
+        background: var(--paper);
+        background-image: radial-gradient(
+            rgba(31, 31, 29, 0.06) 1px,
+            transparent 1px
+          ),
+          radial-gradient(rgba(31, 31, 29, 0.04) 1px, transparent 1px);
+        background-position: 0 0, 7px 11px;
+        background-size: 13px 13px, 17px 17px;
+        padding: 24px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+      }
+
+      .hand-numeral {
+        font-family: 'Marker Felt', 'Comic Sans MS', cursive;
+        font-size: 36px;
+        font-weight: 700;
+        color: var(--ultramarine-deep);
+      }
+
+      .margin-sketch {
+        position: relative;
+        padding: 16px 20px;
+        background: var(--paper);
+        border-radius: 6px;
+        max-width: 320px;
+      }
+      .margin-sketch .pin {
+        position: absolute;
+        right: -6px;
+        top: 12px;
+        font-size: 11px;
+        color: var(--sienna);
+        font-style: italic;
+        background: var(--paper);
+        padding: 2px 6px;
+        white-space: nowrap;
+        font-family: 'Marker Felt', 'Comic Sans MS', cursive;
+      }
+
+      /* Copy register samples */
+      .copy-card {
+        background: var(--paper-warm);
+        padding: 14px 18px;
+        border-radius: 6px;
+        font-size: 16px;
+        margin: 6px 0;
+      }
+      .copy-card .ctx {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--ink-quiet);
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+
+      /* Glossary */
+      table.glossary {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 12px 0;
+        font-size: 15px;
+      }
+      table.glossary th {
+        text-align: left;
+        font-weight: 600;
+        color: var(--ink-quiet);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      table.glossary td {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line-soft);
+        vertical-align: top;
+      }
+      table.glossary td:first-child {
+        font-weight: 600;
+      }
+      table.glossary code {
+        font-size: 0.88em;
+      }
+
+      /* Icon row */
+      .icon-row {
+        display: flex;
+        gap: 16px;
+        margin: 14px 0 6px;
+        flex-wrap: wrap;
+      }
+      .icon-row svg {
+        width: 36px;
+        height: 36px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <h1>Ultramarine — Design System Options</h1>
+      <p class="lede">
+        A decision-support page, not a spec. Each section presents 2–4
+        candidates side by side. Pick one per section; the picks become the
+        locked <code>designsystem.md</code>.
+      </p>
+      <p class="meta">
+        Phase B1 of <code>docs/plans/game-progression-goal.md</code>. Generated
+        2026-05-20 from the [Phase A reference scan](progression-research/01-reference-scan.md).
+      </p>
+
+      <div class="call">
+        <b>How to use this page.</b> Read each section. In each, the option I'd
+        pick if I had to ship today is marked <b>Pick</b>. You'll notice I lean
+        toward restraint in every section — Ultramarine's whitespace is calm
+        craft, not Candy-Crush-with-paint. Reject my picks freely. Once you've
+        picked, I write <code>designsystem.md</code> and every later phase
+        cites it.
+      </div>
+
+      <!-- ============ PALETTE ============ -->
+      <h2>1. Palette</h2>
+      <p>
+        Three candidate palettes. Each anchors on a blue (the app is called
+        Ultramarine; the blue does the introducing). They differ in
+        <em>mood</em>: how dressed-up the app reads.
+      </p>
+
+      <div class="option">
+        <span class="label">Option A — Pick</span>
+        <h4>Sketchbook Gallery</h4>
+        <div class="swatch-row">
+          <div class="swatch" style="background: #1b4fb4; color: white">
+            <span class="name">Ultramarine (ink)</span>
+            <span class="hex">#1B4FB4</span>
+          </div>
+          <div class="swatch" style="background: #142f78; color: white">
+            <span class="name">Deep ultramarine</span>
+            <span class="hex">#142F78</span>
+          </div>
+          <div class="swatch" style="background: #f4efe4; color: #1f1f1d">
+            <span class="name">Paper (warm cream)</span>
+            <span class="hex">#F4EFE4</span>
+          </div>
+          <div class="swatch" style="background: #ebe3d3; color: #1f1f1d">
+            <span class="name">Paper aged</span>
+            <span class="hex">#EBE3D3</span>
+          </div>
+          <div class="swatch" style="background: #b66439; color: white">
+            <span class="name">Sienna (accent)</span>
+            <span class="hex">#B66439</span>
+          </div>
+          <div class="swatch" style="background: #555149; color: white">
+            <span class="name">Graphite</span>
+            <span class="hex">#555149</span>
+          </div>
+        </div>
+        <p class="annotate">
+          A gallery-on-warm-paper feel. Ultramarine carries identity; sienna is
+          a single warm accent used for "your action mattered" moments (a
+          completed swatch, a level-clear). Graphite is the body-text grey.
+          Restrained and adult — reads as a tool for serious people. The page
+          you're reading is this palette.
+        </p>
+      </div>
+
+      <div class="option">
+        <span class="label">Option B</span>
+        <h4>Ceramic Studio</h4>
+        <div class="swatch-row">
+          <div class="swatch" style="background: #4c7eb8; color: white">
+            <span class="name">Slip blue</span>
+            <span class="hex">#4C7EB8</span>
+          </div>
+          <div class="swatch" style="background: #2f4d75; color: white">
+            <span class="name">Stoneware</span>
+            <span class="hex">#2F4D75</span>
+          </div>
+          <div class="swatch" style="background: #f1ece0; color: #1f1f1d">
+            <span class="name">Bisque</span>
+            <span class="hex">#F1ECE0</span>
+          </div>
+          <div class="swatch" style="background: #d8cebd; color: #1f1f1d">
+            <span class="name">Clay</span>
+            <span class="hex">#D8CEBD</span>
+          </div>
+          <div class="swatch" style="background: #a83b2c; color: white">
+            <span class="name">Brick (accent)</span>
+            <span class="hex">#A83B2C</span>
+          </div>
+          <div class="swatch" style="background: #4a443a; color: white">
+            <span class="name">Earth grey</span>
+            <span class="hex">#4A443A</span>
+          </div>
+        </div>
+        <p class="annotate">
+          Earthier, hand-built, slightly less precious than Sketchbook Gallery.
+          The blue is softer (less saturated) and the accent is more
+          terracotta-clay than warm sienna. Reads as a craft-shop, not a
+          museum. Risk: the softer blue undersells the app's name.
+        </p>
+      </div>
+
+      <div class="option">
+        <span class="label">Option C</span>
+        <h4>Indigo Dusk</h4>
+        <div class="swatch-row">
+          <div class="swatch" style="background: #1c3a8c; color: white">
+            <span class="name">Indigo</span>
+            <span class="hex">#1C3A8C</span>
+          </div>
+          <div class="swatch" style="background: #0e1d4d; color: white">
+            <span class="name">Night</span>
+            <span class="hex">#0E1D4D</span>
+          </div>
+          <div class="swatch" style="background: #f6efde; color: #1f1f1d">
+            <span class="name">Candlepaper</span>
+            <span class="hex">#F6EFDE</span>
+          </div>
+          <div class="swatch" style="background: #efe3c3; color: #1f1f1d">
+            <span class="name">Lamp</span>
+            <span class="hex">#EFE3C3</span>
+          </div>
+          <div class="swatch" style="background: #d29130; color: #1f1f1d">
+            <span class="name">Saffron (accent)</span>
+            <span class="hex">#D29130</span>
+          </div>
+          <div class="swatch" style="background: #3a3527; color: white">
+            <span class="name">Walnut</span>
+            <span class="hex">#3A3527</span>
+          </div>
+        </div>
+        <p class="annotate">
+          Higher contrast, more dramatic. Reads as evening / nocturne / oil
+          painting. Saffron as the accent pops more than sienna or brick. Risk:
+          tips into "moody" instead of "calm." Best if the app later adds a
+          dark-mode variant that wants real contrast headroom.
+        </p>
+      </div>
+
+      <!-- ============ TYPOGRAPHY ============ -->
+      <h2>2. Typography</h2>
+      <p>
+        Three stacks. All three keep system-sans as the fallback so the
+        first paint always works. They differ in the display face — that's
+        what gives the app a voice.
+      </p>
+
+      <div class="option">
+        <span class="label">Option A — Pick</span>
+        <h4>Newsprint Quiet</h4>
+        <p class="quiet" style="font-size: 14px; margin-top: 4px">
+          Display: <code>Source Serif Pro</code> / <code>Charter</code> ·
+          Body: <code>Inter</code> · Numerals: <code>Inter Tabular</code>
+        </p>
+        <div
+          class="type-demo"
+          style="
+            font-family: Georgia, 'Source Serif Pro', 'Times New Roman', serif;
+          "
+        >
+          <p class="display" style="font-weight: 700; letter-spacing: -0.01em">
+            Mix the brightness of this blue.
+          </p>
+        </div>
+        <div class="type-demo" style="font-family: 'Inter', system-ui, sans-serif">
+          <p class="body">
+            A touch of Phthalo Blue and a hint of Titanium White would warm it
+            a little. The chroma is already close; you're a half-step off on
+            value.
+          </p>
+          <p class="numerals">
+            <span>ΔE 2.4</span> · <span>3 / 5 cleared</span> ·
+            <span>L 78 · C 14 · h 247°</span>
+          </p>
+        </div>
+        <p class="annotate">
+          Serif headlines + clean sans body + tabular numerals for in-game
+          readouts. Reads as <em>editorial, considered</em> — a magazine about
+          paint, not a game UI. Numerals are tabular so values don't dance as
+          they change. Lowest novelty cost.
+        </p>
+      </div>
+
+      <div class="option">
+        <span class="label">Option B</span>
+        <h4>Sketchbook Margin</h4>
+        <p class="quiet" style="font-size: 14px; margin-top: 4px">
+          Display: <code>Caveat</code> / <code>Architects Daughter</code> ·
+          Body: <code>Lora</code> · Numerals: <code>JetBrains Mono</code>
+        </p>
+        <div
+          class="type-demo"
+          style="font-family: 'Marker Felt', 'Caveat', cursive"
+        >
+          <p
+            class="display"
+            style="font-weight: 600; letter-spacing: 0; transform: rotate(-0.5deg); display: inline-block"
+          >
+            Mix the brightness of this blue.
+          </p>
+        </div>
+        <div class="type-demo" style="font-family: Georgia, 'Lora', serif">
+          <p class="body" style="font-style: italic; font-weight: 400">
+            A touch of Phthalo Blue and a hint of Titanium White would warm it
+            a little. The chroma is already close; you're a half-step off on
+            value.
+          </p>
+          <p
+            class="numerals"
+            style="
+              font-family: 'SF Mono', 'JetBrains Mono', monospace;
+              font-style: normal;
+            "
+          >
+            ΔE 2.4 · 3 / 5 cleared · L 78 · C 14 · h 247°
+          </p>
+        </div>
+        <p class="annotate">
+          Handwritten display, serif body in italic, mono numerals. Reads as
+          <em>personal sketchbook</em> — like reading someone's margin notes.
+          Risk: hand-lettered display fonts age quickly and many look childish
+          at body weights; needs careful pick (Caveat / Architects Daughter
+          are safer than Comic Neue / Patrick Hand).
+        </p>
+      </div>
+
+      <div class="option">
+        <span class="label">Option C</span>
+        <h4>Gallery Placard</h4>
+        <p class="quiet" style="font-size: 14px; margin-top: 4px">
+          Display: <code>Playfair Display</code> / <code>Domine</code> · Body:
+          <code>Inter</code> · Numerals: <code>Inter Tabular</code>
+        </p>
+        <div
+          class="type-demo"
+          style="
+            font-family: 'Playfair Display', 'Domine', Georgia, serif;
+          "
+        >
+          <p class="display" style="font-weight: 500; letter-spacing: -0.005em">
+            Mix the brightness of this blue.
+          </p>
+        </div>
+        <div class="type-demo" style="font-family: Inter, system-ui, sans-serif">
+          <p class="body">
+            A touch of Phthalo Blue and a hint of Titanium White would warm it
+            a little. The chroma is already close; you're a half-step off on
+            value.
+          </p>
+          <p class="numerals">
+            <span>ΔE 2.4</span> · <span>3 / 5 cleared</span> ·
+            <span>L 78 · C 14 · h 247°</span>
+          </p>
+        </div>
+        <p class="annotate">
+          High-contrast modern serif (Didone-family) display + clean sans
+          body. Reads as <em>gallery placard</em> — quiet authority, art-on-
+          a-wall. Risk: Playfair / Didone faces can read fussy on a phone at
+          headline weights; needs disciplined pairing with whitespace.
+        </p>
+      </div>
+
+      <!-- ============ SPACING ============ -->
+      <h2>3. Spacing scale</h2>
+      <p>
+        Two scales. The page you're reading uses the Generous scale. The
+        Tighter scale would close roughly 25 % of the whitespace.
+      </p>
+
+      <div class="option">
+        <span class="label">Option A — Pick</span>
+        <h4>Generous</h4>
+        <p class="quiet" style="font-size: 14px; margin-top: 0">
+          <code>4 · 8 · 16 · 24 · 40 · 64</code> px
+        </p>
+        <div class="spacing-row">
+          <div style="height: 4px">4</div>
+          <div style="height: 8px">8</div>
+          <div style="height: 16px">16</div>
+          <div style="height: 24px">24</div>
+          <div style="height: 40px">40</div>
+          <div style="height: 64px">64</div>
+        </div>
+        <p class="annotate">
+          More breathing room. Suits the "calm" register — the eye gets to
+          rest between elements. Costs vertical screen real estate; on a 6"
+          phone you'll fit 2–3 fewer rows of content per screen than the
+          Tighter scale.
+        </p>
+      </div>
+
+      <div class="option">
+        <span class="label">Option B</span>
+        <h4>Tighter</h4>
+        <p class="quiet" style="font-size: 14px; margin-top: 0">
+          <code>4 · 8 · 12 · 20 · 32</code> px
+        </p>
+        <div class="spacing-row">
+          <div style="height: 4px">4</div>
+          <div style="height: 8px">8</div>
+          <div style="height: 12px">12</div>
+          <div style="height: 20px">20</div>
+          <div style="height: 32px">32</div>
+        </div>
+        <p class="annotate">
+          Denser. More "tool" feel — closer to a tuner or DAW. Useful if the
+          in-game HUD needs to show value/hue/chroma deltas + recipe + dock
+          all at once without scroll. Worth choosing if mocks later show the
+          Generous scale forcing scroll-to-see.
+        </p>
+      </div>
+
+      <!-- ============ MOTIFS ============ -->
+      <h2>4. Motif inventory</h2>
+      <p>
+        Recurring visual elements that say "this is Ultramarine." Six
+        candidates; pick 3–5 to make canonical. The rest get retired so the
+        language stays tight.
+      </p>
+
+      <div class="motif-grid">
+        <div class="motif">
+          <h5>1. Brushstroke borders <span class="quiet">— Pick</span></h5>
+          <div class="demo">
+            <div class="brushstroke-border">A painted divider</div>
+          </div>
+          <p class="caption">
+            Section dividers and selected-state outlines drawn as a soft
+            painted band rather than a 1 px rule. Signals "this is about
+            paint" without saying so.
+          </p>
+        </div>
+
+        <div class="motif">
+          <h5>2. Dollop UI shapes <span class="quiet">— Pick</span></h5>
+          <div class="demo"><div class="dollop"></div></div>
+          <p class="caption">
+            Asymmetric blob shapes for tappable pigment chips and saved
+            swatches — never perfect circles. The asymmetry is the signal that
+            this is matter, not abstraction.
+          </p>
+        </div>
+
+        <div class="motif">
+          <h5>3. Palette-knife icon</h5>
+          <div class="demo">
+            <svg
+              class="palette-knife-svg"
+              viewBox="0 0 60 60"
+              fill="none"
+              stroke="#142F78"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M10 50 L24 36" />
+              <path
+                d="M22 38 Q28 22 44 14 L48 18 Q40 30 26 34 Z"
+                fill="#1B4FB4"
+                fill-opacity="0.18"
+              />
+            </svg>
+          </div>
+          <p class="caption">
+            The tool icon for "mix" / "knead." Used sparingly — a logo and the
+            mix button, nowhere else. Easy to over-use; resist.
+          </p>
+        </div>
+
+        <div class="motif">
+          <h5>4. Swatch cards <span class="quiet">— Pick</span></h5>
+          <div class="demo"><div class="swatch-card"><span class="label">#1B4FB4</span></div></div>
+          <p class="caption">
+            Saved colors render as small paper-card swatches with a soft
+            shadow-as-stacked-paper effect. The artifact a player builds over
+            time. Tappable; long-press reveals recipe.
+          </p>
+        </div>
+
+        <div class="motif">
+          <h5>5. Hand-lettered numerals</h5>
+          <div class="demo">
+            <span class="hand-numeral">ΔE&nbsp;2.4</span>
+          </div>
+          <p class="caption">
+            Score readouts in a handwritten face. Adds warmth. Risk: numbers
+            need to be scannable and hand-lettering hurts that at small
+            sizes. Worth using on celebration moments, not on the live HUD.
+          </p>
+        </div>
+
+        <div class="motif">
+          <h5>6. Margin sketches <span class="quiet">— Pick</span></h5>
+          <div class="demo">
+            <div class="margin-sketch">
+              The mix is almost there.
+              <span class="pin">↗ a touch warmer</span>
+            </div>
+          </div>
+          <p class="caption">
+            Inline hint copy as a tiny annotated arrow off to the side, the
+            way a painter leaves a note in the margin of a sketch. Reads as
+            "an experienced person is gently helping," not "the app is
+            scolding you."
+          </p>
+        </div>
+      </div>
+
+      <!-- ============ ICONOGRAPHY ============ -->
+      <h2>5. Iconography</h2>
+      <p>
+        Two stylistic choices for the icon set.
+      </p>
+
+      <div class="option">
+        <span class="label">Option A — Pick</span>
+        <h4>Hand-drawn, even stroke</h4>
+        <div class="icon-row">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#1F1F1D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 16 L9 11" />
+            <path d="M8 12 Q11 5 18 3 L20 5 Q17 11 11 14 Z" />
+          </svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="#1F1F1D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="8" />
+            <path d="M12 6 L12 12 L16 14" />
+          </svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="#1F1F1D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 20 Q9 11 14 14 Q18 16 21 8" />
+            <circle cx="6" cy="18" r="1.3" fill="#1F1F1D" />
+            <circle cx="14" cy="14" r="1.3" fill="#1F1F1D" />
+          </svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="#1F1F1D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 7 H19 M5 12 H15 M5 17 H17" />
+          </svg>
+        </div>
+        <p class="annotate">
+          Open paths, generous stroke caps, single weight throughout. Reads as
+          drawn-by-someone-who-cares rather than asset-pack-default. Pairs
+          with serif display.
+        </p>
+      </div>
+
+      <div class="option">
+        <span class="label">Option B</span>
+        <h4>Crisp geometric, filled</h4>
+        <div class="icon-row">
+          <svg viewBox="0 0 24 24" fill="#1F1F1D">
+            <path d="M4 17 L9 12 L7 10 L2 15 Z" />
+            <path d="M9 12 L14 4 L20 4 L20 10 L12 15 Z" />
+          </svg>
+          <svg viewBox="0 0 24 24" fill="#1F1F1D">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7 L12 12 L16 14" stroke="#F4EFE4" stroke-width="2" stroke-linecap="round" fill="none" />
+          </svg>
+          <svg viewBox="0 0 24 24" fill="#1F1F1D">
+            <rect x="3" y="3" width="8" height="8" rx="1" />
+            <rect x="13" y="3" width="8" height="8" rx="1" />
+            <rect x="3" y="13" width="8" height="8" rx="1" />
+            <rect x="13" y="13" width="8" height="8" rx="1" />
+          </svg>
+          <svg viewBox="0 0 24 24" fill="#1F1F1D">
+            <rect x="3" y="6" width="18" height="2" rx="1" />
+            <rect x="3" y="11" width="14" height="2" rx="1" />
+            <rect x="3" y="16" width="16" height="2" rx="1" />
+          </svg>
+        </div>
+        <p class="annotate">
+          Filled, hard-edge, perfect corners. Reads as Lucide / Material
+          Design — clean and familiar, but generic. Faster to ship (any icon
+          library works) at the cost of identity.
+        </p>
+      </div>
+
+      <!-- ============ VOICE ============ -->
+      <h2>6. Voice &amp; tone</h2>
+      <p>
+        Three candidate copy registers, shown across the same five moments.
+        Same information; different person speaking. Pick one; rest are
+        rejected so the app sounds like one app.
+      </p>
+
+      <div class="option">
+        <span class="label">Option A — Pick</span>
+        <h4>Warm gallerist</h4>
+        <p class="annotate" style="margin-top: 0">
+          An experienced painter who is gently delighted you're trying. Praise
+          is soft and specific. Never exclaims. Uses "a touch" / "a little"
+          rather than absolute corrections.
+        </p>
+        <div class="copy-card">
+          <div class="ctx">Clear (success)</div>
+          That's a good match. The blue's settled.
+        </div>
+        <div class="copy-card">
+          <div class="ctx">Near-miss</div>
+          A touch warmer would land it.
+        </div>
+        <div class="copy-card">
+          <div class="ctx">Locked content</div>
+          Brightness first. Hue opens after a few clears here.
+        </div>
+        <div class="copy-card">
+          <div class="ctx">Paywall</div>
+          The Glaze chapter is part of Ultramarine Studio. Tap to see what's
+          in it.
+        </div>
+        <div class="copy-card">
+          <div class="ctx">Daily-return greeting</div>
+          Welcome back. There's a new target waiting.
+        </div>
+      </div>
+
+      <div class="option">
+        <span class="label">Option B</span>
+        <h4>Sketchbook margin</h4>
+        <p class="annotate" style="margin-top: 0">
+          More personal, slightly playful, occasionally winks at the player.
+          Reads as a friend who's been at this longer than you.
+        </p>
+        <div class="copy-card">
+          <div class="ctx">Clear (success)</div>
+          Nailed it. That one was sneaky.
+        </div>
+        <div class="copy-card">
+          <div class="ctx">Near-miss</div>
+          So close — try a hair more warm.
+        </div>
+        <div class="copy-card">
+          <div class="ctx">Locked content</div>
+          Hue's next. Get a couple more brightness clears under your belt
+          first.
+        </div>
+        <div class="copy-card">
+          <div class="ctx">Paywall</div>
+          Glaze chapter's behind the Studio pass — worth it if you're hooked.
+        </div>
+        <div class="copy-card">
+          <div class="ctx">Daily-return greeting</div>
+          Hey. New one for you today.
+        </div>
+      </div>
+
+      <div class="option">
+        <span class="label">Option C</span>
+        <h4>Museum placard</h4>
+        <p class="annotate" style="margin-top: 0">
+          Minimal, observational, declarative. No personality voice — the
+          numbers and the painting do the talking.
+        </p>
+        <div class="copy-card">
+          <div class="ctx">Clear (success)</div>
+          ΔE 2.1 · cleared.
+        </div>
+        <div class="copy-card">
+          <div class="ctx">Near-miss</div>
+          ΔE 6.4 · 4.0 cool of target.
+        </div>
+        <div class="copy-card">
+          <div class="ctx">Locked content</div>
+          Hue Tuner — unlocks after 3 clears in Brightness.
+        </div>
+        <div class="copy-card">
+          <div class="ctx">Paywall</div>
+          Glaze · Studio.
+        </div>
+        <div class="copy-card">
+          <div class="ctx">Daily-return greeting</div>
+          Today's target.
+        </div>
+      </div>
+
+      <!-- ============ GLOSSARY ============ -->
+      <h2>7. In-app noun &amp; verb glossary</h2>
+      <p>
+        Decide on the canonical word for each concept. Aliases get retired
+        so the app sounds like one app. The right word earns a small smile
+        on first read and remains unambiguous on the hundredth.
+      </p>
+      <table class="glossary">
+        <thead>
+          <tr>
+            <th style="width: 16%">Concept</th>
+            <th style="width: 22%">Pick (recommended)</th>
+            <th>Alternatives considered</th>
+            <th>Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>The tool you mix with</td>
+            <td><b>palette knife</b></td>
+            <td>knife, spatula</td>
+            <td>"Palette knife" is the painter's word; "knife" alone could be aggressive; "spatula" is kitchen.</td>
+          </tr>
+          <tr>
+            <td>One blob of paint</td>
+            <td><b>dollop</b></td>
+            <td>drop, blob, daub</td>
+            <td>"Dollop" is the only one with the right weight and motion. "Daub" is correct but reads stiff.</td>
+          </tr>
+          <tr>
+            <td>A saved color the player made</td>
+            <td><b>swatch</b></td>
+            <td>chip, tile, square</td>
+            <td>"Swatch" is the standard painter's term. "Chip" is hardware-store. Avoid.</td>
+          </tr>
+          <tr>
+            <td>One play of the mixing UI</td>
+            <td><b>round</b></td>
+            <td>attempt, try, set, sitting</td>
+            <td>"Round" works in present and past tense and across modes.</td>
+          </tr>
+          <tr>
+            <td>A run of consecutive rounds</td>
+            <td><b>session</b></td>
+            <td>visit, sitting</td>
+            <td>Use "session" only in analytics / settings; never to the player.</td>
+          </tr>
+          <tr>
+            <td>A teaching stage (Brightness, Hue, Chroma…)</td>
+            <td><b>chapter</b></td>
+            <td>level, lesson, study, exercise</td>
+            <td>"Chapter" is calmer than "level" and matches Headspace's register. "Level" reads gamier.</td>
+          </tr>
+          <tr>
+            <td>A single completed round at threshold</td>
+            <td><b>clear</b></td>
+            <td>solve, finish, land, match</td>
+            <td>"Clear" travels — "3 clears in Brightness" reads cleanly. "Land" is reserved for the lock-in moment.</td>
+          </tr>
+          <tr>
+            <td>When an axis meter crosses below threshold</td>
+            <td><b>lock-in</b></td>
+            <td>match, line up, hit, lock</td>
+            <td>"Lock-in" implies it sticks; "match" is for whole-color and is taken.</td>
+          </tr>
+          <tr>
+            <td>When the mix is far off</td>
+            <td><b>drift</b></td>
+            <td>miss, off, wrong</td>
+            <td>"Drift" is neutral and reusable ("you're drifting cool"); "miss" implies failure, "wrong" is harsh.</td>
+          </tr>
+          <tr>
+            <td>The artifact of saved swatches</td>
+            <td><b>collection</b></td>
+            <td>library, palette, book, set</td>
+            <td>"Collection" is owned-by-you. "Palette" is overloaded (already a tool surface).</td>
+          </tr>
+          <tr>
+            <td>The pedagogical sequence (value→hue→chroma→…)</td>
+            <td><b>the spine</b></td>
+            <td>ladder, path, course, curriculum</td>
+            <td>"Spine" is the project-internal term already in the plan; matches "backbone of how you learn." Reconsider if user-testing pushes back.</td>
+          </tr>
+          <tr>
+            <td>The mix verb</td>
+            <td><b>mix</b></td>
+            <td>knead, blend, work</td>
+            <td>"Mix" is canonical; reserve "knead" for the impasto / fully-mix vortex moment.</td>
+          </tr>
+          <tr>
+            <td>"Add this pigment" verb</td>
+            <td><b>add</b></td>
+            <td>drop, dollop (verb), tap</td>
+            <td>"Add a dollop of Cadmium Yellow" — verb is "add", noun is "dollop". Both can live.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- ============ STANDARD-MOMENT COPY TEMPLATES ============ -->
+      <h2>8. Standard-moment copy (will live in <code>designsystem.md</code>)</h2>
+      <p>
+        Five copy templates the app needs to be opinionated about. Below are
+        the Option-A (Warm gallerist) drafts. If you pick a different voice
+        register above, these rewrite to match.
+      </p>
+
+      <div class="paper-grain">
+        <h4 style="margin-top: 0">Clear (success)</h4>
+        <p style="margin: 4px 0 14px">
+          <i>That's a good match. The blue's settled.</i><br />
+          <span class="quiet" style="font-size: 14px"
+            >— used for any clear at ΔE ≤ threshold. Vary the second sentence
+            by axis (e.g. "the warmth's settled" for the hue chapter).</span
+          >
+        </p>
+
+        <h4>Near-miss</h4>
+        <p style="margin: 4px 0 14px">
+          <i>A touch warmer would land it.</i><br />
+          <span class="quiet" style="font-size: 14px"
+            >— used at ΔE between threshold and threshold × 2. Specific to the
+            dominant axis. Reuses the verb glossary ("warm," "cool," "lighten,"
+            "deepen," "enrich," "pull back").</span
+          >
+        </p>
+
+        <h4>Locked content</h4>
+        <p style="margin: 4px 0 14px">
+          <i>Brightness first. Hue opens after a few clears here.</i><br />
+          <span class="quiet" style="font-size: 14px"
+            >— used on a tap to a locked chapter. Always names the prerequisite
+            chapter and the unlock criterion. No specific number unless the
+            player is close ("one more clear").</span
+          >
+        </p>
+
+        <h4>Paywall</h4>
+        <p style="margin: 4px 0 14px">
+          <i
+            >The Glaze chapter is part of Ultramarine Studio. Tap to see
+            what's in it.</i
+          ><br />
+          <span class="quiet" style="font-size: 14px"
+            >— never the word "buy" or "subscribe" at this surface; that
+            language lives one tap deeper. First touch is informational,
+            never imperative.</span
+          >
+        </p>
+
+        <h4>Daily-return greeting</h4>
+        <p style="margin: 4px 0 14px">
+          <i>Welcome back. There's a new target waiting.</i><br />
+          <span class="quiet" style="font-size: 14px"
+            >— used on first launch each day. Rotates between 3–4 variants;
+            never streak-driven, never guilt-driven, never "you missed
+            yesterday."</span
+          >
+        </p>
+      </div>
+
+      <!-- ============ CALL TO ACT ============ -->
+      <h2>What to do with this page</h2>
+      <p>
+        Read top to bottom. In each section, you'll see a <b>Pick</b> tag on
+        the option I'd ship today. Override any of them; tell me which option
+        you want per section. I'll lock those into
+        <code>docs/design/designsystem.md</code> and every later phase cites
+        it. Sections you don't strongly care about, the <b>Pick</b> stands.
+      </p>
+      <p class="quiet" style="font-size: 14px">
+        End of <code>designsystem-options.html</code>. Next: Phase B2 — locked
+        spec.
+      </p>
+    </main>
+  </body>
+</html>

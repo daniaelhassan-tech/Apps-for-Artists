@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Archetype: Palette Collection</title>
+<style>
+  :root {
+    --ink: #1A1A18;
+    --ink-soft: #4B4842;
+    --ink-quiet: #8A8479;
+    --paper: #F1ECE0;
+    --paper-warm: #E5DECF;
+    --accent: #1E2D8F;
+    --accent-deep: #13205F;
+    --warm: #E5311D;
+    --line: #D4CDB8;
+    --line-soft: #E2DBC8;
+    --space-1: 4px; --space-2: 8px; --space-3: 12px;
+    --space-4: 20px; --space-5: 32px; --space-6: 48px;
+    --font-body: -apple-system, 'Söhne', 'Inter', system-ui, sans-serif;
+    --font-num: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); font-family: var(--font-body); font-size: 17px; font-weight: 400; line-height: 1.5; }
+  body { padding: var(--space-5) var(--space-4) var(--space-6); max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; margin: 0 0 var(--space-2); }
+  h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; margin: 0 0 var(--space-1); }
+  p.intro { color: var(--ink-soft); margin: 0 0 var(--space-4); }
+
+  section.mock { margin-bottom: var(--space-6); padding: var(--space-4); background: var(--paper-warm); border: 1px solid var(--line); border-radius: 8px; }
+  .caption { margin: var(--space-1) 0 var(--space-4); color: var(--ink-soft); font-size: 15px; max-width: 520px; }
+
+  .phone-frame {
+    width: 320px; height: 640px;
+    border: 1px solid var(--line); border-radius: 28px;
+    overflow: hidden; margin: 0 auto; display: flex; flex-direction: column;
+    background-color: var(--paper);
+    background-image:
+      radial-gradient(rgba(26, 26, 24, 0.05) 1px, transparent 1px),
+      radial-gradient(rgba(26, 26, 24, 0.03) 1px, transparent 1px);
+    background-position: 0 0, 7px 11px;
+    background-size: 13px 13px, 17px 17px;
+  }
+  .status-bar {
+    height: 28px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 var(--space-4); font-size: 11px; font-family: var(--font-num); color: var(--ink-quiet);
+    border-bottom: 1px solid var(--line-soft); flex-shrink: 0; letter-spacing: 0.04em;
+  }
+  .screen-body { flex: 1; padding: var(--space-3); display: flex; flex-direction: column; overflow: hidden; }
+
+  .btn-primary {
+    display: block; width: 100%; min-height: 44px;
+    background: var(--ink); color: var(--paper);
+    font-family: var(--font-body); font-weight: 700; font-size: 17px;
+    border: none; border-radius: 8px; text-align: center; text-decoration: none;
+    padding: var(--space-3); line-height: 1.2;
+  }
+  .btn-primary:active { background: var(--accent); }
+  .caps { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-quiet); font-weight: 700; }
+
+  .hint-card { background: var(--paper-warm); padding: var(--space-3); border-radius: 8px; margin-bottom: var(--space-3); }
+  .hint-card .ctx { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-quiet); font-weight: 700; margin: 0 0 var(--space-1); }
+  .hint-card .body { font-size: 15px; color: var(--ink); margin: 0; }
+
+  /* === PC specific === */
+  .pc-header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: var(--space-1);
+  }
+  .pc-title { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+  .pc-count { font-size: 13px; color: var(--ink-quiet); font-family: var(--font-num); font-feature-settings: 'tnum'; }
+  .pc-sub { font-size: 13px; color: var(--ink-quiet); margin: 0 0 var(--space-3); }
+
+  .pc-filters { display: flex; gap: var(--space-1); margin-bottom: var(--space-3); flex-wrap: wrap; }
+  .pc-filter {
+    font-size: 12px; padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--line); border-radius: 12px;
+    color: var(--ink-soft); background: var(--paper);
+  }
+  .pc-filter.active { border-color: var(--ink); color: var(--ink); font-weight: 700; }
+
+  .pc-wall {
+    display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2);
+    overflow-y: auto; flex: 1;
+  }
+  .pc-page {
+    background: var(--paper-warm); border-radius: 8px;
+    padding: var(--space-2);
+  }
+  .pc-page-swatches {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px;
+    margin-bottom: var(--space-2);
+  }
+  .pc-page-swatches .s {
+    aspect-ratio: 1; border-radius: 3px;
+    box-shadow: 0 1px 0 var(--paper-warm), 0 3px 0 -1px var(--accent-deep);
+  }
+  .pc-page-swatches .s.empty {
+    background: transparent;
+    border: 1px dashed var(--line); box-shadow: none;
+  }
+  .pc-page-title { font-size: 12px; font-weight: 700; margin: 0 0 2px; }
+  .pc-page-tag { font-size: 10px; color: var(--ink-quiet); font-family: var(--font-num); }
+  .pc-page.suggested { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  .pc-new-fab {
+    position: absolute; bottom: var(--space-4); right: var(--space-4);
+    width: 56px; height: 56px;
+    background: var(--accent);
+    color: var(--paper);
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 60% 40% 55% 45% / 50% 60% 40% 50%;
+    box-shadow: 0 3px 0 -1px var(--accent-deep);
+  }
+  .pc-new-fab svg { width: 22px; height: 22px; }
+
+  /* in-round header */
+  .pc-header-strip {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--line-soft);
+    font-size: 13px;
+  }
+  .pc-header-left { display: flex; align-items: center; gap: var(--space-2); }
+  .pc-mini-swatches { display: flex; gap: 2px; }
+  .pc-mini-swatches .s {
+    width: 14px; height: 14px; border-radius: 2px;
+    box-shadow: 0 1px 0 -0.5px var(--accent-deep);
+  }
+  .pc-mini-swatches .s.empty { background: transparent; border: 1px dashed var(--line); box-shadow: none; }
+  .canvas-placeholder {
+    flex: 1; border: 1px dashed var(--line); color: var(--ink-quiet);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; margin: var(--space-3); border-radius: 4px;
+  }
+
+  /* reward */
+  .pc-reward { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--space-4); text-align: center; }
+  .pc-reward-page {
+    width: 220px; padding: var(--space-3);
+    background: var(--paper-warm); border-radius: 8px;
+    margin-bottom: var(--space-4);
+  }
+  .pc-reward-page-swatches {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-1);
+    margin-bottom: var(--space-2);
+  }
+  .pc-reward-page-swatches .s {
+    aspect-ratio: 1; border-radius: 4px;
+    box-shadow: 0 2px 0 var(--paper-warm), 0 5px 0 -2px var(--accent-deep);
+  }
+  .pc-reward-page-swatches .s.new { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .pc-reward-page-swatches .s.empty { background: transparent; border: 1px dashed var(--line); box-shadow: none; }
+  .pc-reward-page-title { font-size: 13px; font-weight: 700; text-align: left; margin: 0; }
+  .pc-reward-headline { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 var(--space-2); }
+  .pc-reward-body { color: var(--ink-soft); font-size: 15px; margin: 0 0 var(--space-3); max-width: 240px; }
+  .pc-reward-name {
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: var(--space-2) var(--space-3); background: var(--paper-warm);
+    font-size: 14px; min-height: 44px; display: inline-flex; align-items: center;
+  }
+
+  /* paywall */
+  .pc-paywall { flex: 1; padding: var(--space-4); display: flex; flex-direction: column; }
+  .pc-paywall-headline { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 var(--space-1); text-align: center; }
+  .pc-paywall-sub { font-size: 13px; color: var(--ink-quiet); text-align: center; margin: 0 0 var(--space-4); }
+  .pc-paywall-formats { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
+  .pc-paywall-format {
+    border: 1px solid var(--line); border-radius: 8px; background: var(--paper);
+    padding: var(--space-3);
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 13px;
+  }
+  .pc-paywall-format .label { font-weight: 700; font-size: 14px; }
+  .pc-paywall-format .desc { font-size: 11px; color: var(--ink-quiet); display: block; }
+  .pc-paywall-format .tag { font-size: 11px; color: var(--accent); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+  .pc-paywall-row {
+    display: flex; justify-content: space-between;
+    padding: var(--space-2) 0; border-bottom: 1px solid var(--line-soft); font-size: 15px;
+  }
+  .pc-paywall-row.accent { color: var(--accent); font-weight: 700; }
+  .pc-paywall-cta { margin-top: auto; padding-top: var(--space-3); }
+
+  /* constraint */
+  .pc-constraint { flex: 1; padding: var(--space-4); display: flex; flex-direction: column; }
+  .pc-constraint h3 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 var(--space-1); }
+  .pc-constraint > p { font-size: 15px; color: var(--ink-soft); margin: 0 0 var(--space-3); }
+  .pc-mode-list { list-style: none; padding: 0; margin: 0 0 var(--space-3); }
+  .pc-mode-list li {
+    padding: var(--space-3); border: 1px solid var(--line);
+    border-radius: 8px; background: var(--paper);
+    margin-bottom: var(--space-2);
+    display: flex; justify-content: space-between; align-items: center; font-size: 15px;
+  }
+  .pc-mode-list li.selected { border-color: var(--accent); }
+  .pc-mode-tag {
+    font-size: 11px; color: var(--accent);
+    border: 1px solid var(--accent); border-radius: 4px;
+    padding: 2px 6px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700;
+  }
+  .pc-existing {
+    background: var(--paper-warm); border-radius: 8px;
+    padding: var(--space-3); font-size: 13px; color: var(--ink-soft); margin-bottom: auto;
+  }
+  .pc-cta-wrap { margin-top: var(--space-4); }
+</style>
+</head>
+<body>
+  <h1>Archetype: Palette Collection</h1>
+  <p class="intro">No chapters. The player builds a collection. Every cleared round contributes a swatch. Saved swatches group into named pages. The collection itself is the artifact and the progression.</p>
+
+  <section class="mock">
+    <h2>1. Home</h2>
+    <p class="caption">Launch view is the collection. Pages render as small plates with their swatches and a tag for the chapter they came from. A suggested page steers a new player toward the next rung.</p>
+    <div class="phone-frame" style="position: relative;">
+      <div class="status-bar"><span>9:41</span><span>Ultramarine</span></div>
+      <div class="screen-body">
+        <div class="pc-header">
+          <p class="pc-title">Your collection</p>
+          <span class="pc-count">23 pages</span>
+        </div>
+        <p class="pc-sub">Today's target waits. Tap a page to keep going.</p>
+        <div class="pc-filters">
+          <span class="pc-filter active">All</span>
+          <span class="pc-filter">Brightness</span>
+          <span class="pc-filter">Hue</span>
+          <span class="pc-filter">Chroma</span>
+          <span class="pc-filter">No black</span>
+        </div>
+        <div class="pc-wall">
+          <div class="pc-page suggested">
+            <div class="pc-page-swatches">
+              <div class="s" style="background:#2a3a5a;"></div>
+              <div class="s" style="background:#5a6a8a;"></div>
+              <div class="s" style="background:#9aacb8;"></div>
+              <div class="s empty"></div>
+              <div class="s empty"></div>
+              <div class="s empty"></div>
+              <div class="s empty"></div>
+              <div class="s empty"></div>
+            </div>
+            <p class="pc-page-title">Suggested, Hue study</p>
+            <p class="pc-page-tag">in progress</p>
+          </div>
+          <div class="pc-page">
+            <div class="pc-page-swatches">
+              <div class="s" style="background:#1A1A18;"></div>
+              <div class="s" style="background:#3c3c3c;"></div>
+              <div class="s" style="background:#6c6c6c;"></div>
+              <div class="s" style="background:#9c9c9c;"></div>
+              <div class="s" style="background:#c8c8c8;"></div>
+              <div class="s" style="background:#e8e6e0;"></div>
+              <div class="s" style="background:#f3eee2;"></div>
+              <div class="s empty"></div>
+            </div>
+            <p class="pc-page-title">Greyscale ladder</p>
+            <p class="pc-page-tag">Brightness, 7 swatches</p>
+          </div>
+          <div class="pc-page">
+            <div class="pc-page-swatches">
+              <div class="s" style="background:#6a4a3a;"></div>
+              <div class="s" style="background:#8a5e4a;"></div>
+              <div class="s" style="background:#b8866a;"></div>
+              <div class="s" style="background:#d8b48a;"></div>
+              <div class="s" style="background:#e8c89a;"></div>
+              <div class="s empty"></div>
+              <div class="s empty"></div>
+              <div class="s empty"></div>
+            </div>
+            <p class="pc-page-title">Warm earths</p>
+            <p class="pc-page-tag">Hue, 5 swatches</p>
+          </div>
+          <div class="pc-page">
+            <div class="pc-page-swatches">
+              <div class="s" style="background:#3a4a3a;"></div>
+              <div class="s" style="background:#5a6a5a;"></div>
+              <div class="s" style="background:#7a8a6a;"></div>
+              <div class="s" style="background:#9aa88a;"></div>
+              <div class="s" style="background:#bccba8;"></div>
+              <div class="s" style="background:#d8e0c4;"></div>
+              <div class="s empty"></div>
+              <div class="s empty"></div>
+            </div>
+            <p class="pc-page-title">Olive light</p>
+            <p class="pc-page-tag">No black, 6 swatches</p>
+          </div>
+        </div>
+      </div>
+      <div class="pc-new-fab" aria-label="New page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#F1ECE0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>2. In-round header</h2>
+    <p class="caption">Inside a round. The strip names the page being added to, with miniature swatches showing existing colors plus an empty slot for the one in progress.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:42</span><span></span></div>
+      <div class="pc-header-strip">
+        <div class="pc-header-left">
+          <span style="color: var(--ink-soft);">Adding to</span>
+          <strong style="color: var(--ink);">Warm earths</strong>
+        </div>
+        <div class="pc-mini-swatches">
+          <div class="s" style="background:#6a4a3a;"></div>
+          <div class="s" style="background:#8a5e4a;"></div>
+          <div class="s" style="background:#b8866a;"></div>
+          <div class="s" style="background:#d8b48a;"></div>
+          <div class="s" style="background:#e8c89a;"></div>
+          <div class="s empty"></div>
+        </div>
+      </div>
+      <div class="canvas-placeholder">[mixing canvas]</div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>3. Round clear</h2>
+    <p class="caption">Round cleared. The page gains a swatch. The new addition is accent-ringed. Player is invited to name the color. No score number. The page grew, that is the reward.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:46</span><span></span></div>
+      <div class="pc-reward">
+        <div class="pc-reward-page">
+          <div class="pc-reward-page-swatches">
+            <div class="s" style="background:#6a4a3a;"></div>
+            <div class="s" style="background:#8a5e4a;"></div>
+            <div class="s" style="background:#b8866a;"></div>
+            <div class="s" style="background:#d8b48a;"></div>
+            <div class="s" style="background:#e8c89a;"></div>
+            <div class="s new" style="background:#a87858;"></div>
+            <div class="s empty"></div>
+            <div class="s empty"></div>
+          </div>
+          <p class="pc-reward-page-title">Warm earths, 6 of 8</p>
+        </div>
+        <p class="pc-reward-headline">A new earth joined.</p>
+        <p class="pc-reward-body">Two more swatches and the page is full.</p>
+        <div class="pc-reward-name">Name this color</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>4. Export paywall</h2>
+    <p class="caption">No paywall on chapters. The paywall is on export. Free users build a collection. Paid users take palettes out of the app in formats painters and designers use.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:43</span><span></span></div>
+      <div class="pc-paywall">
+        <p class="pc-paywall-headline">Take it out of the app</p>
+        <p class="pc-paywall-sub">Studio exports your palettes in formats real tools read.</p>
+        <div class="pc-paywall-formats">
+          <div class="pc-paywall-format">
+            <div>
+              <span class="label">.ase</span>
+              <span class="desc">Adobe swatch exchange</span>
+            </div>
+            <span class="tag">Studio</span>
+          </div>
+          <div class="pc-paywall-format">
+            <div>
+              <span class="label">.aco</span>
+              <span class="desc">Photoshop color</span>
+            </div>
+            <span class="tag">Studio</span>
+          </div>
+          <div class="pc-paywall-format">
+            <div>
+              <span class="label">PNG plate</span>
+              <span class="desc">Printable swatch sheet</span>
+            </div>
+            <span class="tag">Studio</span>
+          </div>
+          <div class="pc-paywall-format">
+            <div>
+              <span class="label">Screenshot</span>
+              <span class="desc">Always free</span>
+            </div>
+            <span style="font-size:11px; color: var(--ink-quiet); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;">Free</span>
+          </div>
+        </div>
+        <div class="pc-paywall-row accent"><span>Ultramarine Studio</span><span>$3.99 / mo</span></div>
+        <div class="pc-paywall-row"><span>Annual</span><span>$29.99</span></div>
+        <div class="pc-paywall-cta">
+          <button class="btn-primary">Try a month free</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mock">
+    <h2>5. Constraint entry</h2>
+    <p class="caption">When the player taps plus to start a fresh page, they pick the mode. Constraint is one more mode in the list. Auto-tagging the page as no-black lets the player browse constraint work like any other study.</p>
+    <div class="phone-frame">
+      <div class="status-bar"><span>9:50</span><span></span></div>
+      <div class="pc-constraint">
+        <h3>A new page</h3>
+        <p>Pick a mode for the page.</p>
+        <ul class="pc-mode-list">
+          <li><span>Brightness, value only</span></li>
+          <li><span>Hue, which color</span></li>
+          <li><span>Chroma, saturation</span></li>
+          <li class="selected">
+            <span>No black, constraint</span>
+            <span class="pc-mode-tag">Hard</span>
+          </li>
+        </ul>
+        <div class="pc-existing">You have 2 pages tagged <strong>No black</strong>. This makes 3.</div>
+        <div class="pc-cta-wrap">
+          <a class="btn-primary" href="#">Start the page</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

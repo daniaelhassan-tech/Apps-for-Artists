@@ -1,0 +1,1258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ultramarine — User Journey with Paywall · 3 Options</title>
+    <style>
+      :root {
+        /* Carder Set, canvas-neutral. From designsystem.md §1. */
+        --ink: #1a1a18;
+        --ink-soft: #4b4842;
+        --ink-quiet: #8a8479;
+        --paper: #f1ece0;
+        --paper-warm: #e5decf;
+        --accent: #1e2d8f;
+        --accent-deep: #13205f;
+        --warm: #e5311d;
+        --line: #d4cdb8;
+        --line-soft: #e2dbc8;
+        --display: -apple-system, 'Söhne', 'Inter', BlinkMacSystemFont, system-ui, sans-serif;
+        --body: -apple-system, 'Söhne', 'Inter', system-ui, sans-serif;
+        --num: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
+        --space-1: 4px; --space-2: 8px; --space-3: 12px;
+        --space-4: 20px; --space-5: 32px; --space-6: 48px;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: var(--body); font-size: 17px; line-height: 1.5;
+        color: var(--ink);
+        background-color: var(--paper);
+        background-image:
+          radial-gradient(rgba(26, 26, 24, 0.05) 1px, transparent 1px),
+          radial-gradient(rgba(26, 26, 24, 0.03) 1px, transparent 1px);
+        background-position: 0 0, 7px 11px;
+        background-size: 13px 13px, 17px 17px;
+      }
+      .page { max-width: 1280px; margin: 0 auto; padding: var(--space-6) var(--space-5) 96px; }
+
+      h1, h2, h3, h4, h5 { font-family: var(--display); color: var(--ink); margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+      h1 { font-size: 38px; line-height: 1.1; margin-bottom: var(--space-3); letter-spacing: -0.015em; }
+      h2 { font-size: 26px; margin: var(--space-6) 0 var(--space-3); padding-top: var(--space-5); border-top: 1px solid var(--line); }
+      h2:first-of-type { border-top: none; padding-top: 0; }
+      h3 { font-size: 20px; margin: var(--space-5) 0 var(--space-2); }
+      h4 { font-size: 15px; margin: var(--space-3) 0 var(--space-1); }
+      h5 { font-size: 13px; margin: 0; font-weight: 700; }
+
+      p { max-width: 68ch; margin: 0 0 var(--space-3); color: var(--ink-soft); }
+      p.lede { font-size: 19px; color: var(--ink); max-width: 64ch; }
+      p strong { color: var(--ink); }
+      .meta { color: var(--ink-quiet); font-size: 13px; margin-bottom: var(--space-5); }
+      .caption {
+        font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+        color: var(--ink-quiet); font-weight: 700;
+      }
+      code {
+        font-family: var(--num); font-size: 0.9em;
+        background: var(--paper-warm); padding: 1px 5px;
+        border-radius: 3px; color: var(--ink);
+      }
+      a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--line); }
+      a:hover { border-bottom-color: var(--accent); }
+
+      /* Option section */
+      .option {
+        margin-top: var(--space-5);
+        padding: var(--space-4);
+        background: var(--paper-warm);
+        border-radius: 12px;
+        border: 1px solid var(--line);
+      }
+      .option-head {
+        display: flex; align-items: baseline; gap: var(--space-3);
+        margin-bottom: var(--space-3); flex-wrap: wrap;
+      }
+      .option-head .tag {
+        font-family: var(--num); font-size: 11px; font-weight: 700;
+        text-transform: uppercase; letter-spacing: 0.08em;
+        color: var(--paper); background: var(--ink);
+        padding: 4px 10px; border-radius: 99px;
+      }
+      .option-head h3 { margin: 0; }
+      .option-summary { color: var(--ink-soft); max-width: 78ch; margin-bottom: var(--space-3); }
+      .option-summary strong { color: var(--ink); }
+
+      /* Free vs Paid line */
+      .freepaid {
+        display: grid; grid-template-columns: 1fr 1fr;
+        gap: var(--space-3); margin: var(--space-3) 0 var(--space-4);
+        font-size: 14px;
+      }
+      .freepaid > div {
+        background: var(--paper); padding: var(--space-3) var(--space-4);
+        border-radius: 8px; border: 1px solid var(--line-soft);
+      }
+      .freepaid h5 {
+        color: var(--ink-quiet); text-transform: uppercase;
+        letter-spacing: 0.08em; font-size: 11px; margin-bottom: 6px;
+      }
+      .freepaid .pass h5 { color: var(--accent); }
+      .freepaid ul { margin: 0; padding-left: 16px; color: var(--ink-soft); font-size: 14px; line-height: 1.5; }
+      .freepaid li { margin-bottom: 2px; }
+
+      /* Journey strip */
+      .journey-strip {
+        display: flex; gap: var(--space-3);
+        overflow-x: auto; padding: var(--space-3) 0;
+        scroll-snap-type: x mandatory;
+      }
+      .journey-step {
+        flex-shrink: 0; width: 200px;
+        scroll-snap-align: start;
+      }
+      .journey-step .step-num {
+        font-family: var(--num); font-size: 11px; font-weight: 700;
+        color: var(--ink-quiet); margin-bottom: 4px;
+      }
+      .journey-step .step-title {
+        font-family: var(--display); font-weight: 700; font-size: 13px;
+        color: var(--ink); margin-bottom: 6px; line-height: 1.2;
+      }
+
+      /* Phone frame */
+      .mock-frame {
+        width: 200px; height: 380px;
+        border-radius: 18px;
+        border: 6px solid var(--ink);
+        background: var(--paper);
+        box-shadow: 0 8px 24px -8px rgba(26, 26, 24, 0.25);
+        overflow: hidden;
+        position: relative;
+      }
+      .mock-notch {
+        height: 12px; width: 50px;
+        background: var(--ink);
+        border-radius: 0 0 7px 7px;
+        margin: 0 auto;
+      }
+      .mock-inner {
+        padding: 10px 12px;
+        font-family: var(--body); font-size: 11px;
+        color: var(--ink); line-height: 1.3;
+        height: calc(100% - 12px);
+        background-color: var(--paper);
+        background-image:
+          radial-gradient(rgba(26, 26, 24, 0.05) 1px, transparent 1px),
+          radial-gradient(rgba(26, 26, 24, 0.03) 1px, transparent 1px);
+        background-position: 0 0, 5px 8px;
+        background-size: 9px 9px, 13px 13px;
+        overflow: hidden;
+      }
+      .step-caption {
+        font-size: 11px; color: var(--ink-soft);
+        margin-top: var(--space-2); line-height: 1.35;
+        max-width: 200px;
+      }
+
+      /* Mock fragments */
+      .m-h { font-family: var(--display); font-weight: 700; font-size: 14px; line-height: 1.1; margin-bottom: 4px; color: var(--ink); }
+      .m-sub { color: var(--ink-quiet); font-size: 10px; margin-bottom: 8px; }
+      .m-row { display: flex; gap: 4px; margin-bottom: 6px; align-items: center; }
+      .m-dollop {
+        width: 26px; height: 26px; flex-shrink: 0;
+        border-radius: 60% 40% 55% 45% / 50% 60% 40% 50%;
+        position: relative;
+      }
+      .m-dollop.lg { width: 36px; height: 36px; }
+      .m-dollop::after {
+        content: ''; position: absolute; inset: 4px 5px 6px 4px;
+        opacity: 0.35;
+        border-radius: 55% 45% 60% 40% / 45% 55% 50% 50%;
+      }
+      .m-card {
+        background: var(--paper-warm); padding: 6px 8px;
+        border-radius: 4px; margin-bottom: 6px;
+        font-size: 10px; color: var(--ink);
+      }
+      .m-num { font-family: var(--num); font-size: 10px; color: var(--ink-soft); }
+      .m-num b { color: var(--ink); font-weight: 700; }
+      .m-swatch {
+        border-radius: 3px;
+        box-shadow: 0 1px 0 var(--paper-warm), 0 4px 0 -2px var(--accent-deep);
+      }
+      .m-cta {
+        background: var(--ink); color: var(--paper);
+        padding: 6px 8px; border-radius: 4px;
+        text-align: center; font-weight: 700; font-size: 11px;
+        margin-top: auto;
+      }
+      .m-cta.warm { background: var(--warm); color: var(--paper); }
+      .m-cta.accent { background: var(--accent); color: var(--paper); }
+      .m-cal {
+        display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px;
+        margin: 4px 0;
+      }
+      .m-cal-day { aspect-ratio: 1; border-radius: 2px; background: var(--paper-warm); }
+      .m-cal-day.f { background: var(--accent); }
+      .m-cal-day.t { background: var(--warm); }
+      .m-stack {
+        display: flex; flex-direction: column;
+        height: 100%; justify-content: space-between;
+      }
+      .m-result {
+        text-align: center; padding: var(--space-3) 0;
+      }
+      .m-result .num {
+        font-family: var(--num); font-size: 22px; font-weight: 700;
+        color: var(--ink);
+      }
+      .m-result .label {
+        font-size: 10px; color: var(--ink-quiet);
+        text-transform: uppercase; letter-spacing: 0.08em;
+        margin-top: 4px; font-weight: 700;
+      }
+      .m-paywall {
+        background: var(--accent); color: var(--paper);
+        padding: 10px; border-radius: 6px;
+      }
+      .m-paywall .ph { font-family: var(--display); font-weight: 700; font-size: 12px; color: var(--paper); margin-bottom: 4px; }
+      .m-paywall .pb { font-size: 10px; color: rgba(241, 236, 224, 0.85); margin-bottom: 8px; line-height: 1.3; }
+      .m-paywall .pcta { background: var(--paper); color: var(--accent); padding: 4px 8px; border-radius: 4px; font-weight: 700; font-size: 10px; text-align: center; }
+      .m-quote {
+        font-family: 'Iowan Old Style', 'Hoefler Text', Georgia, serif;
+        font-style: italic; font-size: 10px; color: var(--ink-soft);
+        margin-top: 6px; padding-left: 8px;
+        border-left: 2px solid var(--line);
+        line-height: 1.4;
+      }
+      .m-share-grid {
+        display: grid; grid-template-columns: repeat(5, 1fr);
+        gap: 3px; padding: 8px;
+        background: var(--paper-warm); border-radius: 4px;
+      }
+      .m-share-grid div {
+        aspect-ratio: 1; border-radius: 2px;
+      }
+      .m-pigment-row {
+        display: flex; flex-direction: column; gap: 4px;
+        margin-bottom: 8px;
+      }
+      .m-pigment-row .pig {
+        display: flex; gap: 6px; align-items: center;
+        font-size: 10px;
+      }
+      .m-pigment-row .pig .sw {
+        width: 14px; height: 14px; border-radius: 2px;
+      }
+      .m-pigment-row .pig .nm { color: var(--ink); font-size: 10px; }
+      .m-pigment-row .pig .price {
+        margin-left: auto; font-family: var(--num);
+        font-size: 9px; color: var(--accent); font-weight: 700;
+      }
+
+      /* Tier table */
+      .tier-table {
+        width: 100%; border-collapse: collapse;
+        margin: var(--space-3) 0; font-size: 14px;
+        background: var(--paper); border-radius: 8px; overflow: hidden;
+        border: 1px solid var(--line);
+      }
+      .tier-table th, .tier-table td {
+        padding: 8px 12px; border-bottom: 1px solid var(--line-soft);
+        text-align: left; vertical-align: top;
+      }
+      .tier-table th {
+        font-family: var(--display); font-size: 12px; font-weight: 700;
+        text-transform: uppercase; letter-spacing: 0.06em;
+        color: var(--ink-quiet); background: var(--paper-warm);
+      }
+      .tier-table tr:last-child td { border-bottom: none; }
+      .tier-table .yes { color: var(--accent); font-weight: 700; }
+      .tier-table .no { color: var(--ink-quiet); }
+      .tier-table .pass { color: var(--accent-deep); font-weight: 700; }
+
+      /* Discussion blocks */
+      .discussion {
+        background: var(--paper-warm); padding: var(--space-4);
+        border-radius: 12px; margin-top: var(--space-4);
+        border: 1px solid var(--line);
+      }
+      .discussion h4 { margin-top: 0; }
+      ol.questions { padding-left: var(--space-4); }
+      ol.questions li { margin-bottom: var(--space-3); max-width: 68ch; color: var(--ink); }
+
+      footer {
+        margin-top: var(--space-6); padding-top: var(--space-4);
+        border-top: 1px solid var(--line);
+        font-size: 13px; color: var(--ink-quiet);
+      }
+      footer p { color: var(--ink-quiet); }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header>
+        <h1>User journey with paywall — 3 options</h1>
+        <p class="meta">
+          Composited from Dania's session feedback after Phase F. Each option
+          shows the same composite recommendation (Palette Collection
+          structure + Studio Pass + Loose IAP) but differs in <em>where the
+          paywall sits in the journey</em> and <em>how onboarding tees up
+          the first paid encounter</em>.
+        </p>
+        <p class="lede">
+          Three options, each rendered as an 8-step journey: first launch →
+          onboarding via Pigment Ladder → Carder Set unlocked → daily play →
+          shared artifact → collection home → first paywall encounter →
+          Studio Pass detail. Pick one to lock; the picked option becomes
+          the implementation plan.
+        </p>
+        <p>
+          Common to all three: Pigment Ladder is the onboarding mechanism (not
+          a peer archetype). Carder Set is the starting free set. Daily play
+          is free forever. No-white mode is removed everywhere. Studio Pass +
+          Loose IAP is the monetization shape.
+        </p>
+      </header>
+
+      <!-- ============ OPTION A — Generous Studio ============ -->
+      <div class="option">
+        <div class="option-head">
+          <span class="tag">Option A</span>
+          <h3>Generous Studio</h3>
+        </div>
+        <p class="option-summary">
+          <strong>Bias:</strong> reach and brand-credibility. The whole spine
+          and the daily game are free forever; the paywall sits at three
+          specific surfaces (real-world paint sets, photo palette, recipe
+          export). Painter-credibility highest. Conversion will be slow but
+          the converted user has high LTV and low refund risk.
+        </p>
+
+        <div class="freepaid">
+          <div>
+            <h5>Free forever</h5>
+            <ul>
+              <li>Onboarding pigment ladder (~5 min)</li>
+              <li>Carder Set (Ultramarine, Cad Red, Cad Yellow, Titanium White)</li>
+              <li>Brightness / Hue / Chroma / Tuner chapters</li>
+              <li>Daily Mix (one target / day, unlimited replays)</li>
+              <li>Palette Collection (unlimited saves)</li>
+              <li>Constraint mode (no black) at the top of the spine</li>
+            </ul>
+          </div>
+          <div class="pass">
+            <h5>Studio Pass · $4.99/mo or $39/yr</h5>
+            <ul>
+              <li>Photo → palette (snap a scene, get mix recipes)</li>
+              <li>Recipe export (.ase / .aco / shareable card)</li>
+              <li>Master palettes (Vermeer, Sargent, Hokusai, more)</li>
+              <li>Daily history + insights ("your hue improved 12 % this month")</li>
+              <li>Curated weekly themes ("Monet's water gardens")</li>
+            </ul>
+          </div>
+        </div>
+        <div class="freepaid">
+          <div style="grid-column: 1 / -1;">
+            <h5>Loose IAP (one-tap purchases, no subscription)</h5>
+            <ul>
+              <li><b>Real-world paint sets</b>: Golden 12-set ($9.99), Daniel Smith Watercolor 6-set ($6.99), Schmincke Mussini 8-set ($7.99). Each unlocks named-pigment recipes in that brand.</li>
+              <li>Sketchbook covers ($1.99), paper textures ($1.99), palette-knife handle styles ($0.99).</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="journey-strip">
+          <!-- Step 1 -->
+          <div class="journey-step">
+            <div class="step-num">01</div>
+            <div class="step-title">First launch</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-stack">
+                  <div>
+                    <div class="m-h">Welcome to<br/>Ultramarine</div>
+                    <div class="m-sub" style="margin-top: 8px">A 5-minute first round.</div>
+                    <div style="margin-top: 16px">
+                      <div class="m-row" style="gap: 6px">
+                        <div class="m-dollop lg" style="background: #d8d3c4"></div>
+                        <div class="m-dollop lg" style="background: #1e2d8f"></div>
+                      </div>
+                      <div style="font-size: 10px; color: var(--ink-soft); margin-top: 6px">
+                        Two pigments to start: Titanium White and Ultramarine Blue.
+                      </div>
+                    </div>
+                  </div>
+                  <div class="m-cta">Begin</div>
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">No account. No tutorial overlay. Just two pigments and a Begin.</div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="journey-step">
+            <div class="step-num">02</div>
+            <div class="step-title">Onboarding · Brightness</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">Brightness</div>
+                <div class="m-sub">match the value · round 1 of 3</div>
+                <div style="margin: 8px 0">
+                  <div class="caption" style="font-size: 9px">target</div>
+                  <div class="m-swatch" style="height: 36px; background: #4a64a8; margin-top: 4px"></div>
+                </div>
+                <div style="margin: 8px 0">
+                  <div class="caption" style="font-size: 9px">your mix</div>
+                  <div class="m-swatch" style="height: 36px; background: #6478b8; margin-top: 4px; box-shadow: 0 1px 0 var(--paper-warm), 0 3px 0 -2px var(--accent-deep)"></div>
+                </div>
+                <div class="m-num" style="margin-top: 8px">ΔE <b>3.1</b> · a touch lighter</div>
+                <div class="m-row" style="margin-top: 12px; gap: 6px; justify-content: center">
+                  <div class="m-dollop" style="background: #d8d3c4"></div>
+                  <div class="m-dollop" style="background: #1e2d8f"></div>
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">Pigment ladder teaches by mixing. After 3 clears here, Yellow Medium unlocks.</div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="journey-step">
+            <div class="step-num">03</div>
+            <div class="step-title">Carder Set unlocked</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">Your Carder Set</div>
+                <div class="m-sub">4 pigments · onboarding complete</div>
+                <div style="margin: 12px 0">
+                  <div class="m-row" style="gap: 8px; justify-content: center">
+                    <div class="m-dollop lg" style="background: #d8d3c4"></div>
+                    <div class="m-dollop lg" style="background: #1e2d8f"></div>
+                    <div class="m-dollop lg" style="background: #b89a2a"></div>
+                    <div class="m-dollop lg" style="background: #e5311d"></div>
+                  </div>
+                </div>
+                <div class="m-card" style="margin-top: 12px">
+                  <b>What's next</b>
+                  <div style="color: var(--ink-quiet); font-size: 9px; margin-top: 2px">
+                    Today's Mix is ready. Or start a palette of your own.
+                  </div>
+                </div>
+                <div class="m-cta" style="margin-top: auto">Today's Mix →</div>
+              </div>
+            </div>
+            <div class="step-caption">Carder is the free starting set. No purchase prompt yet.</div>
+          </div>
+
+          <!-- Step 4 -->
+          <div class="journey-step">
+            <div class="step-num">04</div>
+            <div class="step-title">Today's Mix</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">Today's Mix</div>
+                <div class="m-sub">May 22 · day 1</div>
+                <div style="margin: 8px 0">
+                  <div class="caption" style="font-size: 9px">target</div>
+                  <div class="m-swatch" style="height: 50px; background: #6f5497; margin-top: 4px"></div>
+                </div>
+                <div class="m-quote">"Color is the keyboard, the eyes are the harmonies, the soul is the piano." — Kandinsky</div>
+                <div class="m-row" style="margin-top: 12px; gap: 4px; justify-content: center">
+                  <div class="m-dollop" style="background: #d8d3c4"></div>
+                  <div class="m-dollop" style="background: #1e2d8f"></div>
+                  <div class="m-dollop" style="background: #b89a2a"></div>
+                  <div class="m-dollop" style="background: #e5311d"></div>
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">Daily target with painter's quote. Same target for everyone today.</div>
+          </div>
+
+          <!-- Step 5 -->
+          <div class="journey-step">
+            <div class="step-num">05</div>
+            <div class="step-title">Cleared · share</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-result">
+                  <div class="label">cleared</div>
+                  <div class="num" style="margin-top: 4px">ΔE 2.1</div>
+                </div>
+                <div class="m-share-grid">
+                  <div style="background: #4a4036"></div>
+                  <div style="background: #6f5e87"></div>
+                  <div style="background: #5f4d7a"></div>
+                  <div style="background: #6e528e"></div>
+                  <div style="background: #6f5497"></div>
+                </div>
+                <div style="font-size: 10px; color: var(--ink-soft); text-align: center; margin-top: 8px;">
+                  5 attempts to land it
+                </div>
+                <div class="m-cta accent" style="margin-top: 16px">Share today's row</div>
+              </div>
+            </div>
+            <div class="step-caption">Wordle-style shareable strip of attempts in the colors mixed. Each share is a free install.</div>
+          </div>
+
+          <!-- Step 6 -->
+          <div class="journey-step">
+            <div class="step-num">06</div>
+            <div class="step-title">Collection home</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">Your collection</div>
+                <div class="m-sub">3 palettes · today's mix added</div>
+                <div class="m-card" style="display: flex; gap: 4px; padding: 8px">
+                  <div class="m-swatch" style="width: 18px; height: 24px; background: #6f5497"></div>
+                  <div class="m-swatch" style="width: 18px; height: 24px; background: #6e528e"></div>
+                  <div style="font-size: 9px; color: var(--ink-quiet); line-height: 24px; margin-left: 4px">May Daily</div>
+                </div>
+                <div class="m-card" style="display: flex; gap: 4px; padding: 8px">
+                  <div class="m-swatch" style="width: 18px; height: 24px; background: #1e2d8f"></div>
+                  <div class="m-swatch" style="width: 18px; height: 24px; background: #2a4a8e"></div>
+                  <div class="m-swatch" style="width: 18px; height: 24px; background: #4a64a8"></div>
+                  <div style="font-size: 9px; color: var(--ink-quiet); line-height: 24px; margin-left: 4px">Brightness</div>
+                </div>
+                <div class="m-card" style="display: flex; gap: 4px; padding: 8px; border: 1px dashed var(--line); background: transparent">
+                  <div style="font-size: 9px; color: var(--ink-quiet); line-height: 24px">+ new palette</div>
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">Each day's mix is auto-added to a "May Daily" palette. The painted month builds.</div>
+          </div>
+
+          <!-- Step 7 -->
+          <div class="journey-step">
+            <div class="step-num">07</div>
+            <div class="step-title">Paywall · photo palette</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">Match a photo</div>
+                <div class="m-sub">paint what you see</div>
+                <div class="m-card" style="margin-top: 12px; padding: 12px">
+                  <div class="caption" style="margin-bottom: 8px">how it works</div>
+                  <div style="font-size: 10px; line-height: 1.4">
+                    Snap a scene. The app finds the 5 anchor colors and gives you a mix recipe for each, using your pigment set.
+                  </div>
+                </div>
+                <div class="m-paywall" style="margin-top: auto">
+                  <div class="ph">Studio Pass</div>
+                  <div class="pb">$4.99/mo or $39/yr. Cancel anytime.</div>
+                  <div class="pcta">Try free for 7 days</div>
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">First paywall encounter. Late. Sits behind a clearly painter-useful tool, not a content gate.</div>
+          </div>
+
+          <!-- Step 8 -->
+          <div class="journey-step">
+            <div class="step-num">08</div>
+            <div class="step-title">Loose IAP · real pigments</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">Your pigments</div>
+                <div class="m-sub">4 of 12 in your set</div>
+                <div class="m-pigment-row">
+                  <div class="pig"><div class="sw" style="background: #d8d3c4"></div><span class="nm">Titanium White</span></div>
+                  <div class="pig"><div class="sw" style="background: #1e2d8f"></div><span class="nm">Ultramarine</span></div>
+                  <div class="pig"><div class="sw" style="background: #b89a2a"></div><span class="nm">Cad Yellow</span></div>
+                  <div class="pig"><div class="sw" style="background: #e5311d"></div><span class="nm">Cad Red</span></div>
+                </div>
+                <div class="caption" style="margin-top: 8px">add a real set</div>
+                <div class="m-card" style="margin-top: 6px">
+                  <div style="font-weight: 700; font-size: 10px">Golden Heavy Body 12-set</div>
+                  <div style="color: var(--ink-quiet); font-size: 9px; margin-top: 2px">+8 pigments · recipes in Golden names</div>
+                  <div style="font-family: var(--num); font-size: 10px; color: var(--accent); font-weight: 700; margin-top: 4px">$9.99</div>
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">Loose IAP for real-paint sets. Surfaced when the user gets stuck mixing — "Cad Red Light would land this in one dollop."</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ OPTION B — Daily First ============ -->
+      <div class="option">
+        <div class="option-head">
+          <span class="tag">Option B</span>
+          <h3>Daily-First</h3>
+        </div>
+        <p class="option-summary">
+          <strong>Bias:</strong> daily-cadence addiction. First launch IS the
+          daily — no tutorial overlay. Onboarding is opt-in ("want a hint?").
+          The Pass surfaces earlier and gates more — extra daily challenges,
+          insights, the constraint mode. Best WAU; conversion happens faster
+          but with more friction. Risk: less painter-credible.
+        </p>
+
+        <div class="freepaid">
+          <div>
+            <h5>Free forever</h5>
+            <ul>
+              <li>One Daily Mix / day (unlimited attempts on that day's target)</li>
+              <li>Carder Set</li>
+              <li>Optional onboarding pigment ladder (offered as hint)</li>
+              <li>Brightness + Hue chapters (basic learning)</li>
+              <li>Painted-month collection from dailies</li>
+            </ul>
+          </div>
+          <div class="pass">
+            <h5>Studio Pass · $4.99/mo or $39/yr</h5>
+            <ul>
+              <li>Studio days — extra daily targets at higher difficulty</li>
+              <li>Constraint mode (no-black)</li>
+              <li>Chroma + multi-axis Tuner chapters</li>
+              <li>Photo → palette</li>
+              <li>Recipe export + insights + history</li>
+            </ul>
+          </div>
+        </div>
+        <div class="freepaid">
+          <div style="grid-column: 1 / -1;">
+            <h5>Loose IAP</h5>
+            <ul>
+              <li>Real-world paint sets (Golden $9.99, Daniel Smith $6.99, Schmincke $7.99)</li>
+              <li>Sketchbook covers, paper textures, knife styles ($0.99–$2.99)</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="journey-strip">
+          <!-- Step 1 -->
+          <div class="journey-step">
+            <div class="step-num">01</div>
+            <div class="step-title">First launch · daily</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">Today's Mix</div>
+                <div class="m-sub">May 22 · welcome</div>
+                <div style="margin: 8px 0">
+                  <div class="caption" style="font-size: 9px">target</div>
+                  <div class="m-swatch" style="height: 48px; background: #6f5497; margin-top: 4px"></div>
+                </div>
+                <div class="m-quote">"Color is a power which directly influences the soul." — Kandinsky</div>
+                <div class="m-row" style="margin-top: 12px; gap: 6px; justify-content: center">
+                  <div class="m-dollop" style="background: #d8d3c4"></div>
+                  <div class="m-dollop" style="background: #1e2d8f"></div>
+                  <div class="m-dollop" style="background: #b89a2a"></div>
+                  <div class="m-dollop" style="background: #e5311d"></div>
+                </div>
+                <div style="font-size: 9px; color: var(--ink-quiet); text-align: center; margin-top: 8px">
+                  tap to add a dollop
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">No tutorial. Today's target. The Carder set is already in the dock.</div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="journey-step">
+            <div class="step-num">02</div>
+            <div class="step-title">In-play · optional hint</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h" style="font-size: 12px">Today's Mix</div>
+                <div style="margin: 6px 0">
+                  <div class="m-swatch" style="height: 28px; background: #6f5497; margin-bottom: 4px"></div>
+                  <div class="m-swatch" style="height: 28px; background: #4a3e6e; box-shadow: 0 1px 0 var(--paper-warm), 0 3px 0 -2px var(--accent-deep)"></div>
+                </div>
+                <div class="m-num">ΔE <b>5.4</b> · north of target</div>
+                <div class="m-card" style="margin-top: 8px; padding: 8px; background: var(--paper-warm); display: flex; gap: 4px; align-items: center">
+                  <span style="font-size: 9px; color: var(--ink-quiet)">stuck?</span>
+                  <span style="font-size: 10px; color: var(--accent); font-weight: 700; margin-left: auto">Show a hint →</span>
+                </div>
+                <div class="m-row" style="margin-top: auto; gap: 4px; justify-content: center">
+                  <div class="m-dollop" style="background: #d8d3c4"></div>
+                  <div class="m-dollop" style="background: #1e2d8f"></div>
+                  <div class="m-dollop" style="background: #b89a2a"></div>
+                  <div class="m-dollop" style="background: #e5311d"></div>
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">Hint button surfaces optional onboarding. "Open the pigment ladder?" — opt-in tutorial.</div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="journey-step">
+            <div class="step-num">03</div>
+            <div class="step-title">Cleared · share</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-result">
+                  <div class="label">cleared</div>
+                  <div class="num" style="margin-top: 4px">ΔE 2.1</div>
+                </div>
+                <div class="m-share-grid">
+                  <div style="background: #4a4036"></div>
+                  <div style="background: #6f5e87"></div>
+                  <div style="background: #5f4d7a"></div>
+                  <div style="background: #6e528e"></div>
+                  <div style="background: #6f5497"></div>
+                </div>
+                <div style="font-size: 10px; color: var(--ink-soft); text-align: center; margin-top: 8px;">
+                  5 attempts · day 1
+                </div>
+                <div class="m-cta accent" style="margin-top: 16px">Share</div>
+              </div>
+            </div>
+            <div class="step-caption">Same shareable artifact. Streak counter is here but quiet (no fire emoji, no FOMO).</div>
+          </div>
+
+          <!-- Step 4 -->
+          <div class="journey-step">
+            <div class="step-num">04</div>
+            <div class="step-title">Want more · Studio Pass</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">Done for today</div>
+                <div class="m-sub">come back tomorrow for the next target</div>
+                <div class="m-paywall" style="margin-top: 12px">
+                  <div class="ph">Want a second target today?</div>
+                  <div class="pb">Studio Pass gets a fresh Studio Day target whenever you finish the daily.</div>
+                  <div class="pcta">Try 7 days free</div>
+                </div>
+                <div style="font-size: 10px; color: var(--ink-quiet); text-align: center; margin-top: auto">
+                  or — start a palette of your own
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">First paywall encounter — after the first clear, while the dopamine is fresh. The pull is "more today," not "you'll lose access."</div>
+          </div>
+
+          <!-- Step 5 -->
+          <div class="journey-step">
+            <div class="step-num">05</div>
+            <div class="step-title">Onboarding (opt-in)</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">Brightness</div>
+                <div class="m-sub">value-only · 3 to unlock Hue</div>
+                <div style="margin: 8px 0">
+                  <div class="m-swatch" style="height: 36px; background: #4a64a8"></div>
+                  <div class="m-swatch" style="height: 36px; background: #6478b8; margin-top: 4px; box-shadow: 0 1px 0 var(--paper-warm), 0 3px 0 -2px var(--accent-deep)"></div>
+                </div>
+                <div class="m-num" style="margin-top: 6px">ΔE <b>3.1</b> · a touch lighter</div>
+                <div class="m-row" style="margin-top: 12px; gap: 6px; justify-content: center">
+                  <div class="m-dollop" style="background: #d8d3c4"></div>
+                  <div class="m-dollop" style="background: #1e2d8f"></div>
+                </div>
+                <div style="font-size: 9px; color: var(--ink-quiet); margin-top: auto; text-align: center">
+                  optional learning track
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">Same pigment ladder, but opt-in. Player taps "show a hint" or chooses "learn the craft" from settings.</div>
+          </div>
+
+          <!-- Step 6 -->
+          <div class="journey-step">
+            <div class="step-num">06</div>
+            <div class="step-title">Collection · 30 days</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">May 2026</div>
+                <div class="m-sub">22 cleared · 8 still ahead</div>
+                <div class="m-cal" style="margin-top: 8px">
+                  <div class="m-cal-day f"></div><div class="m-cal-day f"></div><div class="m-cal-day f"></div><div class="m-cal-day f"></div><div class="m-cal-day"></div><div class="m-cal-day f"></div><div class="m-cal-day f"></div>
+                  <div class="m-cal-day f"></div><div class="m-cal-day f"></div><div class="m-cal-day"></div><div class="m-cal-day f"></div><div class="m-cal-day f"></div><div class="m-cal-day f"></div><div class="m-cal-day f"></div>
+                  <div class="m-cal-day f"></div><div class="m-cal-day f"></div><div class="m-cal-day f"></div><div class="m-cal-day f"></div><div class="m-cal-day t"></div><div class="m-cal-day"></div><div class="m-cal-day"></div>
+                  <div class="m-cal-day"></div><div class="m-cal-day"></div><div class="m-cal-day"></div><div class="m-cal-day"></div><div class="m-cal-day"></div><div class="m-cal-day"></div><div class="m-cal-day"></div>
+                </div>
+                <div class="m-card" style="margin-top: 8px">
+                  <b>Today</b>
+                  <div class="m-swatch" style="height: 24px; background: #c93a4a; margin-top: 4px"></div>
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">Painted month accumulates. Today is red highlight; gaps read as paper, not failure.</div>
+          </div>
+
+          <!-- Step 7 -->
+          <div class="journey-step">
+            <div class="step-num">07</div>
+            <div class="step-title">Stuck · loose IAP</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h" style="font-size: 12px">Your mix</div>
+                <div class="m-swatch" style="height: 24px; background: #5a8060; margin: 4px 0"></div>
+                <div class="m-num">ΔE <b>8.2</b> · north of target</div>
+                <div class="m-card" style="margin-top: 10px; padding: 8px">
+                  <div style="font-weight: 700; font-size: 10px; color: var(--ink)">A dollop of Phthalo Green would land this</div>
+                  <div style="color: var(--ink-quiet); font-size: 9px; margin-top: 4px">
+                    Add the Golden 12-set ($9.99) to unlock 8 named pigments and exact-mix recipes.
+                  </div>
+                  <div style="font-family: var(--num); font-size: 10px; color: var(--accent); font-weight: 700; margin-top: 6px; text-align: right">
+                    Golden 12-set · $9.99
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">In-play upsell at the stuck moment. Specific: "this pigment would land this mix." Non-blocking — player can keep trying.</div>
+          </div>
+
+          <!-- Step 8 -->
+          <div class="journey-step">
+            <div class="step-num">08</div>
+            <div class="step-title">Pass · what you get</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">Studio Pass</div>
+                <div class="m-sub">$4.99/mo · 7-day free trial</div>
+                <div style="margin: 8px 0; font-size: 10px; line-height: 1.6">
+                  <div style="margin-bottom: 4px">⌁ Fresh daily target whenever you finish</div>
+                  <div style="margin-bottom: 4px">⌁ No-black hard mode</div>
+                  <div style="margin-bottom: 4px">⌁ Chroma + Tuner chapters</div>
+                  <div style="margin-bottom: 4px">⌁ Photo → palette</div>
+                  <div style="margin-bottom: 4px">⌁ Recipe export · insights · history</div>
+                </div>
+                <div class="m-cta accent" style="margin-top: auto">Try 7 days free</div>
+                <div style="font-size: 9px; color: var(--ink-quiet); text-align: center; margin-top: 6px">
+                  cancel anytime in Settings
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">Pass detail screen. Five clear benefits. Free-trial framing reduces commitment cost.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ OPTION C — Painter's Library ============ -->
+      <div class="option">
+        <div class="option-head">
+          <span class="tag">Option C</span>
+          <h3>Painter's Library</h3>
+        </div>
+        <p class="option-summary">
+          <strong>Bias:</strong> depth, art-history halo. Daily target is
+          drawn from a famous painting ("today's color is the blue in
+          Hokusai's Great Wave"). Onboarding goes deeper. Pass gates real
+          paint sets, master palettes, photo palette, and art-history
+          context. The wedge is narrower but the per-user value is higher
+          and the brand reads as serious. Loosely inspired by the
+          word-puzzle / painting-gallery game Dania referenced.
+        </p>
+
+        <div class="freepaid">
+          <div>
+            <h5>Free forever</h5>
+            <ul>
+              <li>Onboarding pigment ladder (~5 min)</li>
+              <li>Carder Set</li>
+              <li>Brightness / Hue / Chroma chapters</li>
+              <li>Daily Mix (one famous-painting target / day)</li>
+              <li>Painted-month collection + earned-paintings gallery (up to 12 paintings)</li>
+            </ul>
+          </div>
+          <div class="pass">
+            <h5>Studio Pass · $4.99/mo or $39/yr</h5>
+            <ul>
+              <li>Photo → palette</li>
+              <li>Master palettes — Vermeer, Sargent, Hokusai, full library</li>
+              <li>Earned-paintings gallery beyond 12 (unlimited)</li>
+              <li>Art-history context per daily ("about this painting")</li>
+              <li>Recipe export, insights, history</li>
+            </ul>
+          </div>
+        </div>
+        <div class="freepaid">
+          <div style="grid-column: 1 / -1;">
+            <h5>Loose IAP</h5>
+            <ul>
+              <li>Real-world paint sets (Golden $9.99, Daniel Smith $6.99, Schmincke $7.99)</li>
+              <li>Art-history theme packs ("the Impressionists" $2.99, "the Hudson River School" $2.99)</li>
+              <li>Sketchbook covers, paper textures ($0.99–$1.99)</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="journey-strip">
+          <!-- Step 1 -->
+          <div class="journey-step">
+            <div class="step-num">01</div>
+            <div class="step-title">First launch</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-stack">
+                  <div>
+                    <div class="m-h">Welcome to<br/>Ultramarine</div>
+                    <div class="m-sub" style="margin-top: 6px">A library of colors painters loved.</div>
+                    <div style="margin-top: 14px; font-size: 10px; color: var(--ink-soft); line-height: 1.4">
+                      Learn to mix the colors in famous paintings. Earn paintings for your gallery.
+                    </div>
+                    <div class="m-card" style="margin-top: 12px; padding: 8px">
+                      <div style="font-weight: 700; font-size: 10px">Today's target</div>
+                      <div class="m-swatch" style="height: 28px; background: #1e2d8f; margin-top: 4px"></div>
+                      <div style="font-size: 9px; color: var(--ink-quiet); margin-top: 4px">
+                        Hokusai · The Great Wave
+                      </div>
+                    </div>
+                  </div>
+                  <div class="m-cta">Begin</div>
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">Painting context up front. "We're not a quiz; we're a library." Hokusai's blue as the welcome target.</div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="journey-step">
+            <div class="step-num">02</div>
+            <div class="step-title">Onboarding · ladder</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">Brightness</div>
+                <div class="m-sub">match the value · round 1 of 3</div>
+                <div class="m-swatch" style="height: 28px; background: #1e2d8f; margin: 8px 0 2px"></div>
+                <div class="m-swatch" style="height: 28px; background: #2a3a8a; box-shadow: 0 1px 0 var(--paper-warm), 0 3px 0 -2px var(--accent-deep)"></div>
+                <div class="m-num" style="margin-top: 6px">ΔE <b>2.8</b> · a touch deeper</div>
+                <div class="m-quote">"All colors are friends of their neighbors." — Chagall</div>
+                <div class="m-row" style="margin-top: 10px; gap: 6px; justify-content: center">
+                  <div class="m-dollop" style="background: #d8d3c4"></div>
+                  <div class="m-dollop" style="background: #1e2d8f"></div>
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">Pigment ladder teaches. Every round shows a quote — painters talking about color.</div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="journey-step">
+            <div class="step-num">03</div>
+            <div class="step-title">Painting earned</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">You earned</div>
+                <div class="m-sub">The Great Wave · Hokusai 1831</div>
+                <div style="margin-top: 8px; aspect-ratio: 4/3; background: linear-gradient(180deg, #d4dde0 0%, #4a6fa8 30%, #1e2d8f 75%, #142150 100%); border-radius: 4px; position: relative">
+                  <div style="position: absolute; bottom: 4px; left: 4px; font-family: var(--num); font-size: 9px; color: rgba(241, 236, 224, 0.85)">1 of 12 free</div>
+                </div>
+                <div style="font-size: 10px; color: var(--ink-soft); margin-top: 8px; line-height: 1.4">
+                  Hokusai mixed his blues with Prussian Blue and white. Mostly. The wave gets its lift from the warm tan in the sky.
+                </div>
+                <div class="m-cta" style="margin-top: auto">Add to gallery</div>
+              </div>
+            </div>
+            <div class="step-caption">The reward artifact is the painting itself. "Earned-painting" gallery is the meta-collection.</div>
+          </div>
+
+          <!-- Step 4 -->
+          <div class="journey-step">
+            <div class="step-num">04</div>
+            <div class="step-title">Today's Mix</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">Today's Mix</div>
+                <div class="m-sub">Vermeer · Girl with a Pearl Earring</div>
+                <div style="margin: 8px 0">
+                  <div class="caption" style="font-size: 9px">target</div>
+                  <div class="m-swatch" style="height: 40px; background: #c9a85e; margin-top: 4px"></div>
+                </div>
+                <div class="m-quote">A turban yellow Vermeer pulled from lead-tin yellow.</div>
+                <div class="m-row" style="margin-top: 12px; gap: 4px; justify-content: center">
+                  <div class="m-dollop" style="background: #d8d3c4"></div>
+                  <div class="m-dollop" style="background: #1e2d8f"></div>
+                  <div class="m-dollop" style="background: #b89a2a"></div>
+                  <div class="m-dollop" style="background: #e5311d"></div>
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">Each daily is a real painting's anchor color. Teaches color + art history together.</div>
+          </div>
+
+          <!-- Step 5 -->
+          <div class="journey-step">
+            <div class="step-num">05</div>
+            <div class="step-title">Cleared · share</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-result">
+                  <div class="label">cleared</div>
+                  <div class="num" style="margin-top: 4px">ΔE 2.4</div>
+                </div>
+                <div class="m-share-grid">
+                  <div style="background: #d6c98a"></div>
+                  <div style="background: #b8a05a"></div>
+                  <div style="background: #c4a96d"></div>
+                  <div style="background: #c9a85e"></div>
+                </div>
+                <div style="font-size: 10px; color: var(--ink-soft); text-align: center; margin-top: 8px;">
+                  4 attempts · Vermeer's turban
+                </div>
+                <div class="m-cta accent" style="margin-top: 12px">Share painting</div>
+              </div>
+            </div>
+            <div class="step-caption">Shareable strip + painting name. The share reads "I mixed Vermeer's turban yellow today."</div>
+          </div>
+
+          <!-- Step 6 -->
+          <div class="journey-step">
+            <div class="step-num">06</div>
+            <div class="step-title">Earned-paintings gallery</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">Your gallery</div>
+                <div class="m-sub">8 of 12 free · then Pass</div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 8px">
+                  <div style="aspect-ratio: 1; background: linear-gradient(180deg, #4a6fa8, #1e2d8f); border-radius: 3px"></div>
+                  <div style="aspect-ratio: 1; background: linear-gradient(135deg, #c9a85e, #4a3e26); border-radius: 3px"></div>
+                  <div style="aspect-ratio: 1; background: linear-gradient(180deg, #d4905a, #6a3a28); border-radius: 3px"></div>
+                  <div style="aspect-ratio: 1; background: linear-gradient(225deg, #6f5497, #2a4a8e); border-radius: 3px"></div>
+                  <div style="aspect-ratio: 1; background: linear-gradient(180deg, #b89a2a, #e5311d); border-radius: 3px"></div>
+                  <div style="aspect-ratio: 1; background: linear-gradient(180deg, #5a7045, #28452a); border-radius: 3px"></div>
+                  <div style="aspect-ratio: 1; background: linear-gradient(180deg, #a85e9a, #5e2a5a); border-radius: 3px"></div>
+                  <div style="aspect-ratio: 1; background: linear-gradient(180deg, #d8d3c4, #8a8479); border-radius: 3px"></div>
+                  <div style="aspect-ratio: 1; background: var(--paper-warm); border: 1px dashed var(--line); border-radius: 3px"></div>
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">12 paintings free; then the Pass unlocks the rest of art history. Soft cap, not a hard wall.</div>
+          </div>
+
+          <!-- Step 7 -->
+          <div class="journey-step">
+            <div class="step-num">07</div>
+            <div class="step-title">12th painting · paywall</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">You earned your 12th</div>
+                <div style="margin: 8px 0; aspect-ratio: 4/3; background: linear-gradient(180deg, #d8d3c4, #c9a85e, #4a3e26); border-radius: 4px"></div>
+                <div style="font-size: 10px; color: var(--ink-soft); line-height: 1.4">
+                  Sargent · Madame X · 1884.
+                </div>
+                <div class="m-paywall" style="margin-top: auto">
+                  <div class="ph">Keep painting the canon</div>
+                  <div class="pb">Studio Pass opens the full library. Vermeer, Hokusai, Sargent, Cassatt, Bonnard.</div>
+                  <div class="pcta">Try 7 days free</div>
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">Paywall lands at the 12th painting. Not a content gate — a "want more?" moment after eight weeks of free use.</div>
+          </div>
+
+          <!-- Step 8 -->
+          <div class="journey-step">
+            <div class="step-num">08</div>
+            <div class="step-title">Loose IAP · real pigments</div>
+            <div class="mock-frame">
+              <div class="mock-notch"></div>
+              <div class="mock-inner">
+                <div class="m-h">Match the masters</div>
+                <div class="m-sub">in their actual pigments</div>
+                <div class="m-card" style="margin-top: 8px">
+                  <div style="font-weight: 700; font-size: 10px">Old Master Set</div>
+                  <div style="color: var(--ink-quiet); font-size: 9px; margin-top: 2px">Lead Tin Yellow, Lapis, Vermilion, Madder, Verdigris (5)</div>
+                  <div style="font-family: var(--num); font-size: 10px; color: var(--accent); font-weight: 700; margin-top: 4px; text-align: right">$4.99</div>
+                </div>
+                <div class="m-card">
+                  <div style="font-weight: 700; font-size: 10px">Golden 12-set</div>
+                  <div style="color: var(--ink-quiet); font-size: 9px; margin-top: 2px">Mix Sargent's reds with Sargent's pigments</div>
+                  <div style="font-family: var(--num); font-size: 10px; color: var(--accent); font-weight: 700; margin-top: 4px; text-align: right">$9.99</div>
+                </div>
+              </div>
+            </div>
+            <div class="step-caption">Loose IAP positions paint sets as "match the masters in their actual pigments." Art-history halo extends to the pigment store.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ COMPARISON ============ -->
+      <h2>How they differ at a glance</h2>
+      <p>The three options share monetization shape (Studio Pass + Loose IAP) and the same starting set (Carder). They differ in where the player lands first, where the paywall sits, and what the Pass is "for."</p>
+
+      <div style="overflow-x: auto">
+        <table class="tier-table">
+          <thead>
+            <tr>
+              <th>Surface</th>
+              <th>A · Generous Studio</th>
+              <th>B · Daily-First</th>
+              <th>C · Painter's Library</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>First-launch screen</td>
+              <td>Welcome + tutorial</td>
+              <td>Today's Mix (no tutorial)</td>
+              <td>Welcome + first painting context</td>
+            </tr>
+            <tr>
+              <td>Onboarding</td>
+              <td>Required (pigment ladder)</td>
+              <td>Opt-in</td>
+              <td>Required (pigment ladder)</td>
+            </tr>
+            <tr>
+              <td>Free spine</td>
+              <td class="yes">All chapters incl. no-black</td>
+              <td>Brightness + Hue only</td>
+              <td class="yes">Brightness + Hue + Chroma</td>
+            </tr>
+            <tr>
+              <td>Daily target</td>
+              <td>Random + painter quote</td>
+              <td>Random + painter quote</td>
+              <td>Famous painting's color</td>
+            </tr>
+            <tr>
+              <td>Painted-month collection</td>
+              <td class="yes">Free</td>
+              <td class="yes">Free</td>
+              <td class="yes">Free</td>
+            </tr>
+            <tr>
+              <td>Earned-paintings gallery</td>
+              <td>—</td>
+              <td>—</td>
+              <td>Free up to 12, then Pass</td>
+            </tr>
+            <tr>
+              <td>Photo → palette</td>
+              <td class="pass">Pass</td>
+              <td class="pass">Pass</td>
+              <td class="pass">Pass</td>
+            </tr>
+            <tr>
+              <td>Constraint mode (no-black)</td>
+              <td class="yes">Free</td>
+              <td class="pass">Pass</td>
+              <td class="yes">Free</td>
+            </tr>
+            <tr>
+              <td>Recipe export</td>
+              <td class="pass">Pass</td>
+              <td class="pass">Pass</td>
+              <td class="pass">Pass</td>
+            </tr>
+            <tr>
+              <td>Real-world paint sets</td>
+              <td>Loose IAP</td>
+              <td>Loose IAP</td>
+              <td>Loose IAP</td>
+            </tr>
+            <tr>
+              <td>First paywall encounter (typical)</td>
+              <td>Day 5 — photo palette</td>
+              <td>Day 1 — second daily</td>
+              <td>Week 8 — 12th painting</td>
+            </tr>
+            <tr>
+              <td>Expected pull</td>
+              <td>Brand-credible, slow conversion</td>
+              <td>Addictive, fast conversion</td>
+              <td>Depth, narrower wedge, art-credible</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ============ DISCUSSION ============ -->
+      <h2>Open questions to answer alongside picking an option</h2>
+
+      <div class="discussion">
+        <h4>Name for the daily game</h4>
+        <p>"Hue" is overloaded — the Hue Tuner is already a chapter. Candidates, in order of how clean they read:</p>
+        <ol class="questions">
+          <li><b>Today's Mix</b> — what these mocks use. Closest to "Wordle" in syllable count and tone. Unambiguous.</li>
+          <li><b>The Daily Pull</b> — references pulling paint, pulling a card. Slight gambling undertone (risk).</li>
+          <li><b>Today's Swatch</b> — accurate but the artifact (a swatch) is the reward, not the verb. Reads passive.</li>
+          <li><b>The Daily</b> — borrows NYT's "the daily" cadence. Maximum brevity, minimum specificity.</li>
+          <li><b>Daily Study</b> — paints-as-study positions it pedagogically. Reads quietest.</li>
+        </ol>
+        <p><strong>Recommendation:</strong> <b>Today's Mix.</b> It's specific to the action (mixing), short, and avoids overloading "hue."</p>
+      </div>
+
+      <div class="discussion">
+        <h4>How to generate the daily target color</h4>
+        <p>Four options, with very different brand implications. They're not mutually exclusive — could rotate.</p>
+        <ol class="questions">
+          <li><b>Curated sequence (designer-picked).</b> Like the NYT crossword editor: a person picks the color and writes one line about it. Highest taste, highest editorial cost. The Painter's Library option (C) leans here naturally — color comes from a curated painting.</li>
+          <li><b>Famous-painting derived.</b> Sub-pattern of (1). The target color is the anchor color from a real painting. Comes with art-history context out of the box. C uses this.</li>
+          <li><b>Weather-derived.</b> Today's color comes from your local sunset hour, today's weather, today's daylight color temperature. Personal but lower-meaning — the player can't predict what tomorrow's will be from any rule. Risk: feels arbitrary on a grey day.</li>
+          <li><b>Random with painter quote.</b> A generated color plus a curated quote about color from a painter. Cheap, scalable, decent emotional payload. A and B use this.</li>
+          <li><b>Mood-tagged.</b> Player picks a mood; today's color matches it. Risk: becomes a horoscope, undermines the "every player gets the same target" share-grid moment.</li>
+        </ol>
+        <p><strong>Recommendation:</strong> the curated-sequence model (1 or 2) for any version that wants longevity. The cheaper random-with-quote (4) is fine for v1; can upgrade to curated as the editorial pipeline matures. Curated immediately if Option C is picked.</p>
+      </div>
+
+      <div class="discussion">
+        <h4>What makes the real-world paint-set IAPs attractive to buy?</h4>
+        <p>This is the load-bearing monetization question. If the IAPs don't pull, the model doesn't work. Four reasons people might pay $9.99 for a Golden 12-set in the app:</p>
+        <ol class="questions">
+          <li><b>They already own the physical Golden 12-set.</b> The app's recipes become a usable map for their actual paints. This is the strongest pull — it ties the app to their real-world practice. Critical to surface this in the IAP UI ("Have these paints? Get recipes in their names").</li>
+          <li><b>They use the app's recipes as a buying guide.</b> They don't own the paints yet; the app tells them which ones to buy and how to mix. The IAP is a "buy now" signal to themselves. Riskier — depends on conversion to physical purchase.</li>
+          <li><b>The named-pigment recipes are pedagogically richer.</b> "Add a touch of Quinacridone Magenta" is more learnable than "add a touch of red." Even without owning the paints, the names teach.</li>
+          <li><b>Status / collection.</b> Players collect paint sets in the app the way they collect Pokémon. Probably weak for the painter-credible segment; could matter for the casual segment.</li>
+        </ol>
+        <p><strong>Recommendation:</strong> design the IAP around reason 1 (own the paints, the app maps them). Reasons 2–3 come along for free. Reason 4 is a nice-to-have; don't optimize for it. Surface IAPs in two places only: the pigment management screen, and in-play when the user is stuck and a specific pigment would land the mix.</p>
+      </div>
+
+      <div class="discussion">
+        <h4>Will real-world translation actually work?</h4>
+        <p>You flagged the open question: will users actually be able to take a recipe from the app and reproduce it on their easel? Honest read:</p>
+        <ol class="questions">
+          <li><b>The map is approximate, not exact.</b> Every painter's pigment varies by batch, by brand, by age, by surface. Recipe export should say "starting point" not "answer." A small disclaimer on the recipe card.</li>
+          <li><b>The recipe's value is the proportions, not the absolute colors.</b> "60 % Ultramarine + 30 % Cad Red + 10 % White" travels across brands. Exact hex doesn't.</li>
+          <li><b>The chunks are the work.</b> The user will need to mix on the canvas to get the final color — the app's recipe gets them to roughly the right zip code; the last 10 % is real painting. This is fine and probably the right framing — the app is a teacher, not a paint-by-numbers.</li>
+          <li><b>The photo-to-palette feature's defensibility hinges on this.</b> If users can't translate, the feature feels gimmicky. If they can, it's the killer feature for working painters. Worth a small user test before committing build cost.</li>
+        </ol>
+      </div>
+
+      <div class="discussion">
+        <h4>No-white mode</h4>
+        <p>Per your call, no-white is eliminated everywhere — only no-black survives as the constraint mode. I'll sweep the existing docs (idea board entry 3a, designsystem.md, archetypes.md, all six mock files, Phase F deliverable) in a separate commit. No-black stays as the single canonical hard mode. The reasoning holds (forces complementary-dulling, forces unmixed-pigment value descent); doubling it with no-white was overkill.</p>
+      </div>
+
+      <div class="discussion">
+        <h4>The painting-gallery game inspiration</h4>
+        <p>You mentioned a word-puzzle game where solving puzzles earned real paintings for a gallery, and it taught painting styles and painters. Option C (Painter's Library) leans heavily into this — earned-paintings gallery is the meta-collection, daily targets are pulled from real paintings, IAPs include art-history theme packs. Borrowing the artifact pattern (you build a personal gallery over time) is the load-bearing steal; borrowing the unrelated-puzzle-mechanic-as-the-game part is not — Ultramarine's mechanic is mixing, which is already relevant to painting. That's the cleaner version of the same idea.</p>
+      </div>
+
+      <h2>How to decide</h2>
+      <p>
+        Read the three options. Pick one. Or pick a hybrid (most likely: A's
+        free-spine generosity + C's earned-painting gallery as the artifact +
+        B's daily-first first launch). I can compose a hybrid in another
+        pass once you say which pieces you want from which.
+      </p>
+      <p>
+        Once you've picked, the implementation plan follows. The next goal
+        becomes building the picked journey — first the daily game and the
+        Carder set as the wedge surface, then the collection, then the Pass,
+        then the loose-IAP catalog with the Golden 12-set as the first
+        real-paint partner.
+      </p>
+
+      <footer>
+        <p>
+          Source files: <a href="designsystem.md">design system</a> · <a href="progression-options.html">Phase F decision deliverable</a> · <a href="progression-research/03-archetypes.md">archetypes</a> · <a href="progression-research/05-monetization.md">monetization mapping</a> · <a href="../ideas.md">idea board</a>.
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>
