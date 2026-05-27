@@ -84,6 +84,8 @@ interface Round {
   targetHex: string;
   targetName: string;
   prompt: string;
+  /** Carder-recipe teaching aid surfaced on the target chip card. */
+  recipe: ReadonlyArray<{ pigmentId: string; grams: number }>;
 }
 
 const ROUNDS: readonly Round[] = [
@@ -96,6 +98,12 @@ const ROUNDS: readonly Round[] = [
     targetHex: '#7D7D7D',
     targetName: 'mid grey',
     prompt: 'Just white and black. Find the middle.',
+    // Carbon Black is strongly tinting — a mid-grey needs lots more
+    // white than black by weight.
+    recipe: [
+      { pigmentId: 'PW6', grams: 3 },
+      { pigmentId: 'PBk7', grams: 1 },
+    ],
   },
   {
     index: 2,
@@ -104,6 +112,11 @@ const ROUNDS: readonly Round[] = [
     targetHex: '#687284',
     targetName: 'cool blue-grey',
     prompt: 'Add Ultramarine. Keep it muted.',
+    recipe: [
+      { pigmentId: 'PW6', grams: 3 },
+      { pigmentId: 'PB15:0', grams: 1 },
+      { pigmentId: 'PBk7', grams: 1 },
+    ],
   },
   {
     index: 3,
@@ -112,6 +125,11 @@ const ROUNDS: readonly Round[] = [
     targetHex: '#3F4C66',
     targetName: 'deep slate',
     prompt: 'Same three pigments. Less white this time.',
+    recipe: [
+      { pigmentId: 'PB15:0', grams: 2 },
+      { pigmentId: 'PBk7', grams: 1 },
+      { pigmentId: 'PW6', grams: 1 },
+    ],
   },
 ];
 
@@ -131,8 +149,8 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
   const round = ROUNDS[roundIdx];
 
   const externalTarget = useMemo(
-    () => ({ hex: round.targetHex, recipe: [] as never[] }),
-    [round.targetHex],
+    () => ({ hex: round.targetHex, recipe: round.recipe }),
+    [round.targetHex, round.recipe],
   );
 
   const [state, setState] = useState<ColorMatchState>(() =>
@@ -179,7 +197,7 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
     }
     setRoundIdx(next);
     setState(
-      colorMatchStateForTarget({ hex: ROUNDS[next].targetHex, recipe: [] as never[] }, state),
+      colorMatchStateForTarget({ hex: ROUNDS[next].targetHex, recipe: ROUNDS[next].recipe }, state),
     );
   };
 
@@ -188,6 +206,21 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
   // the BEST mix this round, not the latest — otherwise re-mixing worse
   // appears to penalize the player. currentRoundBest carries that.
   const liveBest = revealed ? currentRoundBest : null;
+
+  /**
+   * Re-enter a specific round from the completion screen so the player
+   * can try to beat their prior best. The previous result for that
+   * round is preserved as the starting `currentRoundBest` so re-mixes
+   * only promote it on improvement, never erase it.
+   */
+  const retryRound = (idx: number) => {
+    setCompleted(false);
+    setRoundIdx(idx);
+    setCurrentRoundBest(roundResults[idx]);
+    setState(
+      colorMatchStateForTarget({ hex: ROUNDS[idx].targetHex, recipe: ROUNDS[idx].recipe }, state),
+    );
+  };
 
   if (completed) {
     // Aggregate is the mean of completed rounds' scores. Rounds where the
@@ -214,8 +247,17 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
           </Pressable>
           <Text style={styles.title}>Value · complete</Text>
         </View>
-        <View style={styles.completeBody}>
+        <ScrollView contentContainerStyle={styles.completeBody}>
           <Text style={styles.completeHeadline}>Nicely done.</Text>
+          <View style={styles.explainerCard}>
+            <Text style={styles.explainerHeading}>About value</Text>
+            <Text style={styles.explainerBody}>
+              Value is how light or dark a color is, independent of hue. Get value right and the
+              rest of the painting works — get it wrong and no amount of color correction saves it.
+              To reach a target value: start near it (white for light, black for dark), then add
+              small steps of the opposite until you land on the right lightness.
+            </Text>
+          </View>
           {aggregateScore != null && (
             <View style={styles.aggregateCard}>
               <Text style={styles.aggregateLabel}>overall</Text>
@@ -241,12 +283,18 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
                   <View style={styles.resultText}>
                     <Text style={styles.resultName}>{r.name.replace('Value · ', '')}</Text>
                     <Text style={styles.resultMeta}>
-                      {result
-                        ? `${Math.round(result.score)} · ΔL ${result.deltaL.toFixed(1)}`
-                        : 'skipped'}
+                      {result ? `${Math.round(result.score)}` : 'skipped'}
                     </Text>
                   </View>
                   <View style={[styles.resultTargetSwatch, { backgroundColor: r.targetHex }]} />
+                  <Pressable
+                    onPress={() => retryRound(i)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Retry ${r.name}`}
+                    style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.6 }]}
+                  >
+                    <Text style={styles.retryBtnText}>retry</Text>
+                  </Pressable>
                 </View>
               );
             })}
@@ -259,7 +307,7 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
           >
             <Text style={styles.ctaText}>Back to Practice</Text>
           </Pressable>
-        </View>
+        </ScrollView>
       </View>
     );
   }
@@ -420,6 +468,40 @@ const styles = StyleSheet.create({
     color: colors.inkSoft,
     lineHeight: type.bodyM * 1.5,
     marginBottom: space.s5,
+  },
+  explainerCard: {
+    padding: space.s3,
+    borderRadius: radius.card,
+    backgroundColor: colors.paperWarm,
+    marginBottom: space.s4,
+  },
+  explainerHeading: {
+    fontSize: type.caption,
+    fontWeight: '700',
+    color: colors.inkQuiet,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginBottom: space.s1,
+  },
+  explainerBody: {
+    fontSize: type.bodyS,
+    color: colors.inkSoft,
+    lineHeight: type.bodyS * 1.5,
+  },
+  retryBtn: {
+    paddingHorizontal: space.s2,
+    paddingVertical: space.s1,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.line,
+    marginLeft: space.s2,
+  },
+  retryBtnText: {
+    fontSize: type.caption,
+    color: colors.inkSoft,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
   aggregateCard: {
     padding: space.s4,

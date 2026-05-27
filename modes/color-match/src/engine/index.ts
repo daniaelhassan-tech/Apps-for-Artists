@@ -188,7 +188,9 @@ export function scoreColorMatchState(state: ColorMatchState): ColorMatchScore {
 /**
  * Append a stamp to the named pigment's dollop. Accepts both `placing`
  * and `revealed` — the user can keep painting after a reveal and re-mix.
- * Blocked only during the `mixing` stir animation.
+ * Blocked only during the `mixing` stir animation. No cap on stamps —
+ * the recipe display reduces by GCD so high stamp counts still read as
+ * minimal-integer ratios.
  */
 export function addDollopStamp(state: ColorMatchState, pigmentId: string): ColorMatchState {
   if (state.phase === 'mixing') return state;

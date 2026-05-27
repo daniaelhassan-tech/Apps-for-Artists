@@ -8,9 +8,13 @@
  * PB15:0). The mixes are intentionally muted — Carder is an oil-painter's
  * portrait set, so saturated chroma is gently out of reach by design.
  *
+ * Each target carries an approximate Carder-mix recipe (pigmentId → grams)
+ * that shows on the target chip card so the player has a proportional
+ * reference for what to aim at. The hex stays the source of truth for
+ * scoring; the recipe is a teaching aid.
+ *
  * If/when the player swaps to a richer set (Golden, Daniel Smith, Old
- * Masters), these targets are still inside any superset's gamut. No
- * fully-saturated greens, no pure black-rich darks here.
+ * Masters), these targets are still inside any superset's gamut.
  *
  * The list cycles via `targetForDate(iso)` using a fixed epoch — same date
  * always returns the same target. New entries can be appended; existing
@@ -20,27 +24,142 @@
 
 import { todayIso } from '../lib/date';
 
+export interface DailyTargetRecipePart {
+  pigmentId: string;
+  grams: number;
+}
+
 export interface DailyTarget {
   name: string;
   hex: string;
+  recipe: ReadonlyArray<DailyTargetRecipePart>;
 }
+
+// Pigment ids in the Carder set (paint-data ids).
+const W = 'PW6'; // Titanium White
+const Y = 'PY175'; // Cadmium Yellow
+const R = 'PR112'; // Cadmium Red Light
+const U = 'PB15:0'; // Ultramarine (PB15:0 stands in for PB29 until PB29 is added)
 
 export const DAILY_TARGETS: DailyTarget[] = [
   // Carder-mixable, hand-picked. Order is frozen.
-  { name: 'Ultramarine tint', hex: '#9DA9D6' }, // UM + W
-  { name: 'Warm cream', hex: '#F2E1B7' }, // Y + W (light)
-  { name: 'Salmon pink', hex: '#E4A99C' }, // R + W
-  { name: 'Olive', hex: '#7B7A4E' }, // Y + UM (no green pigment)
-  { name: 'Brick', hex: '#A04A35' }, // R + Y
-  { name: 'Lavender', hex: '#A89AC4' }, // UM + R + W
-  { name: 'Burnt sienna', hex: '#9A5A38' }, // R + Y + small UM
-  { name: 'Sky', hex: '#B8C5DD' }, // UM + R + lots W
-  { name: 'Mustard', hex: '#C7973E' }, // Y + R
-  { name: 'Slate', hex: '#5E6478' }, // UM + R + Y, low W
-  { name: 'Peach', hex: '#F0C4A0' }, // R + Y + W
-  { name: 'Periwinkle', hex: '#9CA6CF' }, // UM + W + tiny R
-  { name: 'Terracotta', hex: '#BE7858' }, // R + Y + W
-  { name: 'Forest dim', hex: '#5F6B45' }, // Y + UM, low W
+  {
+    name: 'Ultramarine tint',
+    hex: '#9DA9D6',
+    recipe: [
+      { pigmentId: W, grams: 5 },
+      { pigmentId: U, grams: 1 },
+    ],
+  },
+  {
+    name: 'Warm cream',
+    hex: '#F2E1B7',
+    recipe: [
+      { pigmentId: W, grams: 6 },
+      { pigmentId: Y, grams: 1 },
+    ],
+  },
+  {
+    name: 'Salmon pink',
+    hex: '#E4A99C',
+    recipe: [
+      { pigmentId: W, grams: 4 },
+      { pigmentId: R, grams: 1 },
+    ],
+  },
+  {
+    name: 'Olive',
+    hex: '#7B7A4E',
+    recipe: [
+      { pigmentId: Y, grams: 3 },
+      { pigmentId: U, grams: 1 },
+    ],
+  },
+  {
+    name: 'Brick',
+    hex: '#A04A35',
+    recipe: [
+      { pigmentId: R, grams: 2 },
+      { pigmentId: Y, grams: 1 },
+    ],
+  },
+  {
+    name: 'Lavender',
+    hex: '#A89AC4',
+    recipe: [
+      { pigmentId: W, grams: 4 },
+      { pigmentId: U, grams: 1 },
+      { pigmentId: R, grams: 1 },
+    ],
+  },
+  {
+    name: 'Burnt sienna',
+    hex: '#9A5A38',
+    recipe: [
+      { pigmentId: R, grams: 2 },
+      { pigmentId: Y, grams: 1 },
+      { pigmentId: U, grams: 1 },
+    ],
+  },
+  {
+    name: 'Sky',
+    hex: '#B8C5DD',
+    recipe: [
+      { pigmentId: W, grams: 5 },
+      { pigmentId: U, grams: 1 },
+    ],
+  },
+  {
+    name: 'Mustard',
+    hex: '#C7973E',
+    recipe: [
+      { pigmentId: Y, grams: 2 },
+      { pigmentId: R, grams: 1 },
+    ],
+  },
+  {
+    name: 'Slate',
+    hex: '#5E6478',
+    recipe: [
+      { pigmentId: U, grams: 1 },
+      { pigmentId: R, grams: 1 },
+      { pigmentId: Y, grams: 1 },
+    ],
+  },
+  {
+    name: 'Peach',
+    hex: '#F0C4A0',
+    recipe: [
+      { pigmentId: W, grams: 3 },
+      { pigmentId: R, grams: 1 },
+      { pigmentId: Y, grams: 1 },
+    ],
+  },
+  {
+    name: 'Periwinkle',
+    hex: '#9CA6CF',
+    recipe: [
+      { pigmentId: W, grams: 4 },
+      { pigmentId: U, grams: 1 },
+    ],
+  },
+  {
+    name: 'Terracotta',
+    hex: '#BE7858',
+    recipe: [
+      { pigmentId: R, grams: 2 },
+      { pigmentId: Y, grams: 1 },
+      { pigmentId: W, grams: 1 },
+    ],
+  },
+  {
+    name: 'Forest dim',
+    hex: '#5F6B45',
+    recipe: [
+      { pigmentId: Y, grams: 2 },
+      { pigmentId: U, grams: 2 },
+    ],
+  },
 ];
 
 /**

@@ -42,6 +42,33 @@ export interface ScoreCardProps {
   recipe?: ReadonlyArray<ScoreCardRecipePart>;
 }
 
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b);
+}
+
+/**
+ * Reduce raw stamp counts to a minimal-integer ratio so the recipe reads
+ * as "1× / 1×" not "10× / 10×". Mirrors the reduction logic on the target
+ * chip card so the player's recipe and the target recipe display in the
+ * same units.
+ *
+ *   1. Round to ints (defensive; stamps are integers, but the type is loose).
+ *   2. Divide by the GCD across all parts.
+ *   3. If any part still exceeds 9, scale down and round.
+ */
+function reduceRecipeParts(parts: ReadonlyArray<ScoreCardRecipePart>): ScoreCardRecipePart[] {
+  if (parts.length === 0) return [];
+  const ints = parts.map((p) => Math.max(1, Math.round(p.stamps)));
+  const g = ints.reduce((acc, n) => gcd(acc, n), ints[0]!);
+  let reduced = ints.map((n) => Math.max(1, Math.round(n / g)));
+  const maxPart = Math.max(...reduced);
+  if (maxPart > 9) {
+    const scale = 9 / maxPart;
+    reduced = reduced.map((p) => Math.max(1, Math.round(p * scale)));
+  }
+  return parts.map((p, i) => ({ ...p, stamps: reduced[i]! }));
+}
+
 export function ScoreCard({
   score,
   deltaLabel = 'ΔE',
@@ -76,7 +103,7 @@ export function ScoreCard({
       </View>
       {recipe != null && recipe.length > 0 && (
         <View style={styles.recipeList}>
-          {recipe.map((part, i) => (
+          {reduceRecipeParts(recipe).map((part, i) => (
             <View key={`${part.name}-${i}`} style={styles.recipeRow}>
               <View style={[styles.recipeBullet, { backgroundColor: part.hex }]} />
               <Text style={styles.recipeText}>
