@@ -22,8 +22,10 @@ import { DrawerContent } from './src/navigation/DrawerContent';
 import { DevPanel } from './src/screens/DevPanel';
 import { Home } from './src/screens/Home';
 import { Orientation } from './src/screens/Orientation';
+import { CustomSetPicker } from './src/screens/CustomSetPicker';
 import { MyStudio } from './src/screens/MyStudio';
 import { PhotoMatch } from './src/screens/PhotoMatch';
+import { SwapSet } from './src/screens/SwapSet';
 import { Placeholder } from './src/screens/Placeholder';
 import { Practice } from './src/screens/Practice';
 import { Settings } from './src/screens/Settings';
@@ -44,6 +46,8 @@ type DrawerParamList = {
   ValueLesson: undefined;
   PhotoMatch: undefined;
   MyStudio: undefined;
+  SwapSet: undefined;
+  CustomSetPicker: undefined;
   StudioPass: undefined;
   Settings: undefined;
   DevPanel: undefined;
@@ -151,8 +155,26 @@ function MainDrawer() {
           <SafeAreaView style={styles.root}>
             <MyStudio
               onOpenDrawer={() => navigation.openDrawer()}
-              onOpenSwapSet={() => navigation.navigate('StudioPass')}
+              onOpenSwapSet={() => navigation.navigate('SwapSet')}
             />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="SwapSet" options={{ drawerItemStyle: { display: 'none' } }}>
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <SwapSet
+              onOpenDrawer={() => navigation.openDrawer()}
+              onOpenCustomPicker={() => navigation.navigate('CustomSetPicker')}
+              onOpenStudioPass={() => navigation.navigate('StudioPass')}
+            />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="CustomSetPicker" options={{ drawerItemStyle: { display: 'none' } }}>
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <CustomSetPicker onBack={() => navigation.navigate('SwapSet')} />
           </SafeAreaView>
         )}
       </Drawer.Screen>
