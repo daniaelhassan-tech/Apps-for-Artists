@@ -94,8 +94,13 @@ const KnifeImage = require('../../../packages/UI-assets/PaletteKnife.png');
 // speed peaks near center, falls to zero at outer rim), plus `setRecipeTargetK`
 // + `RECIPE_PULL` so the canvas color converges toward analytical truth while
 // the paint physically swirls. A final `homogenize` locks in the truth color.
-const VORTEX_DURATION_MS = 1400;
-const VORTEX_TICKS = 28;
+// Vortex duration extended from 1400 → 2400 ms (and ticks 28 → 48 so each
+// tick still fires ~50 ms apart, keeping the per-tick stir energy constant).
+// Peak velocity unchanged — more time on the field, not a harder spin — so
+// RECIPE_PULL has enough integrated frames to bring the canvas close to the
+// analytical truth without needing a homogenize snap at the end.
+const VORTEX_DURATION_MS = 2400;
+const VORTEX_TICKS = 48;
 const VORTEX_TICK_MS = Math.round(VORTEX_DURATION_MS / VORTEX_TICKS);
 const VORTEX_RINGS = 4;
 const VORTEX_RING_SAMPLES = 8;
@@ -405,9 +410,17 @@ export function ColorMatchScreen({
     }
 
     // Tell the engine where the canvas should converge: per-frame `RECIPE_PULL`
-    // lerps every painted pixel toward this K while the vortex spins.
+    // lerps every painted pixel toward this K while the vortex spins. During
+    // normal painting RECIPE_PULL is intentionally tiny (0.02) so the canvas
+    // doesn't visibly drift between strokes — but during the explicit stir
+    // we want strong convergence, so we crank it 6× then restore at the end.
+    // At 0.12/frame the canvas reaches ~98% of truth in ~30 frames (~500 ms),
+    // visibly mixing in over the first half of the vortex.
     const truthK = mixedTruthK(stateRef.current);
-    if (truthK != null) engine.setRecipeTargetK(truthK);
+    if (truthK != null) {
+      engine.setRecipeTargetK(truthK);
+      engine.updateConfig({ RECIPE_PULL: 0.12 });
+    }
 
     for (let tick = 0; tick < VORTEX_TICKS; tick++) {
       stirTimersRef.current.push(
@@ -438,15 +451,12 @@ export function ColorMatchScreen({
 
     stirTimersRef.current.push(
       setTimeout(() => {
-        // Disable the per-frame pull so subsequent gestures don't keep tugging.
-        // We deliberately do NOT call engine.homogenize() here — that would
-        // snap every painted pixel to a single uniform K, wiping out the
-        // HEIGHT_NOISE impasto texture and knife-mix streaks. The vortex +
-        // ambient recipe-pull have already brought the canvas close to the
-        // analytical truth; we keep the texture and let the score reflect
-        // what's actually on the canvas.
+        // Disable the per-frame pull so subsequent gestures don't keep tugging
+        // and restore RECIPE_PULL to its low painting-time value so the play
+        // phase doesn't drag every pixel toward the truth K.
         if (truthK != null) {
           engine.setRecipeTargetK(null);
+          engine.updateConfig({ RECIPE_PULL: 0.02 });
         }
         onStateChange(finalizeMix(stateRef.current));
       }, VORTEX_DURATION_MS),
