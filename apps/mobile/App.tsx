@@ -25,6 +25,7 @@ import { Orientation } from './src/screens/Orientation';
 import { CustomSetPicker } from './src/screens/CustomSetPicker';
 import { MyStudio } from './src/screens/MyStudio';
 import { PhotoMatch } from './src/screens/PhotoMatch';
+import { StudioPass } from './src/screens/StudioPass';
 import { SwapSet } from './src/screens/SwapSet';
 import { Placeholder } from './src/screens/Placeholder';
 import { Practice } from './src/screens/Practice';
@@ -181,10 +182,9 @@ function MainDrawer() {
       <Drawer.Screen name="StudioPass">
         {({ navigation }) => (
           <SafeAreaView style={styles.root}>
-            <Placeholder
-              title="Studio Pass"
-              body="30-day trial CTA and three tier cards. Lands in Phase 11. RevenueCat is a follow-up."
+            <StudioPass
               onOpenDrawer={() => navigation.openDrawer()}
+              onPurchased={() => navigation.navigate('Home')}
             />
           </SafeAreaView>
         )}
