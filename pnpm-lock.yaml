@@ -44,6 +44,9 @@ importers:
       '@afa/mode-color-match':
         specifier: workspace:*
         version: link:../../modes/color-match
+      '@afa/mode-photo-paint':
+        specifier: workspace:*
+        version: link:../../modes/photo-paint
       '@afa/modes':
         specifier: workspace:*
         version: link:../../modes
@@ -104,6 +107,9 @@ importers:
       '@afa/mode-color-match':
         specifier: workspace:*
         version: link:color-match
+      '@afa/mode-photo-paint':
+        specifier: workspace:*
+        version: link:photo-paint
     devDependencies:
       typescript:
         specifier: ^5.6.3
@@ -120,6 +126,40 @@ importers:
       '@afa/game-shell':
         specifier: workspace:*
         version: link:../../packages/game-shell
+      '@afa/paint-data':
+        specifier: workspace:*
+        version: link:../../packages/paint-data
+    devDependencies:
+      '@types/react':
+        specifier: 19.1.17
+        version: 19.1.17
+      react:
+        specifier: 19.1.0
+        version: 19.1.0
+      react-native:
+        specifier: 0.81.5
+        version: 0.81.5(@babel/core@7.29.0)(@react-native/metro-config@0.85.3(@babel/core@7.29.0))(@types/react@19.1.17)(react@19.1.0)
+      typescript:
+        specifier: ^5.6.3
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.4
+        version: 2.1.9(@types/node@20.19.41)(lightningcss@1.32.0)(terser@5.47.1)
+
+  modes/photo-paint:
+    dependencies:
+      '@afa/color-engine':
+        specifier: workspace:*
+        version: link:../../packages/color-engine
+      '@afa/fluid-engine':
+        specifier: workspace:*
+        version: link:../../packages/fluid-engine
+      '@afa/game-shell':
+        specifier: workspace:*
+        version: link:../../packages/game-shell
+      '@afa/mode-color-match':
+        specifier: workspace:*
+        version: link:../color-match
       '@afa/paint-data':
         specifier: workspace:*
         version: link:../../packages/paint-data

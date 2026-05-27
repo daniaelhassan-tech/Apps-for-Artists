@@ -1,10 +1,8 @@
 /*
- * Shell entry. Mode-agnostic — picks the first registered mode from
- * the ALL_MODES registry and hosts it via game-shell's <ModeHost>.
- * Persistence and seed wiring live in ModeHost; this file just mounts.
- *
- * When more than one mode exists, a selector lands here that iterates
- * the registry instead of hardcoding the first entry.
+ * Shell entry. Mounts the photo-paint mode directly — single-mode preview
+ * for the photo-paint prototype. The overall app-level UX (home screen,
+ * mode selector, progression) is being worked out in a separate stream.
+ * When that lands, this file goes back to hosting a registry-aware home.
  */
 
 import { ModeHost } from '@afa/game-shell';
@@ -14,7 +12,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-const ACTIVE_MODE = ALL_MODES[0];
+const ACTIVE_MODE = ALL_MODES.find((m) => m.id === 'photo-paint') ?? ALL_MODES[0];
 
 export default function App() {
   if (ACTIVE_MODE == null) {

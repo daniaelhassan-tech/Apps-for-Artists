@@ -1,0 +1,34 @@
+{
+  "name": "@afa/mode-photo-paint",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Photo-paint game mode — takes a user photo, extracts a k-color palette via on-device k-means in Lab, walks the player through mixing each color one at a time, and assembles a painting palette. See ADR-0005 and docs/plans/photo-paint-v1.md.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@afa/color-engine": "workspace:*",
+    "@afa/fluid-engine": "workspace:*",
+    "@afa/game-shell": "workspace:*",
+    "@afa/mode-color-match": "workspace:*",
+    "@afa/paint-data": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "react-native": "*"
+  },
+  "devDependencies": {
+    "@types/react": "~19.1.0",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  }
+}
