@@ -212,6 +212,51 @@
         display: flex; align-items: center; justify-content: space-between;
         margin-top: var(--space-2);
       }
+      .link-action.centered {
+        display: flex; margin: 0 auto; justify-content: center;
+      }
+
+      /* ============ SHARE PREVIEW MODAL ============ */
+      .share-modal {
+        position: fixed; inset: 0;
+        background: rgba(26, 26, 24, 0.78);
+        display: none; align-items: center; justify-content: center;
+        padding: var(--space-3);
+        z-index: 300;
+      }
+      .share-modal.show { display: flex; }
+      .share-modal-inner {
+        background: var(--paper); border-radius: 14px;
+        width: 100%; max-width: 380px;
+        padding: var(--space-4);
+        max-height: 92vh; overflow-y: auto;
+        position: relative;
+      }
+      .share-modal-close {
+        position: absolute; top: 8px; right: 8px;
+        width: 36px; height: 36px;
+        background: transparent; border: none;
+        font-family: var(--display); font-weight: 700; font-size: 22px;
+        color: var(--ink-soft); cursor: pointer;
+      }
+      .share-modal h3 {
+        font-family: var(--display); font-weight: 700;
+        font-size: 18px; margin: 0 0 var(--space-3);
+      }
+      .share-canvas-wrap {
+        background: var(--paper-warm);
+        padding: var(--space-3); border-radius: 10px;
+        margin-bottom: var(--space-3);
+        display: flex; justify-content: center;
+      }
+      .share-canvas-wrap canvas {
+        max-width: 100%; height: auto; border-radius: 6px;
+        box-shadow: 0 4px 12px -4px rgba(26, 26, 24, 0.18);
+      }
+      .share-modal .share-buttons {
+        display: flex; gap: var(--space-2);
+      }
+      .share-modal .share-buttons .cta { flex: 1; }
 
       /* Headings */
       .h-display {
@@ -281,27 +326,19 @@
         color: var(--ink-soft); margin-bottom: var(--space-2);
       }
       .home-today {
-        padding: var(--space-3);
-        background: var(--ink); color: var(--paper);
+        padding: var(--space-4);
+        background: var(--paper-warm); color: var(--ink);
         border-radius: 10px; margin-bottom: var(--space-3);
       }
-      .home-today .caption { color: rgba(241, 236, 224, 0.65); }
-      .home-today h2 { color: var(--paper); margin: var(--space-1) 0 var(--space-3); font-size: 20px; }
+      .home-today .caption { color: var(--ink-quiet); }
+      .home-today h2 { color: var(--ink); margin: var(--space-1) 0 var(--space-3); font-size: 22px; }
       .home-today .swatch {
         height: 56px; border-radius: 6px;
-        box-shadow: 0 2px 0 rgba(241, 236, 224, 0.1), 0 8px 0 -3px var(--accent-deep);
+        box-shadow: 0 2px 0 var(--line-soft), 0 8px 0 -3px var(--accent-deep);
       }
       .home-today .cta {
         margin-top: var(--space-3);
-        background: var(--paper); color: var(--ink);
       }
-      .home-today .cta:active { background: var(--paper-warm); }
-      .home-today.done {
-        background: var(--paper-warm); color: var(--ink);
-      }
-      .home-today.done .caption { color: var(--ink-quiet); }
-      .home-today.done h2 { color: var(--ink); }
-      .home-today.done .cta { background: var(--ink); color: var(--paper); }
       .calendar {
         display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
         margin-top: var(--space-2);
@@ -887,6 +924,22 @@
     <!-- Toast notifications -->
     <div class="toast" id="toast"></div>
 
+    <!-- Share preview modal -->
+    <div class="share-modal" id="share-modal" onclick="if (event.target === this) closeSharePreview()">
+      <div class="share-modal-inner">
+        <button class="share-modal-close" onclick="closeSharePreview()">×</button>
+        <h3>Share your streak</h3>
+        <div class="share-canvas-wrap">
+          <canvas id="share-canvas"></canvas>
+        </div>
+        <div class="share-buttons">
+          <button class="cta outline compact" onclick="downloadShareImage()">Save</button>
+          <button class="cta accent compact" onclick="nativeShareImage()">Share</button>
+        </div>
+        <p style="font-size: 11px; color: var(--ink-quiet); text-align: center; margin: var(--space-3) 0 0">Share to WhatsApp, Messages, Mail, Snap, anything in your share menu.</p>
+      </div>
+    </div>
+
     <!-- Hidden developer flag panel -->
     <div class="flag-panel" id="flag-panel" onclick="if (event.target === this) hideFlags()">
       <div class="flag-panel-inner">
@@ -1282,16 +1335,13 @@
 
         if (cleared) {
           // Cleared state: full artifact inline. Share is the primary action.
-          card.classList.add('done');
           card.innerHTML = `
             <div class="caption">today · ${dateLabel}</div>
-            <h2 style="margin: 4px 0 10px">${cleared.title}</h2>
+            <h2 style="margin: 4px 0 12px">${cleared.title}</h2>
             <div class="cleared-strip" id="home-cleared-strip"></div>
-            <div class="cleared-footer-row">
-              <span class="caption" style="font-size: 10px">${cleared.attempts} of 6 attempts</span>
-              <button class="link-action" onclick="replayToday()"><span class="icon">↺</span> Try again</button>
-            </div>
-            <button class="cta accent compact tilted" style="margin-top: 14px" onclick="shareCleared()">${shareLabel(cleared)}</button>
+            <div class="caption" style="font-size: 10px; margin-top: 10px; text-align: center">${cleared.attempts} of 6 attempts</div>
+            <button class="link-action centered" style="margin-top: 6px" onclick="replayToday()"><span class="icon">↺</span> Try again</button>
+            <button class="cta accent compact tilted" style="margin-top: 12px" onclick="openSharePreview()">Share your streak!</button>
           `;
           const strip = card.querySelector('#home-cleared-strip');
           for (let i = 0; i < 6; i++) {
@@ -1305,12 +1355,11 @@
           }
         } else {
           // Not yet cleared: the daily target + Begin.
-          card.classList.remove('done');
           card.innerHTML = `
-            <div class="caption" style="color: rgba(241, 236, 224, 0.65)">today · ${dateLabel}</div>
-            <h2 style="color: var(--paper); margin: 4px 0 12px">Mix this ${today.name.toLowerCase()}</h2>
-            <div class="swatch" style="background: ${rgbToHex(today.rgb)}; height: 56px; border-radius: 6px; box-shadow: 0 2px 0 rgba(241, 236, 224, 0.1), 0 8px 0 -3px var(--accent-deep)"></div>
-            <button class="cta warm" style="margin-top: 12px" onclick="startTodaysMix()">Begin</button>
+            <div class="caption">today · ${dateLabel}</div>
+            <h2 style="margin: 4px 0 12px">Mix this ${today.name.toLowerCase()}</h2>
+            <div class="swatch" style="background: ${rgbToHex(today.rgb)}; height: 56px"></div>
+            <button class="cta accent compact" style="margin-top: 14px" onclick="startTodaysMix()">Begin</button>
           `;
         }
 
@@ -1569,18 +1618,183 @@
         }
         show('screen-mix');
       }
-      function shareCleared() {
+      /* ============================================================
+       * SHARE PREVIEW + NATIVE SHARE
+       * Build a sharable image on a canvas. Show it in a modal as the
+       * preview. Tap "Share" to invoke the native menu (WhatsApp, SMS,
+       * Mail, etc.) with the rendered PNG attached.
+       * ============================================================ */
+      function openSharePreview() {
         const cleared = state.cleared[state.currentDate];
-        if (!cleared) return;
-        const text = `Ultramarine · ${formatDate(state.currentDate)}\n${cleared.title}\n${cleared.attempts}/6 attempts`;
-        if (navigator.share) {
-          navigator.share({ text }).catch(() => toast('Copy: ' + text));
-        } else if (navigator.clipboard) {
-          navigator.clipboard.writeText(text).then(() => toast('Copied to clipboard'));
+        if (!cleared) { toast("Mix today's color first."); return; }
+        const canvas = document.getElementById('share-canvas');
+        drawShareCanvas(canvas, cleared);
+        document.getElementById('share-modal').classList.add('show');
+      }
+      function closeSharePreview() {
+        document.getElementById('share-modal').classList.remove('show');
+      }
+      function drawShareCanvas(canvas, cleared) {
+        // Render at 2x for retina; CSS will scale down to fit.
+        const W = 540, H = 720;  // 3:4 — Instagram-friendly portrait
+        const DPR = 2;
+        canvas.width = W * DPR; canvas.height = H * DPR;
+        canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+        const ctx = canvas.getContext('2d');
+        ctx.scale(DPR, DPR);
+
+        // paper background
+        ctx.fillStyle = '#f1ece0';
+        ctx.fillRect(0, 0, W, H);
+
+        // subtle grain dots
+        ctx.fillStyle = 'rgba(26, 26, 24, 0.05)';
+        for (let y = 0; y < H; y += 13) {
+          for (let x = 0; x < W; x += 13) {
+            ctx.beginPath(); ctx.arc(x, y, 0.7, 0, 2 * Math.PI); ctx.fill();
+          }
+        }
+
+        // Wordmark — small caps at top
+        ctx.fillStyle = '#1a1a18';
+        ctx.font = "700 12px Manrope, system-ui, sans-serif";
+        ctx.textAlign = 'left';
+        ctx.fillText('U L T R A M A R I N E', 32, 44);
+
+        // Date — top right
+        ctx.font = "600 12px Manrope, system-ui, sans-serif";
+        ctx.fillStyle = '#8a8479';
+        ctx.textAlign = 'right';
+        ctx.fillText(formatDate(state.currentDate).toUpperCase(), W - 32, 44);
+
+        // Streak label
+        const streak = getStreakDays();
+        const streakText = `${streak} day${streak === 1 ? '' : 's'}`;
+        // Paint smear (faux — drawn with two organic shapes)
+        const smearY = 78;
+        ctx.fillStyle = 'rgba(26, 26, 24, 0.10)';
+        drawSmear(ctx, 32, smearY, W - 64, 22);
+        const fillW = Math.min((streak / 30), 1) * (W - 64);
+        if (fillW > 4) {
+          ctx.fillStyle = '#1e2d8f';
+          drawSmear(ctx, 32, smearY, fillW, 22);
+        }
+        ctx.font = "700 14px Manrope, system-ui, sans-serif";
+        ctx.fillStyle = '#1a1a18';
+        ctx.textAlign = 'right';
+        ctx.fillText(streakText + ' streak', W - 38, smearY + 16);
+
+        // Big title
+        ctx.font = "700 38px Manrope, system-ui, sans-serif";
+        ctx.fillStyle = '#1a1a18';
+        ctx.textAlign = 'left';
+        ctx.fillText(cleared.title, 32, 180);
+
+        // Subtitle
+        ctx.font = "500 14px Manrope, system-ui, sans-serif";
+        ctx.fillStyle = '#4b4842';
+        ctx.fillText(`${cleared.attempts} of 6 attempts`, 32, 206);
+
+        // Target swatch (the answer) — small label
+        ctx.font = "700 11px Manrope, system-ui, sans-serif";
+        ctx.fillStyle = '#8a8479';
+        ctx.fillText('TARGET', 32, 240);
+        const targetRgb = todaysTarget().rgb;
+        const targetHex = rgbToHex(targetRgb);
+        roundRect(ctx, 32, 250, W - 64, 56, 6);
+        ctx.fillStyle = targetHex;
+        ctx.fill();
+
+        // Attempt strip
+        ctx.font = "700 11px Manrope, system-ui, sans-serif";
+        ctx.fillStyle = '#8a8479';
+        ctx.fillText('YOUR ATTEMPTS', 32, 340);
+        const stripX = 32, stripY = 350, stripW = W - 64, stripH = 60;
+        const slot = (stripW - 5 * 6) / 6;
+        for (let i = 0; i < 6; i++) {
+          const x = stripX + i * (slot + 6);
+          if (cleared.attemptsList[i]) {
+            roundRect(ctx, x, stripY, slot, stripH, 4);
+            ctx.fillStyle = cleared.attemptsList[i].hex;
+            ctx.fill();
+            if (i === cleared.best) {
+              roundRect(ctx, x, stripY, slot, stripH, 4);
+              ctx.strokeStyle = '#1a1a18';
+              ctx.lineWidth = 3;
+              ctx.stroke();
+            }
+          } else {
+            roundRect(ctx, x, stripY, slot, stripH, 4);
+            ctx.fillStyle = '#e5decf';
+            ctx.fill();
+          }
+        }
+
+        // Footer mark
+        ctx.font = "600 11px Manrope, system-ui, sans-serif";
+        ctx.fillStyle = '#8a8479';
+        ctx.textAlign = 'center';
+        ctx.fillText('ultramarine · mix the colors painters love', W / 2, H - 32);
+      }
+      function drawSmear(ctx, x, y, w, h) {
+        // A soft, slightly-irregular rounded bar — pretending to be a paint smear.
+        ctx.beginPath();
+        const r = h / 2;
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.bezierCurveTo(x + w - r/3, y, x + w, y + h/3, x + w, y + h/2);
+        ctx.bezierCurveTo(x + w, y + h - h/3, x + w - r/3, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.bezierCurveTo(x + r/3, y + h, x, y + h - h/3, x, y + h/2);
+        ctx.bezierCurveTo(x, y + h/3, x + r/3, y, x + r, y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+      async function canvasToBlob(canvas) {
+        return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      }
+      async function nativeShareImage() {
+        const canvas = document.getElementById('share-canvas');
+        const cleared = state.cleared[state.currentDate];
+        const blob = await canvasToBlob(canvas);
+        const file = new File([blob], `ultramarine-${state.currentDate}.png`, { type: 'image/png' });
+        const text = `Ultramarine · ${formatDate(state.currentDate)}\n${cleared.title} · ${cleared.attempts}/6 attempts`;
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], text, title: 'Ultramarine' });
+          } catch (err) {
+            if (err.name !== 'AbortError') downloadShareImage();
+          }
+        } else if (navigator.share) {
+          try { await navigator.share({ text }); }
+          catch (err) { if (err.name !== 'AbortError') downloadShareImage(); }
         } else {
-          toast(text);
+          downloadShareImage();
         }
       }
+      function downloadShareImage() {
+        const canvas = document.getElementById('share-canvas');
+        const url = canvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = url; a.download = `ultramarine-${state.currentDate}.png`;
+        document.body.appendChild(a); a.click(); a.remove();
+        toast('Image saved');
+      }
+      // Back-compat: old code paths still call shareCleared(); route to preview.
+      function shareCleared() { openSharePreview(); }
 
       /* ============================================================
        * MY STUDIO
