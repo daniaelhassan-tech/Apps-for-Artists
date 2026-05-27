@@ -17,6 +17,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { Home } from './src/screens/Home';
 import { Orientation } from './src/screens/Orientation';
 import { loadJourneyState } from './src/lib/journeyState';
 import { colors, space, type as typeTokens, radius } from './src/theme';
@@ -24,6 +25,7 @@ import { colors, space, type as typeTokens, radius } from './src/theme';
 type RootStackParamList = {
   Orientation: undefined;
   Home: undefined;
+  ModeBrowse: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -55,7 +57,18 @@ export default function App() {
                 </SafeAreaView>
               )}
             </Stack.Screen>
-            <Stack.Screen name="Home" component={HomePlaceholder} />
+            <Stack.Screen name="Home">
+              {({ navigation }) => (
+                <SafeAreaView style={styles.root}>
+                  <Home
+                    onOpenDrawer={() => navigation.navigate('ModeBrowse')}
+                    onOpenStudio={() => navigation.navigate('ModeBrowse')}
+                    onBeginTodaysMix={() => navigation.navigate('ModeBrowse')}
+                  />
+                </SafeAreaView>
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="ModeBrowse" component={ModeBrowse} />
           </Stack.Navigator>
         </NavigationContainer>
         <StatusBar style="auto" />
@@ -65,11 +78,12 @@ export default function App() {
 }
 
 /*
- * Placeholder Home — preserves the existing mode-selector UX so the app is
- * still usable end-to-end while Phase 3 (real Home) is in flight. Replaced
- * entirely when the journey Home screen lands.
+ * Mode browser — temporary catch-all surface reached when Home's hamburger
+ * / Studio orb / Begin button are tapped, before the Drawer (Phase 4),
+ * TodaysMix (Phase 5), and My Studio (Phase 9) screens land. Surfaces the
+ * mode selector so testers can still reach Color Match and Photo Paint.
  */
-function HomePlaceholder() {
+function ModeBrowse() {
   const [selected, setSelected] = useState<GameMode<unknown, unknown> | null>(null);
 
   return (
