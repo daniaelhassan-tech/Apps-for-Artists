@@ -17,8 +17,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { DevPanel } from './src/screens/DevPanel';
 import { Home } from './src/screens/Home';
 import { Orientation } from './src/screens/Orientation';
+import { Settings } from './src/screens/Settings';
 import { loadJourneyState } from './src/lib/journeyState';
 import { colors, space, type as typeTokens, radius } from './src/theme';
 
@@ -26,6 +28,8 @@ type RootStackParamList = {
   Orientation: undefined;
   Home: undefined;
   ModeBrowse: undefined;
+  Settings: undefined;
+  DevPanel: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -69,6 +73,23 @@ export default function App() {
               )}
             </Stack.Screen>
             <Stack.Screen name="ModeBrowse" component={ModeBrowse} />
+            <Stack.Screen name="Settings">
+              {({ navigation }) => (
+                <SafeAreaView style={styles.root}>
+                  <Settings
+                    onBack={() => navigation.goBack()}
+                    onOpenDevPanel={() => navigation.navigate('DevPanel')}
+                  />
+                </SafeAreaView>
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="DevPanel">
+              {({ navigation }) => (
+                <SafeAreaView style={styles.root}>
+                  <DevPanel onBack={() => navigation.goBack()} />
+                </SafeAreaView>
+              )}
+            </Stack.Screen>
           </Stack.Navigator>
         </NavigationContainer>
         <StatusBar style="auto" />
@@ -83,13 +104,21 @@ export default function App() {
  * TodaysMix (Phase 5), and My Studio (Phase 9) screens land. Surfaces the
  * mode selector so testers can still reach Color Match and Photo Paint.
  */
-function ModeBrowse() {
+function ModeBrowse({
+  navigation,
+}: {
+  navigation: { navigate: (route: 'Settings') => void; goBack: () => void };
+}) {
   const [selected, setSelected] = useState<GameMode<unknown, unknown> | null>(null);
 
   return (
     <SafeAreaView style={styles.root}>
       {selected == null ? (
-        <ModeSelector modes={ALL_MODES} onPick={setSelected} />
+        <ModeSelector
+          modes={ALL_MODES}
+          onPick={setSelected}
+          onOpenSettings={() => navigation.navigate('Settings')}
+        />
       ) : (
         <View style={styles.modeContainer}>
           <Pressable
@@ -110,9 +139,11 @@ function ModeBrowse() {
 function ModeSelector({
   modes,
   onPick,
+  onOpenSettings,
 }: {
   modes: ReadonlyArray<GameMode<unknown, unknown>>;
   onPick: (mode: GameMode<unknown, unknown>) => void;
+  onOpenSettings?: () => void;
 }) {
   return (
     <View style={styles.selector}>
@@ -142,6 +173,16 @@ function ModeSelector({
           );
         })}
       </View>
+      {onOpenSettings && (
+        <Pressable
+          onPress={onOpenSettings}
+          accessibilityRole="button"
+          accessibilityLabel="Open settings"
+          style={({ pressed }) => [styles.settingsLink, pressed && { opacity: 0.6 }]}
+        >
+          <Text style={styles.settingsLinkText}>Settings</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -213,5 +254,16 @@ const styles = StyleSheet.create({
     fontSize: typeTokens.bodyS,
     color: colors.inkQuiet,
     lineHeight: 18,
+  },
+  settingsLink: {
+    marginTop: space.s5,
+    alignSelf: 'center',
+    paddingHorizontal: space.s4,
+    paddingVertical: space.s2,
+  },
+  settingsLinkText: {
+    fontSize: typeTokens.bodyM,
+    color: colors.inkSoft,
+    fontWeight: '600',
   },
 });
