@@ -11,6 +11,8 @@ export {
 export type { NamedRecipe, RecipePart } from './namedRecipes';
 export { NAMED_RECIPES, getRecipeByName } from './namedRecipes';
 export { COLOR_TIPS } from './colorTips';
+export type { PigmentSet } from './pigmentSets';
+export { CARDER_SET_IDS, PIGMENT_SETS, getPigmentSet } from './pigmentSets';
 // Curated tube-color catalog used by @afa/color-engine's `nameForHex` to
 // label the displayed target swatch with its closest real-paint name. The
 // names here describe what the color LOOKS like — not what is mixable

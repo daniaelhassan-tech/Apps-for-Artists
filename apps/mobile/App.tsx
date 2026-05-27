@@ -22,9 +22,16 @@ import { DrawerContent } from './src/navigation/DrawerContent';
 import { DevPanel } from './src/screens/DevPanel';
 import { Home } from './src/screens/Home';
 import { Orientation } from './src/screens/Orientation';
+import { CustomSetPicker } from './src/screens/CustomSetPicker';
+import { MyStudio } from './src/screens/MyStudio';
+import { PhotoMatch } from './src/screens/PhotoMatch';
+import { StudioPass } from './src/screens/StudioPass';
+import { SwapSet } from './src/screens/SwapSet';
 import { Placeholder } from './src/screens/Placeholder';
+import { Practice } from './src/screens/Practice';
 import { Settings } from './src/screens/Settings';
 import { TodaysMix } from './src/screens/TodaysMix';
+import { ValueLesson } from './src/screens/ValueLesson';
 import { loadJourneyState } from './src/lib/journeyState';
 import { colors } from './src/theme';
 
@@ -37,8 +44,11 @@ type DrawerParamList = {
   Home: undefined;
   TodaysMix: undefined;
   Practice: undefined;
+  ValueLesson: undefined;
   PhotoMatch: undefined;
   MyStudio: undefined;
+  SwapSet: undefined;
+  CustomSetPicker: undefined;
   StudioPass: undefined;
   Settings: undefined;
   DevPanel: undefined;
@@ -120,43 +130,61 @@ function MainDrawer() {
       <Drawer.Screen name="Practice">
         {({ navigation }) => (
           <SafeAreaView style={styles.root}>
-            <Placeholder
-              title="Practice"
-              body="The practice hub lands in Phase 7. Value lesson lives; Hue and Temperature are dim and coming soon."
+            <Practice
               onOpenDrawer={() => navigation.openDrawer()}
+              onOpenValueLesson={() => navigation.navigate('ValueLesson')}
             />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="ValueLesson" options={{ drawerItemStyle: { display: 'none' } }}>
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <ValueLesson onBack={() => navigation.navigate('Practice')} />
           </SafeAreaView>
         )}
       </Drawer.Screen>
       <Drawer.Screen name="PhotoMatch">
         {({ navigation }) => (
           <SafeAreaView style={styles.root}>
-            <Placeholder
-              title="Photo Match"
-              body="The Photo Paint mode lands in Phase 8 — registered in modes/index.ts and mounted via game-shell's ModeHost."
-              onOpenDrawer={() => navigation.openDrawer()}
-            />
+            <PhotoMatch onOpenDrawer={() => navigation.openDrawer()} />
           </SafeAreaView>
         )}
       </Drawer.Screen>
       <Drawer.Screen name="MyStudio">
         {({ navigation }) => (
           <SafeAreaView style={styles.root}>
-            <Placeholder
-              title="My Studio"
-              body="Streak smear, painted-month calendar, paintings, pigments, master palettes. Lands in Phase 9."
+            <MyStudio
               onOpenDrawer={() => navigation.openDrawer()}
+              onOpenSwapSet={() => navigation.navigate('SwapSet')}
             />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="SwapSet" options={{ drawerItemStyle: { display: 'none' } }}>
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <SwapSet
+              onOpenDrawer={() => navigation.openDrawer()}
+              onOpenCustomPicker={() => navigation.navigate('CustomSetPicker')}
+              onOpenStudioPass={() => navigation.navigate('StudioPass')}
+            />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="CustomSetPicker" options={{ drawerItemStyle: { display: 'none' } }}>
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <CustomSetPicker onBack={() => navigation.navigate('SwapSet')} />
           </SafeAreaView>
         )}
       </Drawer.Screen>
       <Drawer.Screen name="StudioPass">
         {({ navigation }) => (
           <SafeAreaView style={styles.root}>
-            <Placeholder
-              title="Studio Pass"
-              body="30-day trial CTA and three tier cards. Lands in Phase 11. RevenueCat is a follow-up."
+            <StudioPass
               onOpenDrawer={() => navigation.openDrawer()}
+              onPurchased={() => navigation.navigate('Home')}
             />
           </SafeAreaView>
         )}
