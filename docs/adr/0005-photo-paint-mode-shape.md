@@ -1,6 +1,6 @@
 # Photo-paint mode shape: wraps color-match, on-device, palette-only v1
 
-`photo-paint-game` is a planned second mode that takes a user photo, extracts a k-color palette, and walks the user through mixing each color one at a time. We've made several architectural choices that hang together as one shape: the mode wraps color-match-game by importing its `ColorMatchScreen` with externally-supplied targets, the entire photo pipeline runs on-device, every target is gamut-snapped to the active palette so nothing is unmixable, and v1 ships with a painting-palette artifact only — the canvas-wash reward animation is deferred to v2.
+`photo-paint-game` is a planned second mode that takes a user photo, extracts a k-color palette, and walks the user through mixing each color one at a time. We've made several architectural choices that hang together as one shape: the mode wraps color-match-game by importing its `ColorMatchScreen` with externally-supplied targets, the entire photo pipeline runs on-device, every target is snapped to the active palette so nothing is unmixable, and v1 ships with a painting-palette artifact only — the canvas-wash reward animation is deferred to v2.
 
 ## Status
 
@@ -16,7 +16,7 @@ Accepted (design). Not yet implemented.
 
 4. **Dynamic k, candidate set {4, 6, 8, 10, 12}, elbow method, override allowed.** k is chosen automatically from cluster-quality scoring across the candidate set; user can adjust ±. Photos that don't admit at least k=4 with meaningful separation are rejected ("too simple — pick another photo") rather than padded with redundant clusters.
 
-5. **Gamut snap is mandatory.** Each raw k-means centroid is projected to the closest color the **active palette** can mix. Target cards and the simplified image always use snapped colors. The user is never presented with an unmixable target. When no acceptable snap exists, a just-in-time "add a paint" affordance surfaces a recommendation from the **pigment library**.
+5. **Snap-near-mix is mandatory.** Each raw k-means centroid is projected to the closest color the **active palette** can mix. Target cards and the simplified image always use snapped colors. The user is never presented with an unmixable target. When no acceptable snap exists, a just-in-time "add a paint" affordance surfaces a recommendation from the **pigment library**.
 
 6. **Always-available palette expansion, canvas persists.** A persistent "add a paint" affordance is available throughout each card (not score-gated, not frustration-gated). When the user adds a pigment from the library, their in-progress trial canvas persists — the new pigment is simply added to the dock. Pigments added during a session join the **active palette** permanently (no session-scoped pigments).
 
@@ -46,7 +46,7 @@ Accepted (design). Not yet implemented.
 ## Consequences
 
 - **Color-match-game gets one small additive change**: `ColorMatchScreen` accepts an optional external target. The free-tier mode's behavior is unchanged; live branches in the color-match-game worktree are not destabilized.
-- **`@afa/color-engine` gains `describePaletteHarmony`** and a `gamutSnap` (or equivalent — exact API TBD by [pigment-engine](.claude/agents/pigment-engine.md)). Both are pure functions; both are testable in isolation.
+- **`@afa/color-engine` gains `describePaletteHarmony`** and a `snapNearMix` (or equivalent — exact API TBD by [pigment-engine](.claude/agents/pigment-engine.md)). Both are pure functions; both are testable in isolation.
 - **`@afa/game-shell` gains an `activePalette` slot** in player state, alongside whatever color-match-game persists today. Both modes read from it.
 - **No `GameMode` contract change.** Photo-paint fits the existing `GameMode<TState, TScore>` shape with `TState` capturing the photo, the card stack, the painting palette, and per-card progress.
 - **No fluid-engine work in v1.** The canvas-wash deferral is what makes this possible. v2 will require a region-bounded wash primitive on fluid-engine; that is a separately-scoped change.
