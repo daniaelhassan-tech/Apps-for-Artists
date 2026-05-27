@@ -23,8 +23,10 @@ import { DevPanel } from './src/screens/DevPanel';
 import { Home } from './src/screens/Home';
 import { Orientation } from './src/screens/Orientation';
 import { Placeholder } from './src/screens/Placeholder';
+import { Practice } from './src/screens/Practice';
 import { Settings } from './src/screens/Settings';
 import { TodaysMix } from './src/screens/TodaysMix';
+import { ValueLesson } from './src/screens/ValueLesson';
 import { loadJourneyState } from './src/lib/journeyState';
 import { colors } from './src/theme';
 
@@ -37,6 +39,7 @@ type DrawerParamList = {
   Home: undefined;
   TodaysMix: undefined;
   Practice: undefined;
+  ValueLesson: undefined;
   PhotoMatch: undefined;
   MyStudio: undefined;
   StudioPass: undefined;
@@ -120,11 +123,17 @@ function MainDrawer() {
       <Drawer.Screen name="Practice">
         {({ navigation }) => (
           <SafeAreaView style={styles.root}>
-            <Placeholder
-              title="Practice"
-              body="The practice hub lands in Phase 7. Value lesson lives; Hue and Temperature are dim and coming soon."
+            <Practice
               onOpenDrawer={() => navigation.openDrawer()}
+              onOpenValueLesson={() => navigation.navigate('ValueLesson')}
             />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="ValueLesson" options={{ drawerItemStyle: { display: 'none' } }}>
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <ValueLesson onBack={() => navigation.navigate('Practice')} />
           </SafeAreaView>
         )}
       </Drawer.Screen>
