@@ -18,7 +18,11 @@
     "@afa/fluid-engine": "workspace:*",
     "@afa/game-shell": "workspace:*",
     "@afa/mode-color-match": "workspace:*",
-    "@afa/paint-data": "workspace:*"
+    "@afa/paint-data": "workspace:*",
+    "expo-asset": "^56.0.15",
+    "expo-image-manipulator": "^56.0.15",
+    "expo-image-picker": "^56.0.14",
+    "jpeg-js": "^0.4.4"
   },
   "peerDependencies": {
     "react": "*",

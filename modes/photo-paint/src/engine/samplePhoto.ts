@@ -29,8 +29,12 @@ export interface SourcePhoto {
   readonly height: number;
   /** Hex-RGB rendering of the source pixels — for thumbnail / fallback. */
   readonly previewHex: readonly string[];
-  /** Optional larger JPEG data URI — used for high-fidelity reference rendering. */
-  readonly displayDataUrl?: string;
+  /**
+   * Optional URI for high-fidelity reference rendering. On web this is
+   * a data: URI from the canvas; on native it's the local file URI
+   * from expo-image-picker / expo-asset.
+   */
+  readonly displayUri?: string;
 }
 
 /** Back-compat alias for the procedural samples. New code uses SourcePhoto. */

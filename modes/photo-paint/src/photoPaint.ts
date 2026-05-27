@@ -22,8 +22,12 @@ export const photoPaint: GameMode<PhotoPaintState, PhotoPaintScore> = {
     title: 'Photo Paint',
     shortDescription:
       'Turn a photo into a painter’s palette. Mix every color, take it to the easel.',
-    // Stub for v1. Real IAP wiring is post-v1 (see ADR-0005).
-    iapSku: null,
+    // Photo-paint is a Studio Pass tier feature. The shell uses this
+    // SKU to render the Studio Pass badge and (in the real onboarding /
+    // home flow) to gate entry behind the IAP. Stub matched to the
+    // 'studio-pass' identifier; real IAP wiring lands with the broader
+    // app UX rebuild.
+    iapSku: 'studio-pass',
   },
   initialState: initialPhotoPaintState,
   score: scorePhotoPaintState,
