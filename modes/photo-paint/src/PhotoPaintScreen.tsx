@@ -69,7 +69,7 @@ import {
   type PhotoPaintState,
   type SavedPainting,
 } from './engine';
-import { pickPhotoFromLibrary, loadPhotoFromUrl } from './engine/photoLoader';
+import { loadStockPhoto, pickPhotoFromLibrary } from './engine/photoLoader';
 import type { SourcePhoto } from './engine/samplePhoto';
 import { FAMOUS_PAINTINGS, STOCK_PHOTOS } from './engine/stockPhotos';
 
@@ -137,9 +137,8 @@ export function PhotoPaintScreen({
   const handlePickStock = useCallback(
     async (entry: (typeof STOCK_PHOTOS)[number]) => {
       onStateChange({ ...state, phase: 'processing', photo: null });
-      const photo = await loadPhotoFromUrl(entry.fullUrl, entry.title, entry.id);
+      const photo = await loadStockPhoto(entry.asset, entry.title, entry.id);
       if (photo == null) {
-        // Soft fail — stay on processing for a beat then bounce back.
         setTimeout(() => onStateChange({ ...state, phase: 'choosing-photo' }), 800);
         return;
       }
@@ -343,7 +342,7 @@ function ChooseScreen({
             accessibilityRole="button"
             accessibilityLabel={`Use stock photo ${entry.title}`}
           >
-            <Image source={{ uri: entry.thumbnailUrl }} style={styles.stockThumb} />
+            <Image source={entry.asset} style={styles.stockThumb} />
             <Text style={styles.stockTitle} numberOfLines={1}>
               {entry.title}
             </Text>
@@ -407,8 +406,8 @@ function ChooseScreen({
 
 function SavedThumb({ painting }: { painting: SavedPainting }) {
   const photo = painting.photo;
-  if (photo.displayDataUrl != null) {
-    return <Image source={{ uri: photo.displayDataUrl }} style={styles.savedThumbImg} />;
+  if (photo.displayUri != null) {
+    return <Image source={{ uri: photo.displayUri }} style={styles.savedThumbImg} />;
   }
   return <PhotoGridThumb photo={photo} size={72} rounded />;
 }
@@ -1003,7 +1002,7 @@ function PhotoThumb({
   onMarkerTap?: (cardIndex: number) => void;
   onMarkerRemove?: (cardIndex: number) => void;
 }) {
-  const useImage = photo.displayDataUrl != null;
+  const useImage = photo.displayUri != null;
   const containerStyle = {
     width: size,
     height: size,
@@ -1037,7 +1036,7 @@ function PhotoThumb({
   const body = (
     <>
       {useImage ? (
-        <Image source={{ uri: photo.displayDataUrl! }} style={{ width: size, height: size }} />
+        <Image source={{ uri: photo.displayUri! }} style={{ width: size, height: size }} />
       ) : (
         <PhotoGridThumb photo={photo} size={size} rounded={false} embedded />
       )}

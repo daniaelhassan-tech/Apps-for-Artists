@@ -40,6 +40,14 @@
     },
     "updates": {
       "url": "https://u.expo.dev/d173d9d8-449a-4051-8197-8e342e882b27"
-    }
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Apps for Artists needs access to your photos so you can paint from them."
+        }
+      ]
+    ]
   }
 }

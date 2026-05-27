@@ -1,32 +1,22 @@
 /*
  * Curated photo catalog for the choosing-photo screen.
  *
- * Three sources:
- *   1. Stock photos: generic Unsplash CDN URLs covering typical photo-
- *      paint use cases (landscape, still life, portrait, urban). Loaded
- *      on demand when the player taps a tile.
- *   2. Famous paintings: gated behind the Studio Pass paywall. Tiles
- *      render the painting thumbnail but tapping opens the paywall modal
- *      instead of starting a session.
- *   3. (User uploads — handled by photoLoader.pickPhotoFromLibrary.)
+ * Stock photos are **bundled locally** so the prototype works offline
+ * (and so the player isn't waiting on a CDN every time they open the
+ * picker). Thumbnails + full-res share the same JPEG asset; Expo's
+ * asset bundling makes them part of the binary.
  *
- * The catalogs are hand-picked references — the user can swap any URL for
- * a different image without code changes.
- *
- * Network note: the staging website.html is otherwise self-contained, but
- * these URLs require internet to render the thumbnails and load the
- * full-resolution image for processing. On a real mobile build the stock
- * row would be served from an asset bundle and the famous-paintings row
- * would gate behind an IAP check.
+ * Famous-painting tiles remain URL-based — they're paywalled behind
+ * Studio Pass and don't load the full image until unlock.
  */
+
+import type { ImageSourcePropType } from 'react-native';
 
 export interface StockPhotoEntry {
   readonly id: string;
   readonly title: string;
-  /** URL of a small (~200px) thumbnail for the picker tile. */
-  readonly thumbnailUrl: string;
-  /** URL of the full-resolution image to load when the player picks. */
-  readonly fullUrl: string;
+  /** Bundled asset (require()'d). Used for the thumbnail AND for pixel sampling. */
+  readonly asset: ImageSourcePropType;
 }
 
 export interface FamousPainting {
@@ -39,30 +29,17 @@ export interface FamousPainting {
   readonly year: string;
 }
 
-// Unsplash is used as a generic CDN here for prototyping. Replace these
-// URLs with curated asset paths when the prototype is approved.
-const UNSPLASH = (id: string, w: number) =>
-  `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=80`;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const LANDSCAPE = require('../../assets/stock/landscape.jpg');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const STILL_LIFE = require('../../assets/stock/still-life.jpg');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const PORTRAIT = require('../../assets/stock/portrait.jpg');
 
 export const STOCK_PHOTOS: readonly StockPhotoEntry[] = [
-  {
-    id: 'stock-landscape',
-    title: 'Mountains at dusk',
-    thumbnailUrl: UNSPLASH('1506905925346-21bda4d32df4', 200),
-    fullUrl: UNSPLASH('1506905925346-21bda4d32df4', 800),
-  },
-  {
-    id: 'stock-still-life',
-    title: 'Fruit on linen',
-    thumbnailUrl: UNSPLASH('1610832958506-aa56368176cf', 200),
-    fullUrl: UNSPLASH('1610832958506-aa56368176cf', 800),
-  },
-  {
-    id: 'stock-portrait',
-    title: 'Garden portrait',
-    thumbnailUrl: UNSPLASH('1544005313-94ddf0286df2', 200),
-    fullUrl: UNSPLASH('1544005313-94ddf0286df2', 800),
-  },
+  { id: 'stock-landscape', title: 'Mountains at dusk', asset: LANDSCAPE },
+  { id: 'stock-still-life', title: 'Fruit on linen', asset: STILL_LIFE },
+  { id: 'stock-portrait', title: 'Garden portrait', asset: PORTRAIT },
 ];
 
 // Famous-painting thumbnails point to the painting's public-domain
