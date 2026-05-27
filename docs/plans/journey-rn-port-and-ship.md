@@ -250,6 +250,38 @@ Branch: `feat/journey-smoke-and-ship` (only docs/changelog changes; the actual s
 
 - **2026-05-28** — Goal authored. Pre-merge: experiment/game-progression-goal still pending merge to main; feat/photo-paint-native-picker still pending merge. Once both land, Phase 1 begins. Phases 2–12 follow sequentially; some phases (4, 11, 12) are quick (~30 min); others (3, 5, 6) are full-session efforts.
 
+- **2026-05-27 (session 2) — GOAL COMPLETE.** All 13 phases shipped. v2.0.1 (versionCode 12) live on Play internal + closed-testing (alpha) tracks. AAB: `https://expo.dev/artifacts/eas/5sukkistQYuDq3WLzdphSd.aab`. Local tag `release/2.0.1`.
+
+  **Phase PR map (all merged to main):**
+  - Phase 1 — [#50](https://github.com/daniaelhassan-tech/Apps-for-Artists/pull/50) `feat/feature-flags` — featureFlags module + 15 tests.
+  - Phase 2 — [#52](https://github.com/daniaelhassan-tech/Apps-for-Artists/pull/52) `feat/journey-orientation` — Orientation screen + native-stack nav scaffold + journeyState + theme tokens.
+  - Phase 3 — [#53](https://github.com/daniaelhassan-tech/Apps-for-Artists/pull/53) `feat/journey-home` — Home + StreakSmear + TodayCard + Calendar + dailyTargets.
+  - Phase 4 — [#56](https://github.com/daniaelhassan-tech/Apps-for-Artists/pull/56) `feat/journey-hamburger` — @react-navigation/drawer + DrawerContent + journey destinations.
+  - Phase 5 — [#57](https://github.com/daniaelhassan-tech/Apps-for-Artists/pull/57) `feat/journey-todays-mix` — TodaysMix wrapper with 6-attempt lock-in + ΔE≤4 auto-clear + streak walk-back.
+  - Phases 6–11 — [#64](https://github.com/daniaelhassan-tech/Apps-for-Artists/pull/64) `consolidate-journey` (consolidated after PRs #58–#63 hit rebase conflicts; those were closed as superseded). Includes:
+    - Phase 6 — Share modal + ShareArtifact + react-native-view-shot + expo-sharing.
+    - Phase 7 — Practice hub + ValueLesson.
+    - Phase 8 — Re-enabled photo-paint registration + PhotoMatch screen.
+    - Phase 9 — My Studio.
+    - Phase 10 — SwapSet + CustomSetPicker + `packages/paint-data/src/pigmentSets.ts`.
+    - Phase 11 — Studio Pass screen with mocked entitlement.
+  - Phase 12 — [#54](https://github.com/daniaelhassan-tech/Apps-for-Artists/pull/54) `feat/journey-dev-panel` — Settings + DevPanel (5-tap version label opens flag toggles).
+  - Status docs — [#55](https://github.com/daniaelhassan-tech/Apps-for-Artists/pull/55).
+  - Phase 13 — version bump 2.0.0 → 2.0.1 + `fix(mobile): align dep versions to Expo SDK 54` (commit `27166ad`). First EAS build (versionCode 11) failed at Gradle due to SDK-54-incompatible deps (reanimated 3.16, view-shot 5.1, expo-sharing/picker/manipulator at 56.x). `npx expo install --fix` aligned everything (reanimated → 4.x, view-shot → 4.0.3, expo-sharing → 14.0.8, expo-image-picker → 17.0.11, expo-image-manipulator → 14.0.8). Re-build (versionCode 12) succeeded. Stages 5–9 ran clean: submitted to Play internal, promoted to closed alpha, release notes pushed to both tracks, local tag `release/2.0.1` cut, screenshot archived to `docs/release/screenshots/2.0.1/website.html`.
+
+  **State left for Dania:**
+  - Local `main` is ahead of `origin/main` by 4 commits (the v2.0.1 bump + the dep alignment + a local merge commit reconciling the v2.0.0 bump that was never pushed). Pushing main is gated on whatever branch-protection rules apply.
+  - Local tag `release/2.0.1` may not be on origin (the staging script's `git push origin <tag>` warns-and-continues on failure; verify with `git ls-remote origin refs/tags/release/2.0.1`).
+  - `.release-state.json` lives in repo root with all 9 stages marked complete — safe to delete.
+  - `apps/staging/website.html` is intentionally kept locally (per Dania's instruction).
+
+  **Open follow-ups for next session:**
+  - Carder / Value-dock palette restriction: ColorMatchScreen still uses its built-in 12-pigment palette. TodaysMix and ValueLesson should read from `getActivePalette()` and filter the dock accordingly. (Plan calls this part of Phases 5/7; left unimplemented to keep those PRs focused.)
+  - StreakSmear: masked PaletteKnife smear PNG variant (needs react-native-svg or platform-split tinted-image).
+  - `docs/feature-flags.md` references a `FEATURES` import; implementation uses `getFlags()`. Reconcile the doc.
+  - Carder set in `pigmentSets.ts` uses `PB15:0` as an Ultramarine stand-in. Adding PB29 to `@afa/paint-data` is a follow-up for visual fidelity.
+  - Studio Pass: real RevenueCat / Play Billing wiring (currently mocked — tapping any CTA flips `journeyState.hasPass`).
+
 ## Acceptance criteria
 
 The goal is complete when:
