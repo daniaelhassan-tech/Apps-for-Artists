@@ -1,0 +1,1459 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#f1ece0" />
+    <title>Ultramarine — journey prototype</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --ink: #1a1a18;
+        --ink-soft: #4b4842;
+        --ink-quiet: #8a8479;
+        --paper: #f1ece0;
+        --paper-warm: #e5decf;
+        --accent: #1e2d8f;
+        --accent-deep: #13205f;
+        --warm: #e5311d;
+        --line: #d4cdb8;
+        --line-soft: #e2dbc8;
+        --display: 'Manrope', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        --body: 'Manrope', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 20px;
+        --space-5: 32px;
+        --space-6: 48px;
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body {
+        margin: 0; padding: 0; height: 100%;
+        font-family: var(--body);
+        background: var(--paper);
+        color: var(--ink);
+        overscroll-behavior: none;
+      }
+      body {
+        font-size: 16px; line-height: 1.5; font-weight: 400;
+        background-image:
+          radial-gradient(rgba(26, 26, 24, 0.05) 1px, transparent 1px),
+          radial-gradient(rgba(26, 26, 24, 0.03) 1px, transparent 1px);
+        background-position: 0 0, 7px 11px;
+        background-size: 13px 13px, 17px 17px;
+      }
+      h1, h2, h3, h4 { font-family: var(--display); margin: 0; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+      button { font-family: inherit; font-size: inherit; cursor: pointer; }
+      .caption {
+        font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+        color: var(--ink-quiet); font-weight: 700;
+      }
+
+      /* App container — phone-sized on desktop, full-screen on mobile */
+      .app {
+        max-width: 420px; min-height: 100vh; margin: 0 auto;
+        background: var(--paper);
+        position: relative;
+        background-image:
+          radial-gradient(rgba(26, 26, 24, 0.05) 1px, transparent 1px),
+          radial-gradient(rgba(26, 26, 24, 0.03) 1px, transparent 1px);
+        background-position: 0 0, 7px 11px;
+        background-size: 13px 13px, 17px 17px;
+        box-shadow: 0 0 0 1px var(--line);
+      }
+      @media (min-width: 421px) {
+        body { padding: 32px 0; }
+        .app { border-radius: 24px; box-shadow: 0 20px 60px -20px rgba(26, 26, 24, 0.25), 0 0 0 1px var(--line); min-height: 800px; overflow: hidden; }
+      }
+
+      /* Screen system */
+      .screen {
+        display: none; flex-direction: column;
+        min-height: 100vh; padding: var(--space-5) var(--space-4) var(--space-4);
+        position: relative;
+      }
+      @media (min-width: 421px) { .screen { min-height: 800px; } }
+      .screen.active { display: flex; }
+
+      /* Top chrome */
+      .top-chrome {
+        display: flex; justify-content: space-between; align-items: center;
+        padding-bottom: var(--space-2);
+        margin-bottom: var(--space-2);
+      }
+      .hamburger {
+        width: 44px; height: 44px;
+        display: flex; flex-direction: column; gap: 4px;
+        justify-content: center; align-items: flex-start;
+        background: transparent; border: none; padding: 0 0 0 4px;
+      }
+      .hamburger span { width: 22px; height: 2px; background: var(--ink); border-radius: 1px; }
+      .studio-orb {
+        width: 28px; height: 28px;
+        border-radius: 50%; background: var(--accent);
+        border: none; cursor: pointer; position: relative;
+      }
+      .studio-orb::after {
+        content: ''; position: absolute; inset: 6px 7px 9px 6px;
+        background: var(--accent-deep); opacity: 0.4;
+        border-radius: 50%;
+      }
+      .back-arrow {
+        width: 44px; height: 44px;
+        background: transparent; border: none;
+        font-family: var(--display); font-weight: 700; font-size: 22px;
+        color: var(--ink-soft); cursor: pointer; padding: 0;
+        text-align: left; padding-left: 4px;
+      }
+      .x-button {
+        width: 44px; height: 44px;
+        background: transparent; border: none;
+        font-family: var(--display); font-weight: 700; font-size: 22px;
+        color: var(--ink-soft); cursor: pointer; padding: 0;
+        text-align: left; padding-left: 4px;
+      }
+
+      /* Dollop (organic) */
+      .dollop {
+        width: 32px; height: 32px;
+        border-radius: 60% 40% 55% 45% / 50% 60% 40% 50%;
+        position: relative;
+        flex-shrink: 0;
+        border: none; cursor: pointer; padding: 0;
+        transition: transform 0.12s;
+      }
+      .dollop:active { transform: scale(0.9); }
+      .dollop.sm { width: 26px; height: 26px; }
+      .dollop.md { width: 48px; height: 48px; }
+      .dollop.lg { width: 64px; height: 64px; }
+      .dollop.xl { width: 88px; height: 88px; }
+      .dollop::after {
+        content: ''; position: absolute; inset: 5px 6px 7px 5px;
+        opacity: 0.35; border-radius: 55% 45% 60% 40% / 45% 55% 50% 50%;
+      }
+      .dollop.outline {
+        background: transparent !important;
+        border: 1.5px dashed var(--ink-quiet);
+        color: var(--ink-quiet); font-weight: 700;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .dollop.outline::after { display: none; }
+      .dollop.selected {
+        box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink);
+      }
+      .dollop-stack { position: relative; width: 32px; height: 32px; }
+      .dollop-stack .count {
+        position: absolute; top: -4px; right: -4px;
+        background: var(--ink); color: var(--paper);
+        font-family: var(--display); font-weight: 700; font-size: 10px;
+        min-width: 18px; height: 18px; line-height: 18px;
+        border-radius: 99px; text-align: center; padding: 0 5px;
+      }
+
+      /* Swatch */
+      .swatch {
+        border-radius: 4px;
+        box-shadow: 0 2px 0 var(--paper-warm), 0 6px 0 -2px var(--accent-deep);
+      }
+
+      /* Card */
+      .card {
+        background: var(--paper-warm); padding: var(--space-3);
+        border-radius: 8px; margin-bottom: var(--space-2);
+      }
+      .card.dark { background: var(--ink); color: var(--paper); }
+      .card.dark h2, .card.dark h3 { color: var(--paper); }
+      .card.outline { background: transparent; border: 1px dashed var(--line); }
+      .card.locked { opacity: 0.5; }
+
+      /* CTA */
+      .cta {
+        display: block; width: 100%;
+        background: var(--ink); color: var(--paper);
+        font-family: var(--display); font-weight: 700; font-size: 16px;
+        padding: 14px 16px; border: none; border-radius: 8px;
+        min-height: 48px; cursor: pointer;
+        transition: background 0.15s;
+      }
+      .cta:active { background: var(--accent); }
+      .cta.accent { background: var(--accent); }
+      .cta.accent:active { background: var(--accent-deep); }
+      .cta.outline {
+        background: transparent; color: var(--ink); border: 1px solid var(--line);
+      }
+      .cta.outline:active { background: var(--paper-warm); }
+      .cta.warm { background: var(--paper); color: var(--ink); }
+
+      /* Headings */
+      .h-display {
+        font-family: var(--display); font-weight: 700;
+        font-size: 24px; line-height: 1.1; letter-spacing: -0.015em;
+        color: var(--ink);
+      }
+      .h-display.lg { font-size: 32px; }
+      .h-display.xl { font-size: 38px; }
+      .h-sub { color: var(--ink-quiet); font-size: 13px; margin-top: 2px; font-weight: 500; }
+
+      /* ============ SCREEN: ORIENTATION ============ */
+      #screen-orientation {
+        background: var(--paper);
+        text-align: center;
+        justify-content: space-between;
+        padding: var(--space-6) var(--space-5);
+      }
+      .orient-bloom {
+        flex: 1;
+        display: flex; align-items: center; justify-content: center;
+        position: relative; min-height: 280px;
+      }
+      .orient-bloom .dollop {
+        position: absolute;
+        opacity: 0;
+        animation: bloom 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      }
+      @keyframes bloom {
+        from { opacity: 0; transform: scale(0); }
+        to { opacity: 1; transform: scale(1); }
+      }
+      .orient-title { font-size: 34px; line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 var(--space-3); }
+      .orient-sub { color: var(--ink-soft); font-size: 16px; line-height: 1.45; max-width: 32ch; margin: 0 auto var(--space-5); }
+      .orient-buttons { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
+      .orient-buttons .cta { flex: 1; }
+      .orient-buttons .cta.outline { flex: 0.7; }
+
+      /* ============ HOME ============ */
+      .streak {
+        position: relative; height: 28px; margin-bottom: var(--space-3);
+      }
+      .streak-track, .streak-fill {
+        position: absolute; top: 0; left: 0; height: 28px;
+        background-size: 100% 100%; background-repeat: no-repeat;
+        background-position: center;
+      }
+      .streak-track {
+        width: 100%;
+        background-image: url('../../packages/UI-assets/PaletteKnifesmeartexture.png');
+        opacity: 0.18;
+        filter: grayscale(1) contrast(1.4);
+      }
+      .streak-fill {
+        background-image: url('../../packages/UI-assets/PaletteKnifesmeartexture.png');
+        filter: brightness(0.5) sepia(1) hue-rotate(190deg) saturate(6);
+        transition: width 0.4s ease;
+      }
+      .streak-label {
+        position: absolute; right: var(--space-2); top: 5px;
+        font-family: var(--display); font-weight: 700; font-size: 12px;
+        font-variant-numeric: tabular-nums; color: var(--ink);
+        z-index: 2;
+      }
+      .greeting {
+        font-family: var(--display); font-weight: 500; font-size: 13px;
+        color: var(--ink-soft); margin-bottom: var(--space-2);
+      }
+      .home-today {
+        padding: var(--space-3);
+        background: var(--ink); color: var(--paper);
+        border-radius: 10px; margin-bottom: var(--space-3);
+      }
+      .home-today .caption { color: rgba(241, 236, 224, 0.65); }
+      .home-today h2 { color: var(--paper); margin: var(--space-1) 0 var(--space-3); font-size: 20px; }
+      .home-today .swatch {
+        height: 56px; border-radius: 6px;
+        box-shadow: 0 2px 0 rgba(241, 236, 224, 0.1), 0 8px 0 -3px var(--accent-deep);
+      }
+      .home-today .cta {
+        margin-top: var(--space-3);
+        background: var(--paper); color: var(--ink);
+      }
+      .home-today .cta:active { background: var(--paper-warm); }
+      .home-today.done {
+        background: var(--paper-warm); color: var(--ink);
+      }
+      .home-today.done .caption { color: var(--ink-quiet); }
+      .home-today.done h2 { color: var(--ink); }
+      .home-today.done .cta { background: var(--ink); color: var(--paper); }
+      .calendar {
+        display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
+        margin-top: var(--space-2);
+      }
+      .cal-day {
+        aspect-ratio: 1; border-radius: 4px;
+        background: var(--paper-warm);
+        position: relative; cursor: pointer; border: none; padding: 0;
+        display: flex; align-items: flex-start; justify-content: flex-start;
+      }
+      .cal-day .v {
+        font-family: var(--display); font-weight: 700; font-size: 9px;
+        color: var(--ink-quiet);
+        padding: 3px 0 0 5px;
+      }
+      .cal-day.today { background: var(--warm); }
+      .cal-day.today .v { color: var(--paper); }
+      .cal-day.cleared { background: var(--accent); }
+      .cal-day.cleared .v { color: var(--paper); }
+      .cal-day.skipped { background: var(--paper); border: 1px dashed var(--line); }
+
+      /* ============ HAMBURGER MENU ============ */
+      #screen-menu { background: var(--paper); padding: var(--space-4); }
+      .menu-list { margin-top: var(--space-4); }
+      .menu-item {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: var(--space-3) 0;
+        border-bottom: 1px solid var(--line-soft);
+        font-family: var(--display); font-weight: 600; font-size: 17px;
+        color: var(--ink); cursor: pointer; background: transparent; border-top: none; border-left: none; border-right: none;
+        width: 100%; text-align: left;
+      }
+      .menu-item .arrow { color: var(--ink-quiet); font-size: 18px; }
+      .menu-item.pass { color: var(--accent); }
+
+      /* ============ MIX SCREEN ============ */
+      .mix-top {
+        display: flex; justify-content: space-between; align-items: center;
+        padding-bottom: var(--space-2);
+      }
+      .mix-status {
+        font-family: var(--display); font-weight: 600; font-size: 12px;
+        color: var(--ink-quiet);
+      }
+      .target-section { margin-top: var(--space-3); }
+      .target-section .swatch {
+        width: 100%; height: 60px;
+      }
+      .mix-canvas {
+        margin-top: var(--space-3); border-radius: 8px;
+        background: var(--paper-warm);
+        min-height: 140px; position: relative; overflow: hidden;
+        display: flex; align-items: center; justify-content: center;
+        transition: background 0.3s;
+      }
+      .mix-canvas-empty {
+        color: var(--ink-quiet); font-size: 13px; font-family: var(--display); font-weight: 500;
+      }
+      .mix-hint {
+        text-align: center; font-family: var(--display); font-weight: 500;
+        font-size: 14px; color: var(--ink-soft);
+        margin-top: var(--space-3); min-height: 20px;
+      }
+      .mix-attempts {
+        display: grid; grid-template-columns: repeat(6, 1fr);
+        gap: 6px; padding: 8px;
+        background: var(--paper-warm); border-radius: 8px;
+        margin-top: var(--space-3);
+      }
+      .mix-attempt {
+        aspect-ratio: 1; border-radius: 4px;
+        background: var(--paper);
+        border: 1px dashed var(--line);
+      }
+      .mix-attempt.filled { border: none; }
+      .mix-attempt.best { box-shadow: 0 0 0 2px var(--ink); }
+      .mix-dock {
+        display: flex; gap: var(--space-2); justify-content: center;
+        margin-top: auto; padding-top: var(--space-3);
+      }
+      .mix-buttons {
+        display: flex; gap: var(--space-2); margin-top: var(--space-3);
+      }
+      .mix-buttons .cta { flex: 1; min-height: 52px; }
+
+      /* Cleared state */
+      .cleared-card {
+        background: var(--paper-warm);
+        padding: var(--space-4); border-radius: 12px;
+        margin-top: var(--space-4);
+        box-shadow: 0 2px 0 var(--line-soft), 0 8px 0 -3px var(--accent-deep);
+        text-align: center;
+      }
+      .cleared-title {
+        font-family: var(--display); font-weight: 700;
+        font-size: 22px; line-height: 1.1; color: var(--ink);
+      }
+      .cleared-meta {
+        font-family: var(--display); font-weight: 600;
+        font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+        color: var(--ink-quiet); margin-top: var(--space-2);
+      }
+      .cleared-strip {
+        display: grid; grid-template-columns: repeat(6, 1fr);
+        gap: 4px; margin-top: var(--space-3);
+        padding: var(--space-2); background: var(--paper); border-radius: 6px;
+      }
+      .cleared-strip > div {
+        aspect-ratio: 1; border-radius: 3px;
+        background: var(--paper-warm);
+        border: 1px dashed var(--line);
+      }
+      .cleared-strip > div.filled { border: none; }
+      .cleared-strip > div.best { box-shadow: 0 0 0 2px var(--ink); }
+
+      /* ============ PRACTICE HUB ============ */
+      .lesson {
+        background: var(--paper-warm); padding: var(--space-3);
+        border-radius: 10px; margin-bottom: var(--space-2);
+        display: flex; gap: var(--space-3); align-items: center;
+        cursor: pointer; border: none; width: 100%; text-align: left;
+        font-family: inherit;
+      }
+      .lesson.locked { opacity: 0.5; cursor: default; }
+      .lesson-visual {
+        flex-shrink: 0; width: 56px; height: 56px;
+        border-radius: 8px;
+      }
+      .lesson-visual.value {
+        background: linear-gradient(180deg, #f1ece0 0%, #d8d3c4 22%, #aaa49a 44%, #6b6660 66%, #3d3a36 84%, #1a1a18 100%);
+      }
+      .lesson-visual.hue {
+        background: conic-gradient(#e5311d, #e5811d, #b89a2a, #2a8a4a, #1ea8a8, #1e3a8a, #6a2a8a, #c93a4a, #e5311d);
+        border-radius: 50%;
+      }
+      .lesson-visual.temp {
+        background: linear-gradient(135deg, #e5311d 0%, #b89a6e 40%, #aaa49a 55%, #6a8cb8 75%, #1e2d8f 100%);
+      }
+      .lesson-meta { flex: 1; }
+      .lesson-title { font-family: var(--display); font-weight: 700; font-size: 17px; color: var(--ink); }
+      .lesson-sub { color: var(--ink-quiet); font-size: 12px; margin-top: 2px; }
+      .lesson-go { color: var(--accent); font-family: var(--display); font-weight: 700; font-size: 22px; }
+      .lesson-soon {
+        color: var(--ink-quiet); font-family: var(--display); font-weight: 700;
+        font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em;
+      }
+
+      /* ============ MY STUDIO ============ */
+      .studio-streak {
+        position: relative; height: 36px; margin-top: var(--space-2);
+      }
+      .studio-streak .streak-track, .studio-streak .streak-fill { height: 36px; }
+      .studio-streak .streak-label { font-size: 14px; top: 8px; right: var(--space-3); }
+      .studio-section { margin-top: var(--space-4); }
+      .studio-pigments {
+        display: flex; gap: var(--space-2); flex-wrap: wrap;
+      }
+      .studio-paintings {
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+      }
+      .studio-paintings > div {
+        aspect-ratio: 1; border-radius: 4px;
+        background: var(--paper-warm);
+      }
+      .studio-paintings > div.empty {
+        background: transparent; border: 1px dashed var(--line);
+      }
+
+      /* ============ STUDIO PASS ============ */
+      .pass-trial {
+        background: var(--accent); color: var(--paper);
+        padding: var(--space-4); border-radius: 10px;
+        text-align: center; margin-top: var(--space-3);
+      }
+      .pass-trial h2 { color: var(--paper); font-size: 22px; }
+      .pass-trial p { color: rgba(241, 236, 224, 0.85); font-size: 13px; margin: var(--space-2) 0 var(--space-3); }
+      .pass-trial .cta { background: var(--paper); color: var(--accent); }
+      .pass-trial .cta:active { background: rgba(241, 236, 224, 0.9); }
+      .pass-benefits {
+        font-size: 14px; line-height: 1.7; font-weight: 500;
+        margin: var(--space-3) 0;
+      }
+      .pass-benefits div::before { content: '· '; color: var(--accent); font-weight: 700; }
+      .pass-tier {
+        background: var(--paper-warm); padding: var(--space-3);
+        border-radius: 8px; margin-bottom: var(--space-2);
+      }
+      .pass-tier.recommended {
+        border: 2px solid var(--accent);
+      }
+      .pass-tier-price {
+        font-family: var(--display); font-weight: 700; font-size: 16px;
+        font-variant-numeric: tabular-nums;
+      }
+      .pass-tier-meta {
+        font-size: 11px; color: var(--ink-quiet); margin-top: 2px; font-weight: 600;
+      }
+
+      /* ============ SWAP SET ============ */
+      .set-card {
+        background: var(--paper-warm); padding: var(--space-3);
+        border-radius: 10px; margin-bottom: var(--space-2);
+        display: flex; gap: var(--space-3); align-items: center;
+        cursor: pointer; border: none; width: 100%; font-family: inherit; text-align: left;
+      }
+      .set-card.active { border: 2px solid var(--accent); }
+      .set-card.locked { opacity: 0.65; }
+      .set-meta { flex: 1; }
+      .set-title { font-family: var(--display); font-weight: 700; font-size: 16px; }
+      .set-sub { font-size: 12px; color: var(--ink-quiet); margin-top: 2px; }
+      .set-sub.in-use { color: var(--accent); font-weight: 600; }
+
+      /* ============ PHOTO MATCH ============ */
+      .photo-frame {
+        aspect-ratio: 4/3; border-radius: 8px;
+        background: linear-gradient(180deg, #d4dde0 0%, #6a8cb8 28%, #2a4a7a 58%, #b89a6e 80%, #6a5a3a 100%);
+        margin-top: var(--space-3); position: relative; overflow: hidden;
+        border: 1px solid var(--line);
+      }
+      .photo-empty-frame {
+        aspect-ratio: 4/3; border-radius: 8px;
+        background: var(--paper-warm); border: 2px dashed var(--line);
+        margin-top: var(--space-3);
+        display: flex; align-items: center; justify-content: center;
+        color: var(--ink-quiet); font-size: 14px; font-family: var(--display); font-weight: 500;
+        text-align: center; padding: var(--space-4);
+      }
+      .photo-extracted {
+        display: flex; gap: 4px; padding: 6px;
+        position: absolute; bottom: 6px; left: 6px; right: 6px;
+      }
+      .photo-extracted .sw {
+        flex: 1; height: 18px; border-radius: 3px;
+        box-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
+      }
+
+      /* Toast */
+      .toast {
+        position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%);
+        background: var(--ink); color: var(--paper);
+        padding: 12px 20px; border-radius: 99px;
+        font-family: var(--display); font-weight: 600; font-size: 13px;
+        opacity: 0; pointer-events: none;
+        transition: opacity 0.25s;
+        z-index: 100;
+      }
+      .toast.show { opacity: 1; }
+
+      /* Developer flag panel (hidden, opens via 5-tap) */
+      .flag-panel {
+        position: fixed; inset: 0;
+        background: rgba(26, 26, 24, 0.85);
+        display: none; align-items: center; justify-content: center;
+        z-index: 200; padding: var(--space-4);
+      }
+      .flag-panel.show { display: flex; }
+      .flag-panel-inner {
+        background: var(--paper); border-radius: 12px;
+        padding: var(--space-4); max-width: 380px; width: 100%;
+        max-height: 80vh; overflow-y: auto;
+      }
+      .flag-panel-inner h3 { margin-bottom: var(--space-3); }
+      .flag-row {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: var(--space-2) 0; border-bottom: 1px solid var(--line-soft);
+        font-family: monospace; font-size: 13px;
+      }
+      .flag-toggle {
+        background: var(--paper-warm); border: 1px solid var(--line);
+        padding: 4px 10px; border-radius: 99px; font-family: inherit;
+        font-weight: 600; font-size: 12px; cursor: pointer;
+      }
+      .flag-toggle.on { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+
+      <!-- =================== SCREEN: ORIENTATION =================== -->
+      <div class="screen" id="screen-orientation">
+        <div class="orient-bloom" id="orient-bloom">
+          <button class="dollop xl" style="background: #1e2d8f; animation-delay: 0.0s; top: 50%; left: 50%; margin: -44px 0 0 -44px"></button>
+          <button class="dollop md" style="background: #b89a2a; animation-delay: 0.15s; top: 18%; left: 22%"></button>
+          <button class="dollop md" style="background: #e5311d; animation-delay: 0.25s; top: 22%; right: 18%"></button>
+          <button class="dollop md" style="background: #6f5497; animation-delay: 0.35s; bottom: 22%; left: 14%"></button>
+          <button class="dollop md" style="background: #2a8a4a; animation-delay: 0.45s; bottom: 18%; right: 16%"></button>
+          <button class="dollop sm" style="background: #c93a4a; animation-delay: 0.55s; top: 55%; right: 8%"></button>
+          <button class="dollop sm" style="background: #1ea8a8; animation-delay: 0.65s; bottom: 8%; left: 50%"></button>
+        </div>
+        <h1 class="orient-title">Meet Ultramarine</h1>
+        <p class="orient-sub">Mix the colors painters love. One a day. Yours forever.</p>
+        <div class="orient-buttons">
+          <button class="cta outline" onclick="orientDone()">Skip</button>
+          <button class="cta accent" onclick="orientDone()">Begin</button>
+        </div>
+      </div>
+
+      <!-- =================== SCREEN: HOME =================== -->
+      <div class="screen" id="screen-home">
+        <div class="top-chrome">
+          <button class="hamburger" onclick="show('screen-menu')"><span></span><span></span><span></span></button>
+          <button class="studio-orb" onclick="show('screen-studio')" aria-label="My Studio"></button>
+        </div>
+
+        <div class="streak">
+          <div class="streak-track"></div>
+          <div class="streak-fill" id="home-streak-fill"></div>
+          <div class="streak-label" id="home-streak-label">0 days</div>
+        </div>
+
+        <div class="greeting" id="home-greeting">Good morning.</div>
+
+        <div class="home-today" id="home-today-card">
+          <div class="caption">today · <span id="home-today-date">May 22</span></div>
+          <h2 id="home-today-title">Mix this blue</h2>
+          <div class="swatch" id="home-today-swatch" style="background: #4a64a8"></div>
+          <button class="cta" id="home-today-cta" onclick="startTodaysMix()">Begin</button>
+        </div>
+
+        <div class="caption" style="margin-top: var(--space-3)">past dailies</div>
+        <div class="calendar" id="home-calendar"></div>
+      </div>
+
+      <!-- =================== SCREEN: HAMBURGER MENU =================== -->
+      <div class="screen" id="screen-menu">
+        <div class="top-chrome">
+          <button class="x-button" onclick="back()">×</button>
+          <button class="studio-orb" onclick="show('screen-studio')" aria-label="My Studio"></button>
+        </div>
+        <div class="menu-list">
+          <button class="menu-item" onclick="show('screen-home')">Today's Mix<span class="arrow">›</span></button>
+          <button class="menu-item" onclick="showPastDailies()">Past Dailies<span class="arrow">›</span></button>
+          <button class="menu-item" onclick="show('screen-practice')">Practice<span class="arrow">›</span></button>
+          <button class="menu-item" onclick="show('screen-photo-match')">Photo Match<span class="arrow">›</span></button>
+          <button class="menu-item" onclick="show('screen-studio')">My Studio<span class="arrow">›</span></button>
+          <button class="menu-item pass" onclick="show('screen-pass')">Studio Pass<span class="arrow">›</span></button>
+          <button class="menu-item" onclick="show('screen-settings')">Settings<span class="arrow">›</span></button>
+        </div>
+      </div>
+
+      <!-- =================== SCREEN: TODAY'S MIX (in progress + cleared, same screen) =================== -->
+      <div class="screen" id="screen-mix">
+        <div class="mix-top">
+          <button class="hamburger" onclick="show('screen-menu')"><span></span><span></span><span></span></button>
+          <div class="mix-status" id="mix-status">attempt 1 of 6</div>
+          <button class="studio-orb" onclick="show('screen-studio')" aria-label="My Studio"></button>
+        </div>
+
+        <div id="mix-in-progress">
+          <div class="target-section">
+            <div class="caption">target</div>
+            <div class="swatch" id="mix-target-swatch" style="background: #4a64a8; margin-top: 4px; height: 60px"></div>
+          </div>
+
+          <div class="caption" style="margin-top: var(--space-3)">your mix</div>
+          <div class="mix-canvas" id="mix-canvas">
+            <div class="mix-canvas-empty" id="mix-canvas-empty">Tap a pigment to add a dollop</div>
+          </div>
+
+          <div class="mix-hint" id="mix-hint">&nbsp;</div>
+
+          <div class="mix-attempts" id="mix-attempts"></div>
+
+          <div class="mix-dock" id="mix-dock"></div>
+
+          <div class="mix-buttons">
+            <button class="cta outline" id="mix-clear-btn" onclick="clearCurrentMix()">Clear</button>
+            <button class="cta accent" id="mix-lock-btn" onclick="lockInAttempt()">Lock in</button>
+          </div>
+        </div>
+
+        <div id="mix-cleared" style="display: none">
+          <div class="cleared-card">
+            <div class="cleared-title" id="cleared-title">A master's eye</div>
+            <div class="cleared-meta" id="cleared-meta">May 22 · 4 of 6 attempts</div>
+            <div class="cleared-strip" id="cleared-strip"></div>
+            <div style="font-family: var(--display); font-weight: 500; font-size: 11px; color: var(--ink-quiet); margin-top: var(--space-2)">your attempts · best outlined</div>
+          </div>
+          <div class="mix-buttons" style="margin-top: var(--space-4)">
+            <button class="cta accent" onclick="shareCleared()">Share</button>
+            <button class="cta outline" onclick="show('screen-home')">Done</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================== SCREEN: PRACTICE HUB =================== -->
+      <div class="screen" id="screen-practice">
+        <div class="top-chrome">
+          <button class="hamburger" onclick="show('screen-menu')"><span></span><span></span><span></span></button>
+          <button class="studio-orb" onclick="show('screen-studio')" aria-label="My Studio"></button>
+        </div>
+        <h1 class="h-display">Practice</h1>
+        <p class="h-sub">build your eye · repeat anytime</p>
+        <div style="margin-top: var(--space-4)">
+          <button class="lesson" onclick="startValuePractice()">
+            <div class="lesson-visual value"></div>
+            <div class="lesson-meta">
+              <div class="lesson-title">Value</div>
+              <div class="lesson-sub">light vs dark</div>
+            </div>
+            <div class="lesson-go">›</div>
+          </button>
+          <button class="lesson locked" disabled id="lesson-hue">
+            <div class="lesson-visual hue"></div>
+            <div class="lesson-meta">
+              <div class="lesson-title">Hue</div>
+              <div class="lesson-sub">which color · color wheel</div>
+            </div>
+            <div class="lesson-soon">coming soon</div>
+          </button>
+          <button class="lesson locked" disabled id="lesson-temp">
+            <div class="lesson-visual temp"></div>
+            <div class="lesson-meta">
+              <div class="lesson-title">Temperature</div>
+              <div class="lesson-sub">warm vs cool · chroma</div>
+            </div>
+            <div class="lesson-soon">coming soon</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- =================== SCREEN: PHOTO MATCH =================== -->
+      <div class="screen" id="screen-photo-match">
+        <div class="top-chrome">
+          <button class="hamburger" onclick="show('screen-menu')"><span></span><span></span><span></span></button>
+          <button class="studio-orb" onclick="show('screen-studio')" aria-label="My Studio"></button>
+        </div>
+        <h1 class="h-display">Photo Match</h1>
+        <p class="h-sub">snap a scene · mix its colors</p>
+        <div class="photo-empty-frame">
+          Photo Match arrives from the<br/>
+          <code style="background: var(--paper); padding: 1px 5px; border-radius: 3px">feat/photo-match</code> branch.
+        </div>
+        <div class="card" style="margin-top: var(--space-4)">
+          <p style="margin: 0; font-size: 14px; line-height: 1.5">When live, this surface will:
+            <br/>1. Snap or import a photo
+            <br/>2. Extract 5 anchor colors
+            <br/>3. Let you mix each one
+            <br/>4. Save the set as a Painting in My Studio</p>
+        </div>
+        <div class="caption" style="margin-top: var(--space-4)">preview</div>
+        <div class="photo-frame">
+          <div class="photo-extracted">
+            <div class="sw" style="background: #d4dde0"></div>
+            <div class="sw" style="background: #6a8cb8"></div>
+            <div class="sw" style="background: #2a4a7a"></div>
+            <div class="sw" style="background: #b89a6e"></div>
+            <div class="sw" style="background: #6a5a3a"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================== SCREEN: MY STUDIO =================== -->
+      <div class="screen" id="screen-studio">
+        <div class="top-chrome">
+          <button class="hamburger" onclick="show('screen-menu')"><span></span><span></span><span></span></button>
+          <button class="studio-orb" style="background: var(--paper-warm); border: 1px solid var(--line)" aria-label="My Studio (active)"></button>
+        </div>
+        <h1 class="h-display">My Studio</h1>
+        <p class="h-sub" id="studio-since">since May 8</p>
+
+        <div class="studio-streak">
+          <div class="streak-track"></div>
+          <div class="streak-fill" id="studio-streak-fill"></div>
+          <div class="streak-label" id="studio-streak-label">0 day streak</div>
+        </div>
+
+        <div class="studio-section">
+          <div class="caption">painted month · may</div>
+          <div class="calendar" id="studio-calendar" style="margin-top: 6px"></div>
+        </div>
+
+        <div class="studio-section">
+          <div class="caption">my paintings · from Photo Match</div>
+          <div class="studio-paintings" style="margin-top: 6px">
+            <div class="empty"></div>
+            <div class="empty"></div>
+            <div class="empty"></div>
+            <div class="empty"></div>
+          </div>
+        </div>
+
+        <div class="studio-section">
+          <div class="caption">my pigments · <span id="studio-set-name">Carder Set</span></div>
+          <div class="studio-pigments" id="studio-pigments" style="margin-top: 6px"></div>
+        </div>
+
+        <div class="studio-section">
+          <div class="caption">paintings master · coming soon</div>
+          <div class="studio-paintings" style="margin-top: 6px; opacity: 0.5">
+            <div style="background: linear-gradient(180deg, #d8d3c4, #4a4036)"></div>
+            <div style="background: linear-gradient(180deg, #b89a2a, #e5311d)"></div>
+            <div style="background: linear-gradient(180deg, #a85e9a, #5e2a5a)"></div>
+            <div style="background: linear-gradient(180deg, #1e6a9c, #1e3a8a)"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================== SCREEN: SWAP YOUR SET =================== -->
+      <div class="screen" id="screen-swap">
+        <div class="top-chrome">
+          <button class="x-button" onclick="back()">×</button>
+          <div></div>
+        </div>
+        <h1 class="h-display">Swap your set</h1>
+        <p class="h-sub">all sets unlock with Studio Pass</p>
+        <div style="margin-top: var(--space-4)">
+          <button class="set-card active">
+            <button class="dollop md" style="background: #1e2d8f"></button>
+            <div class="set-meta">
+              <div class="set-title">Carder · 4 pigments</div>
+              <div class="set-sub in-use">free · in use</div>
+            </div>
+          </button>
+          <button class="set-card locked" onclick="show('screen-pass')">
+            <button class="dollop md" style="background: linear-gradient(135deg, #b89a2a, #e5311d, #1e2d8f)"></button>
+            <div class="set-meta">
+              <div class="set-title">Golden · 12 pigments</div>
+              <div class="set-sub">Studio Pass</div>
+            </div>
+          </button>
+          <button class="set-card locked" onclick="show('screen-pass')">
+            <button class="dollop md" style="background: linear-gradient(135deg, #6f5497, #1e2d8f)"></button>
+            <div class="set-meta">
+              <div class="set-title">Daniel Smith · 6</div>
+              <div class="set-sub">Studio Pass</div>
+            </div>
+          </button>
+          <button class="set-card locked" onclick="show('screen-pass')">
+            <button class="dollop md" style="background: linear-gradient(135deg, #c9a85e, #4a3e26)"></button>
+            <div class="set-meta">
+              <div class="set-title">Old Masters · 5</div>
+              <div class="set-sub">Studio Pass</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- =================== SCREEN: STUDIO PASS =================== -->
+      <div class="screen" id="screen-pass">
+        <div class="top-chrome">
+          <button class="x-button" onclick="back()">×</button>
+          <div></div>
+        </div>
+        <h1 class="h-display">Studio Pass</h1>
+        <p class="h-sub">cancel anytime</p>
+
+        <div class="pass-trial">
+          <h2>Try it free for 30 days</h2>
+          <p>No card required to start.</p>
+          <button class="cta" onclick="mockPassPurchase()">Start trial</button>
+        </div>
+
+        <div class="pass-benefits">
+          <div>Every real paint set</div>
+          <div>Master palettes &amp; gallery</div>
+          <div>Photo → palette</div>
+          <div>Recipe export</div>
+          <div>Insights &amp; history</div>
+        </div>
+
+        <div class="caption" style="margin-top: var(--space-3)">after the trial</div>
+        <div class="pass-tier recommended" style="margin-top: 6px">
+          <div class="pass-tier-price">$39 / year</div>
+          <div class="pass-tier-meta">~$3.25/mo · save 35%</div>
+        </div>
+        <div class="pass-tier">
+          <div class="pass-tier-price">$4.99 / month</div>
+          <div class="pass-tier-meta">cancel anytime</div>
+        </div>
+        <div class="pass-tier">
+          <div class="pass-tier-price">$99 lifetime</div>
+          <div class="pass-tier-meta">one purchase, forever</div>
+        </div>
+      </div>
+
+      <!-- =================== SCREEN: SETTINGS =================== -->
+      <div class="screen" id="screen-settings">
+        <div class="top-chrome">
+          <button class="x-button" onclick="back()">×</button>
+          <div></div>
+        </div>
+        <h1 class="h-display">Settings</h1>
+        <p class="h-sub">version <span id="version-label">0.1.0-prototype</span></p>
+        <div style="margin-top: var(--space-4)">
+          <div class="caption" style="margin-bottom: 8px">prototype controls</div>
+          <button class="cta outline" onclick="resetPrototype()">Reset everything (clear all state)</button>
+          <button class="cta outline" style="margin-top: 8px" onclick="advanceDay()">Advance to next day</button>
+          <button class="cta outline" style="margin-top: 8px" onclick="markPreviousDaysCleared()">Fake 14-day streak</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Toast notifications -->
+    <div class="toast" id="toast"></div>
+
+    <!-- Hidden developer flag panel -->
+    <div class="flag-panel" id="flag-panel" onclick="if (event.target === this) hideFlags()">
+      <div class="flag-panel-inner">
+        <h3>Developer · feature flags</h3>
+        <p style="font-size: 13px; color: var(--ink-soft); margin-bottom: var(--space-3)">Overrides persist per-device. Tap "Reset" to clear and return to canonical defaults.</p>
+        <div id="flag-list"></div>
+        <div style="display: flex; gap: 8px; margin-top: var(--space-4)">
+          <button class="cta outline" onclick="resetFlags()">Reset all flags</button>
+          <button class="cta" onclick="hideFlags()">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      /* ============================================================
+       * FEATURE FLAGS
+       * Canonical defaults. Override via developer panel
+       * (tap version label 5 times in Settings).
+       * Mirror of packages/game-shell/src/featureFlags.ts.
+       * ============================================================ */
+      const DEFAULT_FEATURES = {
+        valueTuner: false,
+        personalizedStudio: false,
+        photoMatch: false,
+        hueLesson: false,
+        temperatureLesson: false,
+        noBlackMode: false,
+      };
+      function loadFeatures() {
+        try {
+          const overrides = JSON.parse(localStorage.getItem('um.features') || '{}');
+          return { ...DEFAULT_FEATURES, ...overrides };
+        } catch { return { ...DEFAULT_FEATURES }; }
+      }
+      let FEATURES = loadFeatures();
+      window.FEATURES = FEATURES;
+
+      /* ============================================================
+       * STATE
+       * Persisted to localStorage. Single source of truth.
+       * ============================================================ */
+      const DEFAULT_STATE = {
+        orientationDone: false,
+        startDate: null,         // ISO date string of first launch
+        currentDay: 1,           // day-of-streak index
+        cleared: {},             // day index → { attempts, best, title, date }
+        currentAttempts: [],     // [{rgb, deltaE}, …]
+        currentMixDollops: [],   // [{pigmentId, count}, …]
+        activePassDate: null,    // mocked subscription start
+      };
+      function loadState() {
+        try {
+          const stored = JSON.parse(localStorage.getItem('um.state') || '{}');
+          return { ...DEFAULT_STATE, ...stored };
+        } catch { return { ...DEFAULT_STATE }; }
+      }
+      function saveState() {
+        localStorage.setItem('um.state', JSON.stringify(state));
+      }
+      let state = loadState();
+      if (!state.startDate) {
+        state.startDate = new Date().toISOString().slice(0, 10);
+        saveState();
+      }
+
+      /* ============================================================
+       * PIGMENTS — Carder set
+       * RGB used for the simple weighted-mix preview.
+       * ============================================================ */
+      const PIGMENTS = [
+        { id: 'tw',  name: 'Titanium White',     rgb: [244, 238, 226] },
+        { id: 'um',  name: 'Ultramarine Blue',   rgb: [30, 45, 143] },
+        { id: 'cy',  name: 'Cadmium Yellow',     rgb: [220, 180, 30] },
+        { id: 'cr',  name: 'Cadmium Red Light',  rgb: [229, 49, 29] },
+      ];
+
+      /* ============================================================
+       * DAILY TARGETS — hand-curated for the prototype
+       * Day index → { name, rgb, hint }
+       * Reachable from the Carder set in 2–3 pigments.
+       * ============================================================ */
+      const DAILY_TARGETS = [
+        { name: "Ultramarine tint",    rgb: [74, 100, 168], hint: "Ultramarine + a touch of white." },
+        { name: "Warm cream",          rgb: [232, 215, 175], hint: "Mostly white with a hint of yellow and red." },
+        { name: "Sap green",           rgb: [110, 130, 60],  hint: "Yellow and ultramarine, slightly more yellow." },
+        { name: "Brick",               rgb: [180, 80, 56],   hint: "Cadmium red softened with a touch of yellow and white." },
+        { name: "Storm grey",          rgb: [128, 128, 132], hint: "White + ultramarine + a touch of red." },
+        { name: "Burnt sienna",        rgb: [160, 84, 48],   hint: "Red and yellow, dimmed with a hint of ultramarine." },
+        { name: "Lavender",            rgb: [170, 154, 196], hint: "White + ultramarine + a hint of red." },
+      ];
+
+      function targetForDay(dayIndex) {
+        if (dayIndex < 1) dayIndex = 1;
+        return DAILY_TARGETS[(dayIndex - 1) % DAILY_TARGETS.length];
+      }
+
+      /* ============================================================
+       * COLOR MATH — simple weighted-RGB mix (not Beer-Lambert)
+       * For the prototype only. The real game mode uses the
+       * subtractive mixer from @afa/color-engine.
+       * ============================================================ */
+      function mixDollops(dollops) {
+        if (dollops.length === 0) return null;
+        let r = 0, g = 0, b = 0, total = 0;
+        for (const d of dollops) {
+          const pig = PIGMENTS.find(p => p.id === d.pigmentId);
+          if (!pig) continue;
+          r += pig.rgb[0] * d.count;
+          g += pig.rgb[1] * d.count;
+          b += pig.rgb[2] * d.count;
+          total += d.count;
+        }
+        if (total === 0) return null;
+        return [r / total, g / total, b / total];
+      }
+      function rgbToHex(rgb) {
+        return '#' + rgb.map(c => Math.round(c).toString(16).padStart(2, '0')).join('');
+      }
+      function deltaE(a, b) {
+        // Quick & dirty: Euclidean distance in RGB ≈ ΔE for a prototype.
+        // Real engine uses ΔE2000 in Lab.
+        const dr = a[0] - b[0], dg = a[1] - b[1], db = a[2] - b[2];
+        return Math.sqrt(dr * dr + dg * dg + db * db) / 7;  // rough scale to ΔE-like range
+      }
+      function titleForDeltaE(de) {
+        if (de < 2) return "A master's eye";
+        if (de < 4) return "Almost there";
+        if (de < 7) return "Close";
+        if (de < 12) return "Honest miss";
+        return "Drifting";
+      }
+      function hintForMix(target, mix) {
+        if (!mix) return '';
+        const dr = mix[0] - target[0];
+        const dg = mix[1] - target[1];
+        const db = mix[2] - target[2];
+        const mag = Math.sqrt(dr * dr + dg * dg + db * db);
+        if (mag < 12) return "Almost there.";
+        if (Math.abs(db) > Math.abs(dr) && Math.abs(db) > Math.abs(dg)) {
+          return db > 0 ? "A touch warmer." : "A touch cooler.";
+        }
+        if (dr > 0 && dg > 0 && db > 0) return "A touch deeper.";
+        if (dr < 0 && dg < 0 && db < 0) return "A touch lighter.";
+        return "Keep going.";
+      }
+
+      /* ============================================================
+       * NAVIGATION
+       * ============================================================ */
+      const screenStack = [];
+      function show(screenId) {
+        const current = document.querySelector('.screen.active');
+        if (current && current.id !== screenId) screenStack.push(current.id);
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        const el = document.getElementById(screenId);
+        if (el) {
+          el.classList.add('active');
+          window.scrollTo(0, 0);
+        }
+        if (screenId === 'screen-home') renderHome();
+        if (screenId === 'screen-studio') renderStudio();
+      }
+      function back() {
+        const prev = screenStack.pop();
+        if (prev) {
+          document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+          document.getElementById(prev).classList.add('active');
+        } else {
+          show('screen-home');
+        }
+      }
+
+      /* ============================================================
+       * ORIENTATION
+       * ============================================================ */
+      function orientDone() {
+        state.orientationDone = true;
+        saveState();
+        show('screen-home');
+      }
+
+      /* ============================================================
+       * HOME — streak, today, calendar
+       * ============================================================ */
+      function getStreakDays() {
+        // Consecutive cleared days ending at currentDay.
+        let s = 0;
+        for (let d = state.currentDay - 1; d >= 1; d--) {
+          if (state.cleared[d]) s++;
+          else break;
+        }
+        if (state.cleared[state.currentDay]) s++;
+        return s;
+      }
+      function renderHome() {
+        const streak = getStreakDays();
+        const streakPct = Math.min(streak / 30, 1) * 100;
+        document.getElementById('home-streak-fill').style.width = streakPct + '%';
+        document.getElementById('home-streak-label').textContent =
+          streak === 0 ? 'start your streak' : `${streak} day${streak === 1 ? '' : 's'}`;
+
+        const today = targetForDay(state.currentDay);
+        const cleared = state.cleared[state.currentDay];
+        const card = document.getElementById('home-today-card');
+        document.getElementById('home-today-date').textContent =
+          new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+        if (cleared) {
+          card.classList.add('done');
+          document.getElementById('home-today-title').textContent = cleared.title;
+          document.getElementById('home-today-swatch').style.background = cleared.bestHex || rgbToHex(today.rgb);
+          document.getElementById('home-today-cta').textContent = 'See today\'s card';
+        } else {
+          card.classList.remove('done');
+          document.getElementById('home-today-title').textContent = 'Mix this ' + today.name.toLowerCase();
+          document.getElementById('home-today-swatch').style.background = rgbToHex(today.rgb);
+          document.getElementById('home-today-cta').textContent = 'Begin';
+        }
+
+        // Calendar (28 days, today highlighted)
+        const calEl = document.getElementById('home-calendar');
+        calEl.innerHTML = '';
+        for (let i = 1; i <= 28; i++) {
+          const btn = document.createElement('button');
+          btn.className = 'cal-day';
+          if (i === state.currentDay) btn.classList.add('today');
+          else if (state.cleared[i]) btn.classList.add('cleared');
+          else if (i < state.currentDay) btn.classList.add('skipped');
+          btn.innerHTML = `<span class="v">${i}</span>`;
+          btn.onclick = () => {
+            if (i === state.currentDay) startTodaysMix();
+            else if (state.cleared[i]) toast(`Day ${i}: "${state.cleared[i].title}"`);
+            else if (i > state.currentDay) toast('That day hasn\'t arrived yet.');
+            else toast('Skipped day. No recipe to show.');
+          };
+          calEl.appendChild(btn);
+        }
+      }
+
+      /* ============================================================
+       * MIX SCREEN — in-progress + cleared states (same screen)
+       * ============================================================ */
+      function startTodaysMix() {
+        const cleared = state.cleared[state.currentDay];
+        if (cleared) {
+          showClearedView(state.currentDay);
+        } else {
+          state.currentAttempts = [];
+          state.currentMixDollops = [];
+          saveState();
+          document.getElementById('mix-in-progress').style.display = '';
+          document.getElementById('mix-cleared').style.display = 'none';
+          renderMix();
+          show('screen-mix');
+        }
+      }
+      function startValuePractice() {
+        // Same surface as today's mix, but with a value-only target and B+W dock.
+        // For the prototype, route to a one-off value mix.
+        state.currentAttempts = [];
+        state.currentMixDollops = [];
+        document.getElementById('mix-in-progress').style.display = '';
+        document.getElementById('mix-cleared').style.display = 'none';
+        const valueTarget = { name: 'Mid-grey', rgb: [128, 124, 116] };
+        document.getElementById('mix-target-swatch').style.background = rgbToHex(valueTarget.rgb);
+        renderMix(valueTarget, /* practice */ true);
+        show('screen-mix');
+      }
+
+      function renderMix(practiceTarget, isPractice) {
+        const target = practiceTarget || targetForDay(state.currentDay);
+        document.getElementById('mix-target-swatch').style.background = rgbToHex(target.rgb);
+        document.getElementById('mix-status').textContent =
+          `attempt ${state.currentAttempts.length + 1} of 6`;
+
+        // Dock
+        const dock = document.getElementById('mix-dock');
+        dock.innerHTML = '';
+        const dockPigments = isPractice ? PIGMENTS.filter(p => p.id === 'tw' || p.id === 'um') : PIGMENTS;
+        for (const pig of dockPigments) {
+          const dollopWrap = document.createElement('div');
+          dollopWrap.className = 'dollop-stack';
+          const btn = document.createElement('button');
+          btn.className = 'dollop md';
+          btn.style.background = rgbToHex(pig.rgb);
+          btn.style.border = pig.id === 'tw' ? '1px solid var(--line)' : 'none';
+          btn.title = pig.name;
+          btn.onclick = () => addDollop(pig.id);
+          dollopWrap.appendChild(btn);
+          const cur = state.currentMixDollops.find(d => d.pigmentId === pig.id);
+          if (cur && cur.count > 0) {
+            const count = document.createElement('div');
+            count.className = 'count';
+            count.textContent = cur.count;
+            dollopWrap.appendChild(count);
+          }
+          dock.appendChild(dollopWrap);
+        }
+        // + outline (Pass-gated)
+        const plusWrap = document.createElement('div');
+        plusWrap.className = 'dollop-stack';
+        const plusBtn = document.createElement('button');
+        plusBtn.className = 'dollop md outline';
+        plusBtn.textContent = '+';
+        plusBtn.onclick = () => show('screen-swap');
+        plusWrap.appendChild(plusBtn);
+        dock.appendChild(plusWrap);
+
+        // Canvas
+        const mix = mixDollops(state.currentMixDollops);
+        const canvas = document.getElementById('mix-canvas');
+        const empty = document.getElementById('mix-canvas-empty');
+        if (mix) {
+          canvas.style.background = rgbToHex(mix);
+          empty.style.display = 'none';
+        } else {
+          canvas.style.background = 'var(--paper-warm)';
+          empty.style.display = '';
+        }
+
+        // Hint
+        document.getElementById('mix-hint').textContent = mix ? hintForMix(target.rgb, mix) : '';
+
+        // Attempts strip — 6 slots
+        const strip = document.getElementById('mix-attempts');
+        strip.innerHTML = '';
+        for (let i = 0; i < 6; i++) {
+          const slot = document.createElement('div');
+          slot.className = 'mix-attempt';
+          if (state.currentAttempts[i]) {
+            slot.classList.add('filled');
+            slot.style.background = rgbToHex(state.currentAttempts[i].rgb);
+            const bestIdx = bestAttemptIndex(state.currentAttempts);
+            if (i === bestIdx) slot.classList.add('best');
+          }
+          strip.appendChild(slot);
+        }
+      }
+      function addDollop(pigmentId) {
+        const existing = state.currentMixDollops.find(d => d.pigmentId === pigmentId);
+        if (existing) existing.count++;
+        else state.currentMixDollops.push({ pigmentId, count: 1 });
+        saveState();
+        renderMix();
+      }
+      function clearCurrentMix() {
+        state.currentMixDollops = [];
+        saveState();
+        renderMix();
+      }
+      function bestAttemptIndex(attempts) {
+        if (attempts.length === 0) return -1;
+        let best = 0, bestDe = attempts[0].deltaE;
+        for (let i = 1; i < attempts.length; i++) {
+          if (attempts[i].deltaE < bestDe) { bestDe = attempts[i].deltaE; best = i; }
+        }
+        return best;
+      }
+      function lockInAttempt() {
+        const mix = mixDollops(state.currentMixDollops);
+        if (!mix) { toast('Add a dollop first.'); return; }
+        const target = targetForDay(state.currentDay);
+        const de = deltaE(target.rgb, mix);
+        state.currentAttempts.push({ rgb: mix, deltaE: de, dollops: [...state.currentMixDollops] });
+        state.currentMixDollops = [];
+        saveState();
+        renderMix();
+
+        // Check for clear
+        const bestIdx = bestAttemptIndex(state.currentAttempts);
+        const bestDe = state.currentAttempts[bestIdx].deltaE;
+        if (bestDe < 4 || state.currentAttempts.length >= 6) {
+          finalizeDailyClear();
+        }
+      }
+      function finalizeDailyClear() {
+        const bestIdx = bestAttemptIndex(state.currentAttempts);
+        const best = state.currentAttempts[bestIdx];
+        const title = titleForDeltaE(best.deltaE);
+        const dateLabel = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        state.cleared[state.currentDay] = {
+          attempts: state.currentAttempts.length,
+          best: bestIdx,
+          attemptsList: state.currentAttempts.map(a => ({ hex: rgbToHex(a.rgb) })),
+          bestHex: rgbToHex(best.rgb),
+          title,
+          deltaE: best.deltaE,
+          date: dateLabel,
+        };
+        saveState();
+        showClearedView(state.currentDay);
+      }
+      function showClearedView(dayIndex) {
+        const cleared = state.cleared[dayIndex];
+        document.getElementById('mix-in-progress').style.display = 'none';
+        document.getElementById('mix-cleared').style.display = '';
+        document.getElementById('cleared-title').textContent = cleared.title;
+        document.getElementById('cleared-meta').textContent =
+          `${cleared.date} · ${cleared.attempts} of 6 attempts`;
+        const strip = document.getElementById('cleared-strip');
+        strip.innerHTML = '';
+        for (let i = 0; i < 6; i++) {
+          const slot = document.createElement('div');
+          if (cleared.attemptsList[i]) {
+            slot.classList.add('filled');
+            slot.style.background = cleared.attemptsList[i].hex;
+            if (i === cleared.best) slot.classList.add('best');
+          }
+          strip.appendChild(slot);
+        }
+        show('screen-mix');
+      }
+      function shareCleared() {
+        const cleared = state.cleared[state.currentDay];
+        if (!cleared) return;
+        const text = `Ultramarine · day ${state.currentDay}\n${cleared.title}\n${cleared.attempts}/6 attempts`;
+        if (navigator.share) {
+          navigator.share({ text }).catch(() => toast('Copy: ' + text));
+        } else if (navigator.clipboard) {
+          navigator.clipboard.writeText(text).then(() => toast('Copied to clipboard'));
+        } else {
+          toast(text);
+        }
+      }
+
+      /* ============================================================
+       * MY STUDIO
+       * ============================================================ */
+      function renderStudio() {
+        const streak = getStreakDays();
+        const streakPct = Math.min(streak / 30, 1) * 100;
+        document.getElementById('studio-streak-fill').style.width = streakPct + '%';
+        document.getElementById('studio-streak-label').textContent =
+          `${streak} day streak`;
+        document.getElementById('studio-since').textContent =
+          `since ${new Date(state.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+
+        // Full calendar
+        const calEl = document.getElementById('studio-calendar');
+        calEl.innerHTML = '';
+        for (let i = 1; i <= 28; i++) {
+          const btn = document.createElement('button');
+          btn.className = 'cal-day';
+          if (i === state.currentDay) btn.classList.add('today');
+          else if (state.cleared[i]) btn.classList.add('cleared');
+          else if (i < state.currentDay) btn.classList.add('skipped');
+          btn.innerHTML = `<span class="v">${i}</span>`;
+          btn.onclick = () => {
+            if (state.cleared[i]) toast(`Day ${i}: "${state.cleared[i].title}"`);
+            else if (i === state.currentDay) startTodaysMix();
+          };
+          calEl.appendChild(btn);
+        }
+
+        // Pigments
+        const pigEl = document.getElementById('studio-pigments');
+        pigEl.innerHTML = '';
+        for (const pig of PIGMENTS) {
+          const btn = document.createElement('button');
+          btn.className = 'dollop sm';
+          btn.style.background = rgbToHex(pig.rgb);
+          if (pig.id === 'tw') btn.style.border = '1px solid var(--line)';
+          btn.title = pig.name;
+          pigEl.appendChild(btn);
+        }
+        const plus = document.createElement('button');
+        plus.className = 'dollop sm outline';
+        plus.textContent = '+';
+        plus.onclick = () => show('screen-swap');
+        pigEl.appendChild(plus);
+      }
+
+      /* ============================================================
+       * MOCKS, TOAST, DEV CONTROLS
+       * ============================================================ */
+      function showPastDailies() { show('screen-home'); toast('Scroll to the calendar'); }
+      function mockPassPurchase() {
+        state.activePassDate = new Date().toISOString();
+        saveState();
+        toast('Trial started · 30 days free');
+        setTimeout(() => show('screen-home'), 800);
+      }
+      function toast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove('show'), 2400);
+      }
+      function resetPrototype() {
+        if (!confirm('Clear all prototype state and start over?')) return;
+        localStorage.removeItem('um.state');
+        localStorage.removeItem('um.features');
+        location.reload();
+      }
+      function advanceDay() {
+        state.currentDay = Math.min(state.currentDay + 1, 28);
+        state.currentAttempts = [];
+        state.currentMixDollops = [];
+        saveState();
+        toast(`Advanced to day ${state.currentDay}`);
+        renderHome();
+      }
+      function markPreviousDaysCleared() {
+        for (let i = 1; i < state.currentDay; i++) {
+          if (!state.cleared[i]) {
+            const target = targetForDay(i);
+            state.cleared[i] = {
+              attempts: 4,
+              best: 0,
+              attemptsList: [{ hex: rgbToHex(target.rgb) }],
+              bestHex: rgbToHex(target.rgb),
+              title: 'Cleared',
+              deltaE: 2,
+              date: 'May ' + (10 + i),
+            };
+          }
+        }
+        saveState();
+        toast(`Filled ${state.currentDay - 1} previous days`);
+        renderHome();
+      }
+
+      /* ============================================================
+       * DEV FLAG PANEL
+       * Tap the version label 5 times to open.
+       * ============================================================ */
+      let versionTaps = 0;
+      let versionTapTimer = null;
+      document.getElementById('version-label').addEventListener('click', () => {
+        versionTaps++;
+        clearTimeout(versionTapTimer);
+        versionTapTimer = setTimeout(() => versionTaps = 0, 1500);
+        if (versionTaps >= 5) { versionTaps = 0; showFlags(); }
+      });
+      function showFlags() {
+        const list = document.getElementById('flag-list');
+        list.innerHTML = '';
+        for (const key of Object.keys(DEFAULT_FEATURES)) {
+          const row = document.createElement('div');
+          row.className = 'flag-row';
+          const name = document.createElement('div');
+          name.textContent = key;
+          const toggle = document.createElement('button');
+          toggle.className = 'flag-toggle' + (FEATURES[key] ? ' on' : '');
+          toggle.textContent = FEATURES[key] ? 'ON' : 'OFF';
+          toggle.onclick = () => {
+            FEATURES[key] = !FEATURES[key];
+            window.FEATURES = FEATURES;
+            const overrides = {};
+            for (const k of Object.keys(DEFAULT_FEATURES)) {
+              if (FEATURES[k] !== DEFAULT_FEATURES[k]) overrides[k] = FEATURES[k];
+            }
+            localStorage.setItem('um.features', JSON.stringify(overrides));
+            showFlags();
+          };
+          row.appendChild(name);
+          row.appendChild(toggle);
+          list.appendChild(row);
+        }
+        document.getElementById('flag-panel').classList.add('show');
+      }
+      function hideFlags() { document.getElementById('flag-panel').classList.remove('show'); }
+      function resetFlags() {
+        localStorage.removeItem('um.features');
+        FEATURES = loadFeatures();
+        window.FEATURES = FEATURES;
+        showFlags();
+      }
+
+      /* ============================================================
+       * BOOT
+       * ============================================================ */
+      function boot() {
+        if (!state.orientationDone) {
+          show('screen-orientation');
+        } else {
+          show('screen-home');
+        }
+      }
+      boot();
+    </script>
+  </body>
+</html>
