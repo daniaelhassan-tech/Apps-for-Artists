@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ultramarine — Composed Journey · 3 Options</title>
+    <style>
+      :root {
+        --ink: #1a1a18;
+        --ink-soft: #4b4842;
+        --ink-quiet: #8a8479;
+        --paper: #f1ece0;
+        --paper-warm: #e5decf;
+        --accent: #1e2d8f;
+        --accent-deep: #13205f;
+        --warm: #e5311d;
+        --line: #d4cdb8;
+        --line-soft: #e2dbc8;
+        --display: -apple-system, 'Söhne', 'Inter', BlinkMacSystemFont, system-ui, sans-serif;
+        --body: -apple-system, 'Söhne', 'Inter', system-ui, sans-serif;
+        --num: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
+        --space-1: 4px; --space-2: 8px; --space-3: 12px;
+        --space-4: 20px; --space-5: 32px; --space-6: 48px;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: var(--body); font-size: 17px; line-height: 1.5;
+        color: var(--ink);
+        background-color: var(--paper);
+        background-image:
+          radial-gradient(rgba(26, 26, 24, 0.05) 1px, transparent 1px),
+          radial-gradient(rgba(26, 26, 24, 0.03) 1px, transparent 1px);
+        background-position: 0 0, 7px 11px;
+        background-size: 13px 13px, 17px 17px;
+      }
+      .page { max-width: 1280px; margin: 0 auto; padding: var(--space-6) var(--space-5) 96px; }
+      h1, h2, h3, h4, h5 { font-family: var(--display); color: var(--ink); margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+      h1 { font-size: 38px; line-height: 1.1; margin-bottom: var(--space-3); letter-spacing: -0.015em; }
+      h2 { font-size: 26px; margin: var(--space-6) 0 var(--space-3); padding-top: var(--space-5); border-top: 1px solid var(--line); }
+      h2:first-of-type { border-top: none; padding-top: 0; }
+      h3 { font-size: 22px; margin: 0; }
+      h4 { font-size: 15px; margin: var(--space-3) 0 var(--space-1); }
+      p { max-width: 68ch; margin: 0 0 var(--space-3); color: var(--ink-soft); }
+      p.lede { font-size: 19px; color: var(--ink); max-width: 64ch; }
+      p strong { color: var(--ink); }
+      .meta { color: var(--ink-quiet); font-size: 13px; margin-bottom: var(--space-5); }
+      .caption { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-quiet); font-weight: 700; }
+      code { font-family: var(--num); font-size: 0.9em; background: var(--paper-warm); padding: 1px 5px; border-radius: 3px; }
+      a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--line); }
+      .baseline { background: var(--paper-warm); padding: var(--space-4); border-radius: 12px; margin: var(--space-3) 0; border: 1px solid var(--line); }
+      .baseline ul { columns: 2; column-gap: 32px; margin: 0; padding-left: var(--space-4); }
+      .baseline li { color: var(--ink); margin-bottom: 4px; font-size: 14px; }
+      @media (max-width: 720px) { .baseline ul { columns: 1; } }
+      .option { margin-top: var(--space-5); padding: var(--space-4); background: var(--paper-warm); border-radius: 12px; border: 1px solid var(--line); }
+      .option-head { display: flex; align-items: baseline; gap: var(--space-3); margin-bottom: var(--space-3); flex-wrap: wrap; }
+      .option-head .tag { font-family: var(--num); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--paper); background: var(--ink); padding: 4px 10px; border-radius: 99px; }
+      .option-head .navpat { font-family: var(--num); font-size: 11px; color: var(--ink-quiet); margin-left: 4px; }
+      .option-summary { color: var(--ink-soft); max-width: 80ch; margin-bottom: var(--space-3); }
+      .option-summary strong { color: var(--ink); }
+      .nav-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: var(--space-3) 0 var(--space-4); font-size: 13px; }
+      .nav-row > div { background: var(--paper); padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line-soft); }
+      .nav-row h5 { color: var(--ink-quiet); text-transform: uppercase; letter-spacing: 0.06em; font-size: 10px; margin-bottom: 4px; }
+      .nav-row p { font-size: 12px; color: var(--ink); margin: 0; max-width: none; line-height: 1.35; }
+      .journey-strip { display: flex; gap: var(--space-3); overflow-x: auto; padding: var(--space-3) 0; scroll-snap-type: x mandatory; }
+      .journey-step { flex-shrink: 0; width: 200px; scroll-snap-align: start; }
+      .step-num { font-family: var(--num); font-size: 11px; font-weight: 700; color: var(--ink-quiet); margin-bottom: 4px; }
+      .step-title { font-family: var(--display); font-weight: 700; font-size: 13px; color: var(--ink); margin-bottom: 6px; line-height: 1.2; }
+      .mock-frame { width: 200px; height: 400px; border-radius: 18px; border: 6px solid var(--ink); background: var(--paper); box-shadow: 0 8px 24px -8px rgba(26, 26, 24, 0.25); overflow: hidden; position: relative; display: flex; flex-direction: column; }
+      .mock-notch { height: 12px; width: 50px; background: var(--ink); border-radius: 0 0 7px 7px; margin: 0 auto; flex-shrink: 0; }
+      .mock-inner { padding: 10px 12px; font-family: var(--body); font-size: 11px; color: var(--ink); line-height: 1.3; flex: 1; background-color: var(--paper); background-image: radial-gradient(rgba(26, 26, 24, 0.05) 1px, transparent 1px), radial-gradient(rgba(26, 26, 24, 0.03) 1px, transparent 1px); background-position: 0 0, 5px 8px; background-size: 9px 9px, 13px 13px; overflow: hidden; position: relative; }
+      .step-caption { font-size: 11px; color: var(--ink-soft); margin-top: var(--space-2); line-height: 1.35; max-width: 200px; }
+      .mock-tabs { height: 40px; background: var(--paper-warm); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(5, 1fr); font-size: 9px; flex-shrink: 0; }
+      .mock-tabs > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: var(--ink-quiet); font-weight: 600; }
+      .mock-tabs .active { color: var(--accent); }
+      .mock-tab-icon { width: 14px; height: 14px; }
+      .m-h { font-family: var(--display); font-weight: 700; font-size: 13px; line-height: 1.1; margin-bottom: 4px; color: var(--ink); }
+      .m-h.big { font-size: 16px; }
+      .m-sub { color: var(--ink-quiet); font-size: 10px; margin-bottom: 6px; }
+      .m-row { display: flex; gap: 4px; align-items: center; }
+      .m-dollop { width: 26px; height: 26px; flex-shrink: 0; border-radius: 60% 40% 55% 45% / 50% 60% 40% 50%; position: relative; }
+      .m-dollop.lg { width: 34px; height: 34px; }
+      .m-dollop.sm { width: 18px; height: 18px; }
+      .m-dollop.outline { background: transparent !important; border: 1.5px dashed var(--ink-quiet); }
+      .m-dollop::after { content: ''; position: absolute; inset: 4px 5px 6px 4px; opacity: 0.35; border-radius: 55% 45% 60% 40% / 45% 55% 50% 50%; }
+      .m-dollop.outline::after { display: none; }
+      .m-dollop .plus { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 14px; color: var(--ink-quiet); font-family: var(--num); font-weight: 700; }
+      .m-card { background: var(--paper-warm); padding: 6px 8px; border-radius: 4px; margin-bottom: 6px; font-size: 10px; color: var(--ink); }
+      .m-card.outline { background: transparent; border: 1px dashed var(--line); }
+      .m-num { font-family: var(--num); font-size: 10px; color: var(--ink-soft); }
+      .m-num b { color: var(--ink); font-weight: 700; }
+      .m-swatch { border-radius: 3px; box-shadow: 0 1px 0 var(--paper-warm), 0 4px 0 -2px var(--accent-deep); }
+      .m-cta { background: var(--ink); color: var(--paper); padding: 6px 8px; border-radius: 4px; text-align: center; font-weight: 700; font-size: 11px; }
+      .m-cta.accent { background: var(--accent); }
+      .m-cta.outline { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+      .m-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+      .m-cal-day { aspect-ratio: 1; border-radius: 2px; background: var(--paper-warm); position: relative; }
+      .m-cal-day.f { background: var(--accent); }
+      .m-cal-day.t { background: var(--warm); }
+      .m-cal-day.x { background: var(--ink); }
+      .m-cal-day b { position: absolute; top: 1px; left: 2px; font-family: var(--num); font-size: 7px; color: var(--ink-quiet); font-weight: 700; }
+      .m-cal-day.f b, .m-cal-day.t b, .m-cal-day.x b { color: var(--paper); }
+      .m-result { text-align: center; }
+      .m-result .stars { color: var(--accent); font-size: 16px; letter-spacing: 1px; }
+      .m-result .stars .empty { color: var(--line); }
+      .m-result .num { font-family: var(--num); font-size: 20px; font-weight: 700; color: var(--ink); margin: 2px 0; }
+      .m-result .label { font-size: 10px; color: var(--ink-quiet); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
+      .m-result .verbose { font-family: 'Iowan Old Style', 'Hoefler Text', Georgia, serif; font-style: italic; font-size: 11px; color: var(--ink-soft); margin-top: 4px; }
+      .m-paywall { background: var(--accent); color: var(--paper); padding: 10px; border-radius: 6px; }
+      .m-paywall .ph { font-family: var(--display); font-weight: 700; font-size: 12px; color: var(--paper); margin-bottom: 4px; }
+      .m-paywall .pb { font-size: 10px; color: rgba(241, 236, 224, 0.85); margin-bottom: 8px; line-height: 1.3; }
+      .m-paywall .pcta { background: var(--paper); color: var(--accent); padding: 4px 8px; border-radius: 4px; font-weight: 700; font-size: 10px; text-align: center; }
+      .m-attempt-strip { display: flex; gap: 3px; padding: 6px 8px; background: var(--paper-warm); border-radius: 4px; }
+      .m-attempt-strip div { width: 100%; aspect-ratio: 1; border-radius: 2px; }
+      .m-quote { font-family: 'Iowan Old Style', 'Hoefler Text', Georgia, serif; font-style: italic; font-size: 10px; color: var(--ink-soft); padding-left: 8px; border-left: 2px solid var(--line); line-height: 1.4; }
+      .m-row-list { display: flex; gap: 6px; overflow-x: hidden; }
+      .m-row-list .ri { flex-shrink: 0; width: 36px; height: 48px; border-radius: 3px; }
+      .discussion { background: var(--paper-warm); padding: var(--space-4); border-radius: 12px; margin-top: var(--space-4); border: 1px solid var(--line); }
+      .discussion h4 { margin-top: 0; }
+      ol.questions { padding-left: var(--space-4); }
+      ol.questions li { margin-bottom: var(--space-3); max-width: 68ch; color: var(--ink); }
+      .tier-table { width: 100%; border-collapse: collapse; margin: var(--space-3) 0; font-size: 14px; background: var(--paper); border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+      .tier-table th, .tier-table td { padding: 8px 12px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+      .tier-table th { font-family: var(--display); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-quiet); background: var(--paper-warm); }
+      .tier-table tr:last-child td { border-bottom: none; }
+      footer { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-quiet); }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header>
+        <h1>Composed user journey — 3 options</h1>
+        <p class="meta">Iterating on <a href="user-journey-options.html">user-journey-options.html</a>. Baselines all your locked decisions; varies only the <strong>navigation pattern</strong>, the shape of <strong>onboarding</strong>, and the <strong>scoring presentation</strong>.</p>
+        <p class="lede">Friends couldn't figure out the basic game. The fix is a familiar mental model. Each option below picks a different familiar shape.</p>
+      </header>
+
+      <h2>Locked baseline (true for all three)</h2>
+      <div class="baseline">
+        <ul>
+          <li>Generous free tier (spine, dailies, collection free)</li>
+          <li>Dismissable onboarding</li>
+          <li>Enter Today's Mix immediately</li>
+          <li>First daily is Ultramarine (the namesake)</li>
+          <li>Carder Set as starting pigments</li>
+          <li>Three repeatable lessons: <strong>Value, Hue, Temperature</strong></li>
+          <li>Tuner mode accompanies the lessons</li>
+          <li>Past dailies accessible always (NYT archive)</li>
+          <li>"+ pigment" subtle dock affordance</li>
+          <li>Studio Pass = main purchase, 7-day free trial</li>
+          <li>Real paint sets unlock via Pass (no per-set IAP)</li>
+          <li>Painted-month calendar = shareable artifact</li>
+          <li>Onboarding hand-curated for v1</li>
+          <li>Master palettes + recipe-help behind Pass</li>
+          <li>Earned-paintings gallery behind Pass</li>
+          <li>"My Library" = my pigments + photo-match palettes + inspired</li>
+          <li>No-white mode removed</li>
+        </ul>
+      </div>
+
+      <div class="option">
+        <div class="option-head"><span class="tag">Option 1</span><h3>NYT Games shape</h3><span class="navpat">→ bottom-tab nav, archive-first</span></div>
+        <p class="option-summary"><strong>Familiar model:</strong> NYT Games / Wordle. Five bottom tabs. Today's puzzle is the hero. Calendar = archive. Practice = lessons. Library = collection. Pass = subscription. Friends recognize the layout in three seconds.</p>
+        <div class="nav-row">
+          <div><h5>Today</h5><p>The daily mix</p></div>
+          <div><h5>Archive</h5><p>Past dailies, calendar</p></div>
+          <div><h5>Practice</h5><p>3 lessons + tuner</p></div>
+          <div><h5>Library</h5><p>Mine · Master · Inspired</p></div>
+        </div>
+        <div class="journey-strip">
+
+          <div class="journey-step">
+            <div class="step-num">01</div><div class="step-title">First launch · dismissable</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-h big">Mix to match.<br/>Tap to begin.</div>
+              <div class="m-sub" style="margin-top: 6px">60-second walkthrough · or skip.</div>
+              <div class="m-card" style="margin-top: 12px; padding: 10px">
+                <div style="font-size: 10px; color: var(--ink-soft); line-height: 1.5">Today's target. Mix it with the dollops below.</div>
+                <div class="m-swatch" style="height: 28px; background: #1e2d8f; margin-top: 8px"></div>
+              </div>
+              <div class="m-row" style="gap: 4px; margin-top: 8px; justify-content: center">
+                <div class="m-dollop sm" style="background: #d8d3c4"></div>
+                <div class="m-dollop sm" style="background: #1e2d8f"></div>
+              </div>
+              <div style="display: flex; gap: 6px; margin-top: 10px">
+                <div class="m-cta accent" style="flex: 1">Walk me through</div>
+                <div class="m-cta outline" style="flex: 1">Skip</div>
+              </div>
+            </div></div>
+            <div class="step-caption">One card. Skip always visible. First daily is Ultramarine.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">02</div><div class="step-title">Today · Ultramarine</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-h">Today's Mix</div>
+              <div class="m-sub">May 22 · day 1 · Ultramarine</div>
+              <div style="margin: 6px 0"><div class="caption" style="font-size: 9px">target</div>
+                <div class="m-swatch" style="height: 40px; background: #1e2d8f; margin-top: 4px"></div></div>
+              <div class="m-quote">"All colors will agree in the dark." — Bacon</div>
+              <div class="m-row" style="margin-top: 10px; gap: 4px; justify-content: center">
+                <div class="m-dollop" style="background: #d8d3c4"></div>
+                <div class="m-dollop" style="background: #1e2d8f"></div>
+                <div class="m-dollop" style="background: #b89a2a"></div>
+                <div class="m-dollop" style="background: #e5311d"></div>
+                <div class="m-dollop outline"><span class="plus">+</span></div>
+              </div>
+            </div>
+            <div class="mock-tabs">
+              <div class="active"><div class="mock-tab-icon" style="background: var(--accent); border-radius: 2px"></div>Today</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 2px"></div>Archive</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 50%"></div>Practice</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet)"></div>Library</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 50%"></div>Pass</div>
+            </div></div>
+            <div class="step-caption">First daily is Ultramarine. "+ pigment" outlined dollop at end of dock.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">03</div><div class="step-title">In-play · attempt strip</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-h" style="font-size: 12px">Today's Mix</div>
+              <div class="m-sub" style="font-size: 9px">attempt 3 of 6</div>
+              <div style="margin: 4px 0">
+                <div class="m-swatch" style="height: 26px; background: #1e2d8f; margin-bottom: 2px"></div>
+                <div class="m-swatch" style="height: 26px; background: #2c3d9e; box-shadow: 0 1px 0 var(--paper-warm), 0 3px 0 -2px var(--accent-deep)"></div>
+              </div>
+              <div class="m-num">ΔE <b>1.4</b> · almost there</div>
+              <div class="caption" style="margin-top: 8px; font-size: 9px">your attempts</div>
+              <div class="m-attempt-strip" style="margin-top: 3px">
+                <div style="background: #4a64a8"></div><div style="background: #3c54a0"></div><div style="background: #2c3d9e"></div>
+                <div style="background: var(--line)"></div><div style="background: var(--line)"></div><div style="background: var(--line)"></div>
+              </div>
+              <div class="m-row" style="margin-top: 8px; gap: 3px; justify-content: center">
+                <div class="m-dollop sm" style="background: #d8d3c4"></div>
+                <div class="m-dollop sm" style="background: #1e2d8f"></div>
+                <div class="m-dollop sm" style="background: #b89a2a"></div>
+                <div class="m-dollop sm" style="background: #e5311d"></div>
+                <div class="m-dollop sm outline"><span class="plus" style="font-size: 10px">+</span></div>
+              </div>
+            </div>
+            <div class="mock-tabs">
+              <div class="active"><div class="mock-tab-icon" style="background: var(--accent); border-radius: 2px"></div>Today</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 2px"></div>Archive</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 50%"></div>Practice</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet)"></div>Library</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 50%"></div>Pass</div>
+            </div></div>
+            <div class="step-caption">Attempts captured Wordle-style. Strip becomes the share artifact.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">04</div><div class="step-title">Cleared · stars + attempts</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-result" style="padding-top: 16px">
+                <div class="label">cleared in 4 of 6</div>
+                <div class="stars" style="margin-top: 6px">★ ★ ★ ★ <span class="empty">★ ★</span></div>
+                <div class="num" style="margin-top: 6px">ΔE 1.1</div>
+                <div class="verbose">A master's eye.</div>
+              </div>
+              <div class="m-attempt-strip" style="margin-top: 12px">
+                <div style="background: #4a64a8"></div><div style="background: #3c54a0"></div><div style="background: #2c3d9e"></div>
+                <div style="background: #1e2d8f"></div><div style="background: var(--line-soft)"></div><div style="background: var(--line-soft)"></div>
+              </div>
+              <div class="m-cta accent" style="margin-top: 12px">Share today</div>
+            </div>
+            <div class="mock-tabs">
+              <div class="active"><div class="mock-tab-icon" style="background: var(--accent); border-radius: 2px"></div>Today</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 2px"></div>Archive</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 50%"></div>Practice</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet)"></div>Library</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 50%"></div>Pass</div>
+            </div></div>
+            <div class="step-caption">Stars + ΔE + title. Attempt strip = what your brother screenshots.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">05</div><div class="step-title">Archive · past dailies</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-h">Archive</div>
+              <div class="m-sub">tap any day to replay</div>
+              <div class="m-cal" style="margin-top: 8px">
+                <div class="m-cal-day"><b>1</b></div><div class="m-cal-day f"><b>2</b></div><div class="m-cal-day f"><b>3</b></div><div class="m-cal-day f"><b>4</b></div><div class="m-cal-day"><b>5</b></div><div class="m-cal-day f"><b>6</b></div><div class="m-cal-day f"><b>7</b></div>
+                <div class="m-cal-day f"><b>8</b></div><div class="m-cal-day f"><b>9</b></div><div class="m-cal-day x"><b>10</b></div><div class="m-cal-day f"><b>11</b></div><div class="m-cal-day f"><b>12</b></div><div class="m-cal-day f"><b>13</b></div><div class="m-cal-day f"><b>14</b></div>
+                <div class="m-cal-day f"><b>15</b></div><div class="m-cal-day f"><b>16</b></div><div class="m-cal-day f"><b>17</b></div><div class="m-cal-day f"><b>18</b></div><div class="m-cal-day f"><b>19</b></div><div class="m-cal-day f"><b>20</b></div><div class="m-cal-day f"><b>21</b></div>
+                <div class="m-cal-day t"><b>22</b></div><div class="m-cal-day"><b>23</b></div><div class="m-cal-day"><b>24</b></div><div class="m-cal-day"><b>25</b></div><div class="m-cal-day"><b>26</b></div><div class="m-cal-day"><b>27</b></div><div class="m-cal-day"><b>28</b></div>
+              </div>
+              <div class="caption" style="margin-top: 8px; font-size: 9px">today · past · skipped</div>
+            </div>
+            <div class="mock-tabs">
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 2px"></div>Today</div>
+              <div class="active"><div class="mock-tab-icon" style="background: var(--accent); border-radius: 2px"></div>Archive</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 50%"></div>Practice</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet)"></div>Library</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 50%"></div>Pass</div>
+            </div></div>
+            <div class="step-caption">NYT Crossword shape. Tap any past day to read recipe or replay.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">06</div><div class="step-title">Practice · 3 lessons</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-h">Practice</div>
+              <div class="m-sub">build your eye · repeatable</div>
+              <div class="m-card" style="margin-top: 8px; padding: 8px">
+                <div style="display: flex; gap: 6px; align-items: center">
+                  <div class="m-dollop sm" style="background: linear-gradient(180deg, #d8d3c4, #4a4036)"></div>
+                  <div><div style="font-weight: 700; font-size: 11px">Value</div><div style="color: var(--ink-quiet); font-size: 9px">light vs dark</div></div>
+                </div>
+              </div>
+              <div class="m-card" style="padding: 8px">
+                <div style="display: flex; gap: 6px; align-items: center">
+                  <div class="m-dollop sm" style="background: conic-gradient(#e5311d, #b89a2a, #1e2d8f, #6f5497, #e5311d)"></div>
+                  <div><div style="font-weight: 700; font-size: 11px">Hue</div><div style="color: var(--ink-quiet); font-size: 9px">which color</div></div>
+                </div>
+              </div>
+              <div class="m-card" style="padding: 8px">
+                <div style="display: flex; gap: 6px; align-items: center">
+                  <div class="m-dollop sm" style="background: linear-gradient(135deg, #e5311d, #1e2d8f)"></div>
+                  <div><div style="font-weight: 700; font-size: 11px">Temperature</div><div style="color: var(--ink-quiet); font-size: 9px">warm vs cool</div></div>
+                </div>
+              </div>
+              <div class="m-card outline" style="padding: 8px; text-align: center">
+                <div style="font-size: 10px; color: var(--ink-quiet)">Tuner · open practice</div>
+              </div>
+            </div>
+            <div class="mock-tabs">
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 2px"></div>Today</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 2px"></div>Archive</div>
+              <div class="active"><div class="mock-tab-icon" style="background: var(--accent); border-radius: 50%"></div>Practice</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet)"></div>Library</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 50%"></div>Pass</div>
+            </div></div>
+            <div class="step-caption">3 lessons. Repeatable any time. Tuner = open-ended practice mode.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">07</div><div class="step-title">Library · Mine + Master</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-h">Library</div>
+              <div class="m-sub">Mine · Inspired · Master</div>
+              <div class="caption" style="margin-top: 8px; font-size: 9px">my pigments</div>
+              <div class="m-row" style="gap: 4px; margin-top: 3px">
+                <div class="m-dollop sm" style="background: #d8d3c4"></div>
+                <div class="m-dollop sm" style="background: #1e2d8f"></div>
+                <div class="m-dollop sm" style="background: #b89a2a"></div>
+                <div class="m-dollop sm" style="background: #e5311d"></div>
+                <div class="m-dollop sm outline"><span class="plus" style="font-size: 10px">+</span></div>
+              </div>
+              <div class="caption" style="margin-top: 8px; font-size: 9px">my palettes</div>
+              <div class="m-card" style="margin-top: 3px; padding: 6px; display: flex; gap: 3px">
+                <div class="m-swatch" style="width: 14px; height: 20px; background: #1e2d8f; box-shadow: none"></div>
+                <div class="m-swatch" style="width: 14px; height: 20px; background: #6f5497; box-shadow: none"></div>
+                <div class="m-swatch" style="width: 14px; height: 20px; background: #b89a2a; box-shadow: none"></div>
+                <div style="font-size: 8px; color: var(--ink-quiet); line-height: 20px; margin-left: 2px">May Daily</div>
+              </div>
+              <div class="caption" style="margin-top: 6px; font-size: 9px">master · Pass</div>
+              <div class="m-card" style="margin-top: 3px; padding: 6px; opacity: 0.55; display: flex; gap: 3px">
+                <div class="m-swatch" style="width: 14px; height: 20px; background: #c9a85e; box-shadow: none"></div>
+                <div class="m-swatch" style="width: 14px; height: 20px; background: #1e2d8f; box-shadow: none"></div>
+                <div class="m-swatch" style="width: 14px; height: 20px; background: #4a3e26; box-shadow: none"></div>
+                <div style="font-size: 8px; color: var(--ink-quiet); line-height: 20px; margin-left: 2px">Vermeer</div>
+              </div>
+            </div>
+            <div class="mock-tabs">
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 2px"></div>Today</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 2px"></div>Archive</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 50%"></div>Practice</div>
+              <div class="active"><div class="mock-tab-icon" style="background: var(--accent)"></div>Library</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 50%"></div>Pass</div>
+            </div></div>
+            <div class="step-caption">Three rows. + inline. Master (greyed = Pass-only). One screen explains the library.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">08</div><div class="step-title">Pass · the full set</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-h">Studio Pass</div>
+              <div class="m-sub">7-day free trial · cancel anytime</div>
+              <div style="margin: 8px 0; font-size: 10px; line-height: 1.6">
+                <div>⌁ Any real paint set</div>
+                <div>⌁ Master palettes — Vermeer, Hokusai, Sargent</div>
+                <div>⌁ Earned-paintings gallery (unlimited)</div>
+                <div>⌁ Photo → palette</div>
+                <div>⌁ Recipe export · insights · history</div>
+              </div>
+              <div class="m-cta accent" style="margin-top: 8px">$4.99/mo</div>
+              <div class="m-cta outline" style="margin-top: 4px">$39/year (save 35%)</div>
+              <div style="font-size: 9px; color: var(--ink-quiet); text-align: center; margin-top: 6px">or — try 7 days free</div>
+            </div>
+            <div class="mock-tabs">
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 2px"></div>Today</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 2px"></div>Archive</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet); border-radius: 50%"></div>Practice</div>
+              <div><div class="mock-tab-icon" style="border: 1px solid var(--ink-quiet)"></div>Library</div>
+              <div class="active"><div class="mock-tab-icon" style="background: var(--accent); border-radius: 50%"></div>Pass</div>
+            </div></div>
+            <div class="step-caption">Pass as a tab — always findable, never blocking. Two prices, free trial as the CTA.</div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="option">
+        <div class="option-head"><span class="tag">Option 2</span><h3>Hero-feed shape</h3><span class="navpat">→ single scrolling home, no tabs</span></div>
+        <p class="option-summary"><strong>Familiar model:</strong> NYT Cooking / Instagram feed. One scrolling surface. Today's Mix is the hero card; scroll for past dailies, lessons, library, then Pass at bottom. No nav chrome. Cleanest visual surface; harder to find deep content.</p>
+        <div class="nav-row">
+          <div><h5>Hero</h5><p>Today's Mix card</p></div>
+          <div><h5>Row 1</h5><p>Past dailies</p></div>
+          <div><h5>Row 2</h5><p>Lessons + tuner</p></div>
+          <div><h5>Bottom</h5><p>Library + Pass</p></div>
+        </div>
+        <div class="journey-strip">
+
+          <div class="journey-step">
+            <div class="step-num">01</div><div class="step-title">First launch · 3-card walkthrough</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-h big">Welcome</div>
+              <div class="m-sub" style="margin-top: 4px">tap through · or skip</div>
+              <div style="display: flex; gap: 4px; margin-top: 6px">
+                <div style="flex: 1; height: 2px; background: var(--accent); border-radius: 1px"></div>
+                <div style="flex: 1; height: 2px; background: var(--line); border-radius: 1px"></div>
+                <div style="flex: 1; height: 2px; background: var(--line); border-radius: 1px"></div>
+              </div>
+              <div class="m-card" style="margin-top: 14px; padding: 12px">
+                <div style="font-weight: 700; font-size: 11px; margin-bottom: 6px">Value first.</div>
+                <div class="m-row" style="gap: 4px; justify-content: center; margin: 8px 0">
+                  <div class="m-swatch" style="width: 32px; height: 32px; background: #d8d3c4; box-shadow: none"></div>
+                  <div class="m-swatch" style="width: 32px; height: 32px; background: #6478b8; box-shadow: none"></div>
+                  <div class="m-swatch" style="width: 32px; height: 32px; background: #1e2d8f; box-shadow: none"></div>
+                </div>
+                <div style="font-size: 10px; color: var(--ink-soft); line-height: 1.4">Painters learn how light or dark a color is before what color it is.</div>
+              </div>
+              <div style="display: flex; gap: 6px; margin-top: 10px">
+                <div class="m-cta outline" style="flex: 1">Skip</div>
+                <div class="m-cta accent" style="flex: 1">Next →</div>
+              </div>
+            </div></div>
+            <div class="step-caption">3-card swipe: value → hue → temperature. Skip always visible.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">02</div><div class="step-title">Home feed · Today is hero</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-card" style="padding: 10px; background: var(--ink); color: var(--paper)">
+                <div style="font-size: 9px; color: rgba(241, 236, 224, 0.7); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700">May 22 · today</div>
+                <div style="font-family: var(--display); font-weight: 700; font-size: 14px; margin-top: 4px; color: var(--paper)">Mix this Ultramarine</div>
+                <div class="m-swatch" style="height: 36px; background: #1e2d8f; margin-top: 8px; box-shadow: 0 1px 0 rgba(241,236,224,0.1)"></div>
+                <div style="font-size: 9px; color: rgba(241, 236, 224, 0.6); margin-top: 6px; font-style: italic; font-family: 'Iowan Old Style', serif">"All colors will agree in the dark."</div>
+              </div>
+              <div class="caption" style="margin-top: 8px; font-size: 9px">past days</div>
+              <div class="m-row-list" style="margin-top: 3px">
+                <div class="ri" style="background: #6f5497"></div>
+                <div class="ri" style="background: #c9a85e"></div>
+                <div class="ri" style="background: #4a6fa8"></div>
+                <div class="ri" style="background: #b8503c"></div>
+                <div class="ri" style="background: #2c4a3a"></div>
+              </div>
+              <div class="caption" style="margin-top: 8px; font-size: 9px">practice</div>
+              <div class="m-row-list" style="margin-top: 3px">
+                <div class="ri" style="background: linear-gradient(180deg, #d8d3c4, #4a4036)"></div>
+                <div class="ri" style="background: conic-gradient(#e5311d, #b89a2a, #1e2d8f, #6f5497, #e5311d)"></div>
+                <div class="ri" style="background: linear-gradient(135deg, #e5311d, #1e2d8f)"></div>
+              </div>
+            </div></div>
+            <div class="step-caption">All surfaces visible by scrolling. Today is the hero. No bottom chrome.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">03</div><div class="step-title">In-play · qualitative</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-h" style="font-size: 12px">Today's Mix</div>
+              <div class="m-sub" style="font-size: 9px">attempt 3</div>
+              <div class="m-swatch" style="height: 26px; background: #1e2d8f; margin: 4px 0"></div>
+              <div class="m-swatch" style="height: 26px; background: #2c3d9e; box-shadow: 0 1px 0 var(--paper-warm), 0 3px 0 -2px var(--accent-deep)"></div>
+              <div style="text-align: center; margin-top: 8px">
+                <div style="font-family: 'Iowan Old Style', serif; font-style: italic; font-size: 11px; color: var(--ink-soft)">A touch warmer.</div>
+                <div style="font-family: var(--num); font-size: 9px; color: var(--ink-quiet); margin-top: 2px">ΔE 1.4</div>
+              </div>
+              <div class="m-row" style="margin-top: 10px; gap: 3px; justify-content: center">
+                <div class="m-dollop sm" style="background: #d8d3c4"></div>
+                <div class="m-dollop sm" style="background: #1e2d8f"></div>
+                <div class="m-dollop sm" style="background: #b89a2a"></div>
+                <div class="m-dollop sm" style="background: #e5311d"></div>
+                <div class="m-dollop sm outline"><span class="plus" style="font-size: 10px">+</span></div>
+              </div>
+            </div></div>
+            <div class="step-caption">Qualitative-first. ΔE as fine print. Best attempt only.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">04</div><div class="step-title">Cleared · verbose</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-result" style="padding-top: 14px">
+                <div style="font-family: 'Iowan Old Style', serif; font-style: italic; font-size: 18px; color: var(--ink); line-height: 1.2">A master's eye.</div>
+                <div style="font-size: 10px; color: var(--ink-quiet); margin-top: 6px">4 attempts · best ΔE 1.1</div>
+              </div>
+              <div class="m-attempt-strip" style="margin-top: 12px">
+                <div style="background: #4a64a8"></div><div style="background: #3c54a0"></div><div style="background: #2c3d9e"></div><div style="background: #1e2d8f"></div>
+              </div>
+              <div style="font-size: 9px; color: var(--ink-quiet); text-align: center; margin-top: 6px">tap a swatch for its recipe</div>
+              <div class="m-cta accent" style="margin-top: 10px">Share today</div>
+            </div></div>
+            <div class="step-caption">Verbose-first. Title is the headline. Each swatch tappable for recipe.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">05</div><div class="step-title">Scrolled · past dailies</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-h">Past dailies</div>
+              <div class="m-sub">20 painted · 8 skipped</div>
+              <div class="m-cal" style="margin-top: 6px">
+                <div class="m-cal-day"><b>1</b></div><div class="m-cal-day f"><b>2</b></div><div class="m-cal-day f"><b>3</b></div><div class="m-cal-day f"><b>4</b></div><div class="m-cal-day"><b>5</b></div><div class="m-cal-day f"><b>6</b></div><div class="m-cal-day f"><b>7</b></div>
+                <div class="m-cal-day f"><b>8</b></div><div class="m-cal-day f"><b>9</b></div><div class="m-cal-day"><b>10</b></div><div class="m-cal-day f"><b>11</b></div><div class="m-cal-day f"><b>12</b></div><div class="m-cal-day f"><b>13</b></div><div class="m-cal-day f"><b>14</b></div>
+                <div class="m-cal-day f"><b>15</b></div><div class="m-cal-day f"><b>16</b></div><div class="m-cal-day f"><b>17</b></div><div class="m-cal-day f"><b>18</b></div><div class="m-cal-day f"><b>19</b></div><div class="m-cal-day f"><b>20</b></div><div class="m-cal-day f"><b>21</b></div>
+                <div class="m-cal-day t"><b>22</b></div><div class="m-cal-day"><b>23</b></div><div class="m-cal-day"><b>24</b></div><div class="m-cal-day"><b>25</b></div><div class="m-cal-day"><b>26</b></div><div class="m-cal-day"><b>27</b></div><div class="m-cal-day"><b>28</b></div>
+              </div>
+              <div class="caption" style="margin-top: 6px; font-size: 9px">tap any to revisit</div>
+              <div class="m-cta accent" style="margin-top: 12px">Share May</div>
+            </div></div>
+            <div class="step-caption">Scroll past hero to find calendar. Share-May = month composite.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">06</div><div class="step-title">Scrolled · lessons</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-h">Practice</div>
+              <div class="m-sub">repeat anytime</div>
+              <div class="m-row-list" style="margin-top: 6px; gap: 6px">
+                <div style="flex-shrink: 0; width: 60px; height: 76px; background: var(--paper-warm); border-radius: 4px; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+                  <div class="m-dollop sm" style="background: linear-gradient(180deg, #d8d3c4, #4a4036)"></div>
+                  <div style="font-size: 9px; font-weight: 700; text-align: center">Value</div>
+                </div>
+                <div style="flex-shrink: 0; width: 60px; height: 76px; background: var(--paper-warm); border-radius: 4px; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+                  <div class="m-dollop sm" style="background: conic-gradient(#e5311d, #b89a2a, #1e2d8f, #6f5497, #e5311d)"></div>
+                  <div style="font-size: 9px; font-weight: 700; text-align: center">Hue</div>
+                </div>
+                <div style="flex-shrink: 0; width: 60px; height: 76px; background: var(--paper-warm); border-radius: 4px; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+                  <div class="m-dollop sm" style="background: linear-gradient(135deg, #e5311d, #1e2d8f)"></div>
+                  <div style="font-size: 9px; font-weight: 700; text-align: center">Temp.</div>
+                </div>
+              </div>
+              <div class="caption" style="margin-top: 10px; font-size: 9px">tuner · open practice</div>
+              <div class="m-card outline" style="margin-top: 3px; padding: 6px; text-align: center; font-size: 10px">Open the tuner →</div>
+            </div></div>
+            <div class="step-caption">Horizontal row of lessons. Tuner below.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">07</div><div class="step-title">Scrolled · my library</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-h">My library</div>
+              <div class="caption" style="margin-top: 8px; font-size: 9px">my palettes · 12</div>
+              <div class="m-row-list" style="margin-top: 3px; gap: 4px">
+                <div class="ri" style="background: linear-gradient(180deg, #1e2d8f, #6f5497); width: 30px; height: 38px"></div>
+                <div class="ri" style="background: linear-gradient(180deg, #b89a2a, #e5311d); width: 30px; height: 38px"></div>
+                <div class="ri" style="background: linear-gradient(180deg, #4a6fa8, #2c3d9e); width: 30px; height: 38px"></div>
+                <div class="ri" style="background: linear-gradient(180deg, #d8d3c4, #4a4036); width: 30px; height: 38px"></div>
+              </div>
+              <div class="caption" style="margin-top: 8px; font-size: 9px">from photos · Pass</div>
+              <div class="m-row-list" style="margin-top: 3px; gap: 4px; opacity: 0.55">
+                <div class="ri" style="background: linear-gradient(180deg, #c9a85e, #4a3e26); width: 30px; height: 38px"></div>
+                <div class="ri" style="background: linear-gradient(180deg, #5a7045, #28452a); width: 30px; height: 38px"></div>
+              </div>
+              <div class="caption" style="margin-top: 8px; font-size: 9px">inspired · curated</div>
+              <div class="m-row-list" style="margin-top: 3px; gap: 4px">
+                <div class="ri" style="background: linear-gradient(180deg, #a85e9a, #5e2a5a); width: 30px; height: 38px"></div>
+                <div class="ri" style="background: linear-gradient(180deg, #d4905a, #6a3a28); width: 30px; height: 38px"></div>
+              </div>
+            </div></div>
+            <div class="step-caption">Three library rows: mine, photos (Pass dimmed), inspired curated.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">08</div><div class="step-title">Bottom · Pass card</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-paywall" style="margin-top: 10px">
+                <div class="ph">Studio Pass</div>
+                <div class="pb">Any real paint set · master palettes · gallery · photo-to-palette.</div>
+                <div class="pcta">7 days free</div>
+              </div>
+              <div class="caption" style="margin-top: 10px; font-size: 9px">choose</div>
+              <div class="m-card" style="padding: 8px; margin-top: 4px">
+                <div style="font-family: var(--num); font-weight: 700; font-size: 11px">$4.99/mo</div>
+                <div style="font-size: 9px; color: var(--ink-quiet)">cancel anytime</div>
+              </div>
+              <div class="m-card" style="padding: 8px">
+                <div style="font-family: var(--num); font-weight: 700; font-size: 11px">$39/year</div>
+                <div style="font-size: 9px; color: var(--ink-quiet)">save 35%</div>
+              </div>
+            </div></div>
+            <div class="step-caption">Pass at the bottom. Discoverable by scroll, never blocks.</div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="option">
+        <div class="option-head"><span class="tag">Option 3</span><h3>Course Home shape</h3><span class="navpat">→ Headspace-style, narrated welcome, hero card</span></div>
+        <p class="option-summary"><strong>Familiar model:</strong> Headspace / Calm / Apple Fitness+. Three persistent surfaces (Today, Library, Profile) via minimal header. Home is story-shaped: today's mix card, current lesson, next master target. More guided than Option 2, less chrome than Option 1.</p>
+        <div class="nav-row">
+          <div><h5>Top bar</h5><p>Logo · Profile</p></div>
+          <div><h5>Hero</h5><p>Today's Mix card</p></div>
+          <div><h5>Sections</h5><p>Practice · Library · Gallery</p></div>
+          <div><h5>Profile</h5><p>Pigments, settings, Pass</p></div>
+        </div>
+        <div class="journey-strip">
+
+          <div class="journey-step">
+            <div class="step-num">01</div><div class="step-title">First launch · narrated</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div style="text-align: center; margin-top: 12px">
+                <div class="m-dollop lg" style="background: #1e2d8f; margin: 0 auto"></div>
+              </div>
+              <div style="font-family: 'Iowan Old Style', serif; font-style: italic; font-size: 15px; color: var(--ink); text-align: center; line-height: 1.4; margin-top: 14px">
+                Painters learn three things:<br/>value, hue, temperature.
+              </div>
+              <div style="font-size: 10px; color: var(--ink-soft); text-align: center; margin-top: 8px; line-height: 1.5">
+                We'll teach you to see them. Then you mix.
+              </div>
+              <div style="display: flex; gap: 6px; margin-top: 18px">
+                <div class="m-cta outline" style="flex: 1">Skip</div>
+                <div class="m-cta accent" style="flex: 1">Begin</div>
+              </div>
+            </div></div>
+            <div class="step-caption">Single welcome. One sentence. Headspace-flavored. Sets calm register.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">02</div><div class="step-title">Home · today card</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: var(--ink-quiet); padding-bottom: 6px">
+                <div style="font-weight: 700; color: var(--ink)">Ultramarine</div>
+                <div style="width: 18px; height: 18px; border-radius: 50%; background: var(--paper-warm); border: 1px solid var(--line); font-size: 9px; line-height: 16px; text-align: center; font-weight: 700">D</div>
+              </div>
+              <div style="font-family: 'Iowan Old Style', serif; font-style: italic; font-size: 12px; color: var(--ink-soft); margin-top: 4px">Good morning.</div>
+              <div class="m-card" style="margin-top: 8px; padding: 10px; background: var(--ink); color: var(--paper)">
+                <div style="font-size: 9px; color: rgba(241, 236, 224, 0.7); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700">today</div>
+                <div style="font-family: var(--display); font-weight: 700; font-size: 13px; margin-top: 4px; color: var(--paper)">Mix this blue</div>
+                <div class="m-swatch" style="height: 28px; background: #1e2d8f; margin-top: 6px"></div>
+                <div class="m-cta" style="margin-top: 8px; background: var(--paper); color: var(--ink)">Begin</div>
+              </div>
+              <div class="caption" style="margin-top: 10px; font-size: 9px">next in your practice</div>
+              <div class="m-card" style="margin-top: 3px; padding: 8px">
+                <div style="font-weight: 700; font-size: 10px">Value · lesson 2</div>
+                <div style="color: var(--ink-quiet); font-size: 9px; margin-top: 2px">3 minutes</div>
+              </div>
+            </div></div>
+            <div class="step-caption">Personal greeting. Today is the card. Below it: practice suggestion.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">03</div><div class="step-title">In-play · narrative</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-h" style="font-size: 12px">Mix the blue</div>
+              <div class="m-sub" style="font-size: 9px">round 1 of 1</div>
+              <div class="m-swatch" style="height: 26px; background: #1e2d8f; margin: 4px 0"></div>
+              <div class="m-swatch" style="height: 26px; background: #2c3d9e; box-shadow: 0 1px 0 var(--paper-warm), 0 3px 0 -2px var(--accent-deep)"></div>
+              <div style="margin-top: 10px; text-align: center">
+                <div style="font-family: 'Iowan Old Style', serif; font-style: italic; font-size: 12px; color: var(--ink)">Almost there.</div>
+                <div style="font-size: 9px; color: var(--ink-quiet); margin-top: 2px">a touch warmer</div>
+              </div>
+              <div class="m-attempt-strip" style="margin-top: 8px">
+                <div style="background: #4a64a8"></div><div style="background: #3c54a0"></div><div style="background: #2c3d9e"></div><div style="background: var(--line-soft)"></div>
+              </div>
+              <div class="m-row" style="margin-top: 8px; gap: 3px; justify-content: center">
+                <div class="m-dollop sm" style="background: #d8d3c4"></div>
+                <div class="m-dollop sm" style="background: #1e2d8f"></div>
+                <div class="m-dollop sm" style="background: #b89a2a"></div>
+                <div class="m-dollop sm" style="background: #e5311d"></div>
+                <div class="m-dollop sm outline"><span class="plus" style="font-size: 10px">+</span></div>
+              </div>
+            </div></div>
+            <div class="step-caption">Both worlds: narrative + attempt strip. Strip = share artifact; narrative = encouragement.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">04</div><div class="step-title">Cleared · all layers</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-result" style="padding-top: 12px">
+                <div style="font-family: 'Iowan Old Style', serif; font-style: italic; font-size: 16px; color: var(--ink); line-height: 1.2">A master's eye.</div>
+                <div class="stars" style="margin-top: 6px">★ ★ ★ ★ <span class="empty">★ ★</span></div>
+                <div class="num" style="margin-top: 4px">ΔE 1.1</div>
+                <div class="label">4 of 6 attempts</div>
+              </div>
+              <div class="m-attempt-strip" style="margin-top: 10px">
+                <div style="background: #4a64a8"></div><div style="background: #3c54a0"></div><div style="background: #2c3d9e"></div><div style="background: #1e2d8f"></div>
+              </div>
+              <div style="display: flex; gap: 4px; margin-top: 10px">
+                <div class="m-cta accent" style="flex: 1">Share</div>
+                <div class="m-cta outline" style="flex: 1">Recipe</div>
+              </div>
+            </div></div>
+            <div class="step-caption">Title + stars + ΔE + attempts. All four layers visible.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">05</div><div class="step-title">Library · sections</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: var(--ink-quiet); padding-bottom: 6px">
+                <div style="font-weight: 700; color: var(--ink)">Library</div>
+                <div style="font-size: 9px; color: var(--accent); font-weight: 700">+ new palette</div>
+              </div>
+              <div class="caption" style="margin-top: 4px; font-size: 9px">my palettes</div>
+              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 3px">
+                <div style="aspect-ratio: 1; background: linear-gradient(180deg, #1e2d8f, #6f5497); border-radius: 3px"></div>
+                <div style="aspect-ratio: 1; background: linear-gradient(180deg, #b89a2a, #e5311d); border-radius: 3px"></div>
+                <div style="aspect-ratio: 1; background: linear-gradient(180deg, #4a6fa8, #2c3d9e); border-radius: 3px"></div>
+              </div>
+              <div class="caption" style="margin-top: 8px; font-size: 9px">master · Pass</div>
+              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 3px; opacity: 0.55">
+                <div style="aspect-ratio: 1; background: linear-gradient(180deg, #c9a85e, #4a3e26); border-radius: 3px"></div>
+                <div style="aspect-ratio: 1; background: linear-gradient(180deg, #5a7045, #28452a); border-radius: 3px"></div>
+                <div style="aspect-ratio: 1; background: linear-gradient(180deg, #d8d3c4, #4a4036); border-radius: 3px"></div>
+              </div>
+              <div class="caption" style="margin-top: 8px; font-size: 9px">earned · Pass</div>
+              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 3px; opacity: 0.55">
+                <div style="aspect-ratio: 1; background: var(--paper-warm); border: 1px dashed var(--line); border-radius: 3px"></div>
+              </div>
+            </div></div>
+            <div class="step-caption">Three grid sections. Master and Earned dimmed = Pass-only.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">06</div><div class="step-title">Profile · pigments + Pass</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-h">Dania</div>
+              <div class="m-sub">painting since May 8</div>
+              <div class="caption" style="margin-top: 10px; font-size: 9px">my pigments · Carder Set</div>
+              <div class="m-row" style="gap: 4px; margin-top: 3px; flex-wrap: wrap">
+                <div class="m-dollop sm" style="background: #d8d3c4"></div>
+                <div class="m-dollop sm" style="background: #1e2d8f"></div>
+                <div class="m-dollop sm" style="background: #b89a2a"></div>
+                <div class="m-dollop sm" style="background: #e5311d"></div>
+                <div class="m-dollop sm outline"><span class="plus" style="font-size: 10px">+</span></div>
+              </div>
+              <div style="font-size: 9px; color: var(--ink-quiet); margin-top: 4px">tap + to swap a paint set</div>
+              <div class="caption" style="margin-top: 10px; font-size: 9px">studio pass</div>
+              <div class="m-card" style="margin-top: 3px; padding: 8px">
+                <div style="font-weight: 700; font-size: 10px">Try 7 days free</div>
+                <div style="font-size: 9px; color: var(--ink-quiet); margin-top: 2px">Any paint set · Masters · Gallery</div>
+              </div>
+              <div class="caption" style="margin-top: 10px; font-size: 9px">settings</div>
+              <div style="font-size: 10px; color: var(--ink-soft); margin-top: 3px">Reminder · Theme · Sounds</div>
+            </div></div>
+            <div class="step-caption">Profile centralizes identity. + lives next to your set.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">07</div><div class="step-title">Tap + · paint sets</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-h">Swap your set</div>
+              <div class="m-sub">all sets unlock with Studio Pass</div>
+              <div class="m-card" style="margin-top: 8px; padding: 8px; border: 2px solid var(--accent)">
+                <div style="display: flex; gap: 6px; align-items: center">
+                  <div class="m-dollop sm" style="background: #1e2d8f"></div>
+                  <div><div style="font-weight: 700; font-size: 10px">Carder · 4</div><div style="color: var(--accent); font-size: 9px">free · in use</div></div>
+                </div>
+              </div>
+              <div class="m-card" style="padding: 8px; opacity: 0.7">
+                <div style="display: flex; gap: 6px; align-items: center">
+                  <div class="m-dollop sm" style="background: linear-gradient(180deg, #b89a2a, #e5311d)"></div>
+                  <div><div style="font-weight: 700; font-size: 10px">Golden · 12</div><div style="color: var(--ink-quiet); font-size: 9px">Pass</div></div>
+                </div>
+              </div>
+              <div class="m-card" style="padding: 8px; opacity: 0.7">
+                <div style="display: flex; gap: 6px; align-items: center">
+                  <div class="m-dollop sm" style="background: linear-gradient(180deg, #6f5497, #1e2d8f)"></div>
+                  <div><div style="font-weight: 700; font-size: 10px">Daniel Smith · 6</div><div style="color: var(--ink-quiet); font-size: 9px">Pass</div></div>
+                </div>
+              </div>
+              <div class="m-card" style="padding: 8px; opacity: 0.7">
+                <div style="display: flex; gap: 6px; align-items: center">
+                  <div class="m-dollop sm" style="background: linear-gradient(180deg, #c9a85e, #4a3e26)"></div>
+                  <div><div style="font-weight: 700; font-size: 10px">Old Master · 5</div><div style="color: var(--ink-quiet); font-size: 9px">Pass</div></div>
+                </div>
+              </div>
+            </div></div>
+            <div class="step-caption">All sets in one list. Carder free; rest = Pass. No per-set price.</div>
+          </div>
+
+          <div class="journey-step">
+            <div class="step-num">08</div><div class="step-title">Pass · subscription</div>
+            <div class="mock-frame"><div class="mock-notch"></div><div class="mock-inner">
+              <div class="m-h">Studio Pass</div>
+              <div class="m-sub">7 days free · cancel anytime</div>
+              <div style="margin: 8px 0; font-size: 10px; line-height: 1.6">
+                <div>⌁ Every real paint set</div>
+                <div>⌁ Master palettes &amp; gallery</div>
+                <div>⌁ Photo → palette</div>
+                <div>⌁ Recipe export</div>
+                <div>⌁ Insights &amp; history</div>
+              </div>
+              <div class="m-card" style="padding: 8px; margin-top: 6px; border: 2px solid var(--accent)">
+                <div style="font-family: var(--num); font-weight: 700; font-size: 11px">$39/year</div>
+                <div style="font-size: 9px; color: var(--ink-quiet)">~$3.25/mo · save 35%</div>
+              </div>
+              <div class="m-card" style="padding: 8px">
+                <div style="font-family: var(--num); font-weight: 700; font-size: 11px">$4.99/mo</div>
+                <div style="font-size: 9px; color: var(--ink-quiet)">cancel anytime</div>
+              </div>
+              <div class="m-cta accent" style="margin-top: 8px">Try 7 days free</div>
+            </div></div>
+            <div class="step-caption">Annual highlighted as recommended. Free trial is the CTA.</div>
+          </div>
+
+        </div>
+      </div>
+
+      <h2>How the three differ at a glance</h2>
+      <div style="overflow-x: auto">
+        <table class="tier-table">
+          <thead><tr><th>Dimension</th><th>1 · NYT Games</th><th>2 · Hero-feed</th><th>3 · Course Home</th></tr></thead>
+          <tbody>
+            <tr><td>Familiar pattern</td><td>NYT Games / Wordle</td><td>NYT Cooking / Instagram</td><td>Headspace / Calm</td></tr>
+            <tr><td>Navigation chrome</td><td>5 bottom tabs</td><td>None (single scroll)</td><td>Top bar + sections</td></tr>
+            <tr><td>Onboarding</td><td>One dismissable card</td><td>3-card swipe</td><td>Single narrated welcome</td></tr>
+            <tr><td>Scoring</td><td>Stars + ΔE + title</td><td>Verbose title, small ΔE</td><td>All four layers</td></tr>
+            <tr><td>Attempts visible</td><td>Wordle 6-slot strip</td><td>Strip in cleared only</td><td>Strip + narrative</td></tr>
+            <tr><td>"+ pigment" placement</td><td>Dock + Library</td><td>Inline Library row</td><td>Profile screen</td></tr>
+            <tr><td>Pass surface</td><td>Bottom tab</td><td>Bottom of feed</td><td>Profile + locked taps</td></tr>
+            <tr><td>Discoverability</td><td>Highest</td><td>Medium</td><td>Medium</td></tr>
+            <tr><td>Calm-register fit</td><td>Medium</td><td>High</td><td>Highest</td></tr>
+            <tr><td>Friend-test friction</td><td>Lowest</td><td>Medium</td><td>Medium</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Decisions inside the baseline</h2>
+
+      <div class="discussion">
+        <h4>Studio Pass: one-time or subscription?</h4>
+        <p>Composite recommendation: <strong>subscription with 7-day free trial</strong>, $4.99/mo or $39/yr. Reasons:</p>
+        <ol class="questions">
+          <li><b>Master palettes and curated content need ongoing editorial work.</b> One-time pricing can't fund it.</li>
+          <li><b>Real-paint-set licenses are recurring.</b> Subscription absorbs the cost; one-time IAP doesn't scale.</li>
+          <li><b>Photo-to-palette uses backend compute.</b> Subscription covers per-call cost.</li>
+          <li><b>Two prices reduce decision friction.</b> Monthly for "let me try," annual for "I'm in."</li>
+        </ol>
+        <p><strong>If you want Procreate-credibility</strong>, add <em>"Lifetime Studio Pass — $99"</em> as a third bottom option. Captures users who hate subscriptions without competing.</p>
+      </div>
+
+      <div class="discussion">
+        <h4>Scoring presentation</h4>
+        <p>Your brother screenshot-ed his scores. That's the signal. Four layers:</p>
+        <ol class="questions">
+          <li><b>Stars (★ ★ ★ ★ ☆ ☆)</b> — attempt-efficiency. Universal, brag-worthy.</li>
+          <li><b>Verbose title</b> — "A master's eye." Hand-curated, ~12 titles mapped to ΔE bands.</li>
+          <li><b>ΔE 1.1</b> — precise number, small.</li>
+          <li><b>Attempt strip</b> — 6 swatches showing your mixes. The screenshot artifact.</li>
+        </ol>
+        <p><strong>Recommendation:</strong> all four in the cleared state (Option 3). In-play: title + strip only (Option 2). Keep ΔE out of the dialing-in moment.</p>
+      </div>
+
+      <div class="discussion">
+        <h4>Onboarding teases future modes</h4>
+        <ol class="questions">
+          <li>Welcome screen names the three lessons (value, hue, temperature).</li>
+          <li>After first daily cleared: <em>"Tomorrow uses Cadmium Yellow. New here? Try the Hue lesson."</em></li>
+          <li>After third daily: <em>"You're ready for the Master library. Vermeer, Hokusai, Sargent. 7-day free trial."</em> First paywall, earned.</li>
+          <li>Photo-to-palette teased only via a dimmed "from photos" section. No proactive teasing.</li>
+        </ol>
+      </div>
+
+      <div class="discussion">
+        <h4>Hand-curated first 30 dailies</h4>
+        <ol class="questions">
+          <li><b>Day 1</b>: Ultramarine. Single-pigment value-only.</li>
+          <li><b>Day 2</b>: Titanium White. The other side of value.</li>
+          <li><b>Day 3</b>: Cadmium Yellow Light. Hue.</li>
+          <li><b>Days 4–7</b>: simple two-pigment mixes.</li>
+          <li><b>Days 8–14</b>: three-pigment mixes.</li>
+          <li><b>Days 15+</b>: curated painter colors (Vermeer's blues, Hokusai's wave, Sargent's reds).</li>
+        </ol>
+        <p>14 hand-curated + 30-day rolling editorial. Manageable. Transitions to community-generated after 90 days.</p>
+      </div>
+
+      <div class="discussion">
+        <h4>The friend-test fix</h4>
+        <p>Fix candidates ranked:</p>
+        <ol class="questions">
+          <li><b>Bottom tabs (Option 1).</b> Biggest comprehension lever. <strong>Probably the right call.</strong></li>
+          <li><b>Single-screen home with named sections (Option 2).</b> Cleaner but harder.</li>
+          <li><b>Narrated welcome (Option 3).</b> Tells users what the app does first.</li>
+          <li><b>Inline help (any option).</b> A small "?" in top-right with "tap a pigment, mix to match, 6 attempts." Should be in v1 regardless.</li>
+        </ol>
+        <p><strong>Recommendation:</strong> Option 1's bottom tabs + Option 3's narrated welcome as the first-launch card inside it. Composite gives the clearest navigation with the calm register.</p>
+      </div>
+
+      <h2>What to pick</h2>
+      <p><strong>My read:</strong> <strong>Option 1 (NYT Games)</strong> wins on comprehension. Bottom tabs fix the friend-test problem. Borrow Option 3's narrated welcome for first launch. Use Option 2's qualitative-first scoring in-play and Option 1's stars-plus-attempts on cleared. That composite: clearest navigation, warmest in-play, most shareable cleared state.</p>
+      <p>If you'd rather lean harder into calm register, <strong>Option 3</strong> is right — Headspace audience is the painter-credibility crowd.</p>
+      <p>Tell me which option (or which composite) and I'll write the implementation plan.</p>
+
+      <footer>
+        <p>Related: <a href="user-journey-options.html">previous 3 journey options</a> · <a href="progression-options.html">Phase F deliverable</a> · <a href="designsystem.md">design system</a> · <a href="../ideas.md">idea board</a>.</p>
+      </footer>
+    </main>
+  </body>
+</html>
