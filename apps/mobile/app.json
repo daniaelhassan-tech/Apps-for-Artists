@@ -25,7 +25,8 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": ["android.permission.CAMERA", "android.permission.RECORD_AUDIO"]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -45,7 +46,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Apps for Artists needs access to your photos so you can paint from them."
+          "photosPermission": "Apps for Artists needs access to your photos so you can paint from them.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ]
     ]
