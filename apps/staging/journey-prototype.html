@@ -285,17 +285,25 @@
         background: var(--paper-warm);
         position: relative; cursor: pointer; border: none; padding: 0;
         display: flex; align-items: flex-start; justify-content: flex-start;
+        overflow: hidden;
       }
       .cal-day .v {
         font-family: var(--display); font-weight: 700; font-size: 9px;
         color: var(--ink-quiet);
         padding: 3px 0 0 5px;
+        position: relative; z-index: 1;
+        text-shadow: 0 0 2px rgba(255, 255, 255, 0.55);
       }
-      .cal-day.today { background: var(--warm); }
-      .cal-day.today .v { color: var(--paper); }
-      .cal-day.cleared { background: var(--accent); }
-      .cal-day.cleared .v { color: var(--paper); }
+      .cal-day.today {
+        background: transparent;
+        border: 2px solid var(--accent);
+      }
+      .cal-day.today .v { color: var(--accent); text-shadow: none; padding: 1px 0 0 3px; }
+      .cal-day.cleared .v { color: var(--paper); text-shadow: 0 0 2px rgba(0,0,0,0.45); }
+      .cal-day.future { background: var(--paper); border: 1px dashed var(--line-soft); }
+      .cal-day.future .v { color: var(--ink-quiet); opacity: 0.55; }
       .cal-day.skipped { background: var(--paper); border: 1px dashed var(--line); }
+      .cal-day.outside { visibility: hidden; }
 
       /* ============ HAMBURGER MENU ============ */
       #screen-menu { background: var(--paper); padding: var(--space-4); }
@@ -566,9 +574,8 @@
           <button class="dollop sm" style="background: #1ea8a8; animation-delay: 0.65s; bottom: 8%; left: 50%"></button>
         </div>
         <h1 class="orient-title">Meet Ultramarine</h1>
-        <p class="orient-sub">Mix the colors painters love. One a day. Yours forever.</p>
+        <p class="orient-sub">Mix the colors painters love.<br/>One a day or your whole palette.</p>
         <div class="orient-buttons">
-          <button class="cta outline" onclick="orientDone()">Skip</button>
           <button class="cta accent" onclick="orientDone()">Begin</button>
         </div>
       </div>
@@ -607,7 +614,6 @@
         </div>
         <div class="menu-list">
           <button class="menu-item" onclick="show('screen-home')">Today's Mix<span class="arrow">›</span></button>
-          <button class="menu-item" onclick="showPastDailies()">Past Dailies<span class="arrow">›</span></button>
           <button class="menu-item" onclick="show('screen-practice')">Practice<span class="arrow">›</span></button>
           <button class="menu-item" onclick="show('screen-photo-match')">Photo Match<span class="arrow">›</span></button>
           <button class="menu-item" onclick="show('screen-studio')">My Studio<span class="arrow">›</span></button>
@@ -781,36 +787,21 @@
           <div></div>
         </div>
         <h1 class="h-display">Swap your set</h1>
-        <p class="h-sub">all sets unlock with Studio Pass</p>
-        <div style="margin-top: var(--space-4)">
-          <button class="set-card active">
-            <button class="dollop md" style="background: #1e2d8f"></button>
-            <div class="set-meta">
-              <div class="set-title">Carder · 4 pigments</div>
-              <div class="set-sub in-use">free · in use</div>
-            </div>
-          </button>
-          <button class="set-card locked" onclick="show('screen-pass')">
-            <button class="dollop md" style="background: linear-gradient(135deg, #b89a2a, #e5311d, #1e2d8f)"></button>
-            <div class="set-meta">
-              <div class="set-title">Golden · 12 pigments</div>
-              <div class="set-sub">Studio Pass</div>
-            </div>
-          </button>
-          <button class="set-card locked" onclick="show('screen-pass')">
-            <button class="dollop md" style="background: linear-gradient(135deg, #6f5497, #1e2d8f)"></button>
-            <div class="set-meta">
-              <div class="set-title">Daniel Smith · 6</div>
-              <div class="set-sub">Studio Pass</div>
-            </div>
-          </button>
-          <button class="set-card locked" onclick="show('screen-pass')">
-            <button class="dollop md" style="background: linear-gradient(135deg, #c9a85e, #4a3e26)"></button>
-            <div class="set-meta">
-              <div class="set-title">Old Masters · 5</div>
-              <div class="set-sub">Studio Pass</div>
-            </div>
-          </button>
+        <p class="h-sub" id="swap-sub">all sets unlock with Studio Pass</p>
+        <div id="swap-list" style="margin-top: var(--space-4)"></div>
+      </div>
+
+      <!-- =================== SCREEN: CUSTOM SET PICKER =================== -->
+      <div class="screen" id="screen-custom">
+        <div class="top-chrome">
+          <button class="back-arrow" onclick="show('screen-swap')">‹</button>
+          <div></div>
+        </div>
+        <h1 class="h-display">Studio Mix</h1>
+        <p class="h-sub">pick the pigments you want in your dock</p>
+        <div id="custom-list" style="margin-top: var(--space-3)"></div>
+        <div class="mix-buttons" style="margin-top: var(--space-3)">
+          <button class="cta accent" onclick="useCustomSet()">Use this mix</button>
         </div>
       </div>
 
@@ -900,6 +891,11 @@
         hueLesson: false,
         temperatureLesson: false,
         noBlackMode: false,
+        // Placeholder mix engine used by this prototype. Real game uses
+        // @afa/color-engine's subtractive mixer + hints/scoring from the
+        // existing modes/color-match/ game mode. Off in production once
+        // the real engine is wired in; on for this prototype.
+        simpleMixPrototype: true,
       };
       function loadFeatures() {
         try {
@@ -916,12 +912,14 @@
        * ============================================================ */
       const DEFAULT_STATE = {
         orientationDone: false,
-        startDate: null,         // ISO date string of first launch
-        currentDay: 1,           // day-of-streak index
-        cleared: {},             // day index → { attempts, best, title, date }
-        currentAttempts: [],     // [{rgb, deltaE}, …]
-        currentMixDollops: [],   // [{pigmentId, count}, …]
-        activePassDate: null,    // mocked subscription start
+        startDate: null,          // ISO date string (YYYY-MM-DD) of first launch
+        currentDate: null,        // ISO date string — defaults to today; dev "Advance day" mutates this
+        cleared: {},              // { ISO date: { attempts, best, title, bestHex, attemptsList, deltaE, dateLabel } }
+        currentAttempts: [],      // in-progress attempts for the current day
+        currentMixDollops: [],    // in-progress dollops
+        hasPass: false,           // Studio Pass mock state
+        activeSetId: 'carder',    // which pigment set is currently in the dock
+        customSetPigments: ['tw', 'cb', 'um', 'cy'],  // user's à-la-carte selections for 'studio-custom'
       };
       function loadState() {
         try {
@@ -933,21 +931,68 @@
         localStorage.setItem('um.state', JSON.stringify(state));
       }
       let state = loadState();
+      const todayIso = () => new Date().toISOString().slice(0, 10);
       if (!state.startDate) {
-        state.startDate = new Date().toISOString().slice(0, 10);
+        state.startDate = todayIso();
+        saveState();
+      }
+      // If real today is ahead of stored currentDate (or first run), advance.
+      if (!state.currentDate || state.currentDate < todayIso()) {
+        state.currentDate = todayIso();
+        // Clear any half-finished mix from a prior day
+        state.currentAttempts = [];
+        state.currentMixDollops = [];
         saveState();
       }
 
       /* ============================================================
-       * PIGMENTS — Carder set
-       * RGB used for the simple weighted-mix preview.
+       * PIGMENT LIBRARY + SETS
+       * Every named pigment lives here. Sets reference by id.
+       * Sets requiring Studio Pass unlock only when state.hasPass.
        * ============================================================ */
-      const PIGMENTS = [
-        { id: 'tw',  name: 'Titanium White',     rgb: [244, 238, 226] },
-        { id: 'um',  name: 'Ultramarine Blue',   rgb: [30, 45, 143] },
-        { id: 'cy',  name: 'Cadmium Yellow',     rgb: [220, 180, 30] },
-        { id: 'cr',  name: 'Cadmium Red Light',  rgb: [229, 49, 29] },
+      const PIGMENT_LIBRARY = {
+        // Carder (and basic value-lesson) pigments
+        tw:  { name: 'Titanium White',     rgb: [244, 238, 226] },
+        cb:  { name: 'Carbon Black',       rgb: [26, 26, 24] },
+        um:  { name: 'Ultramarine Blue',   rgb: [30, 45, 143] },
+        cy:  { name: 'Cadmium Yellow',     rgb: [220, 180, 30] },
+        cr:  { name: 'Cadmium Red Light',  rgb: [229, 49, 29] },
+        // Common additional pigments — available individually for custom set
+        ac:  { name: 'Alizarin Crimson',   rgb: [142, 26, 44] },
+        pb:  { name: 'Phthalo Blue',       rgb: [14, 56, 110] },
+        pg:  { name: 'Phthalo Green',      rgb: [10, 90, 70] },
+        yo:  { name: 'Yellow Ochre',       rgb: [200, 160, 80] },
+        rs:  { name: 'Raw Sienna',         rgb: [165, 115, 65] },
+        bs:  { name: 'Burnt Sienna',       rgb: [140, 64, 32] },
+        bu:  { name: 'Burnt Umber',        rgb: [85, 56, 40] },
+        ny:  { name: 'Naples Yellow',      rgb: [238, 218, 145] },
+        cv:  { name: 'Cobalt Violet',      rgb: [106, 61, 142] },
+        // Golden Heavy Body extras
+        cyl: { name: 'Cad Yellow Light',   rgb: [240, 200, 50] },
+        dmy: { name: 'Diarylide Yellow',   rgb: [210, 165, 30] },
+        qm:  { name: 'Quinacridone Magenta', rgb: [196, 43, 106] },
+        // Old Masters
+        lty: { name: 'Lead-Tin Yellow',    rgb: [220, 195, 100] },
+        lp:  { name: 'Lapis Lazuli',       rgb: [40, 65, 145] },
+        vm:  { name: 'Vermilion',          rgb: [220, 56, 36] },
+        mr:  { name: 'Madder',             rgb: [165, 38, 60] },
+        vg:  { name: 'Verdigris',          rgb: [73, 130, 110] },
+      };
+      const PIGMENT_SETS = [
+        { id: 'carder',     name: 'Carder Set',                pigments: ['tw', 'um', 'cy', 'cr'],                                                requiresPass: false, blurb: '4 pigments · free' },
+        { id: 'golden',     name: 'Golden Heavy Body',         pigments: ['tw', 'cb', 'um', 'cyl', 'dmy', 'cr', 'qm', 'ac', 'pb', 'pg', 'yo', 'bu'], requiresPass: true,  blurb: '12 pigments · Pass' },
+        { id: 'dsmith',     name: 'Daniel Smith Watercolor',   pigments: ['tw', 'um', 'cy', 'ac', 'bs', 'pg'],                                    requiresPass: true,  blurb: '6 pigments · Pass' },
+        { id: 'oldmaster',  name: 'Old Masters',               pigments: ['lty', 'lp', 'vm', 'mr', 'vg'],                                          requiresPass: true,  blurb: '5 pigments · Pass' },
+        { id: 'studio-custom', name: 'Studio Mix · custom',    pigments: null /* uses state.customSetPigments */,                                  requiresPass: false, blurb: 'Pick your own' },
       ];
+      function activeSet() { return PIGMENT_SETS.find(s => s.id === state.activeSetId) || PIGMENT_SETS[0]; }
+      function activePigmentIds() {
+        const set = activeSet();
+        return set.id === 'studio-custom' ? state.customSetPigments : set.pigments;
+      }
+      function pigmentList(ids) { return ids.map(id => ({ id, ...PIGMENT_LIBRARY[id] })).filter(p => p.name); }
+      // Compatibility shim — earlier code refers to `PIGMENTS`. Use the active set.
+      function PIGMENTS_ACTIVE() { return pigmentList(activePigmentIds()); }
 
       /* ============================================================
        * DAILY TARGETS — hand-curated for the prototype
@@ -968,6 +1013,23 @@
         if (dayIndex < 1) dayIndex = 1;
         return DAILY_TARGETS[(dayIndex - 1) % DAILY_TARGETS.length];
       }
+      function daysSinceStart() {
+        const start = new Date(state.startDate);
+        const cur = new Date(state.currentDate);
+        return Math.round((cur - start) / 86400000);
+      }
+      function currentDayIndex() { return daysSinceStart() + 1; }
+      function todaysTarget() { return targetForDay(currentDayIndex()); }
+      function greetingForTime() {
+        const h = new Date().getHours();
+        if (h < 12) return 'Good morning.';
+        if (h < 18) return 'Good afternoon.';
+        return 'Good evening.';
+      }
+      function formatDate(iso) {
+        const d = new Date(iso + 'T00:00:00');
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      }
 
       /* ============================================================
        * COLOR MATH — simple weighted-RGB mix (not Beer-Lambert)
@@ -978,7 +1040,7 @@
         if (dollops.length === 0) return null;
         let r = 0, g = 0, b = 0, total = 0;
         for (const d of dollops) {
-          const pig = PIGMENTS.find(p => p.id === d.pigmentId);
+          const pig = PIGMENT_LIBRARY[d.pigmentId];
           if (!pig) continue;
           r += pig.rgb[0] * d.count;
           g += pig.rgb[1] * d.count;
@@ -1034,6 +1096,107 @@
         }
         if (screenId === 'screen-home') renderHome();
         if (screenId === 'screen-studio') renderStudio();
+        if (screenId === 'screen-swap') renderSwap();
+        if (screenId === 'screen-custom') renderCustom();
+      }
+
+      /* ============================================================
+       * SWAP SET + CUSTOM PICKER
+       * ============================================================ */
+      function renderSwap() {
+        document.getElementById('swap-sub').textContent =
+          state.hasPass ? 'Studio Pass active — every set unlocked' : 'sets unlock with Studio Pass · 30 days free';
+        const list = document.getElementById('swap-list');
+        list.innerHTML = '';
+        for (const set of PIGMENT_SETS) {
+          const card = document.createElement('button');
+          card.className = 'set-card';
+          const isActive = set.id === state.activeSetId;
+          const isLocked = set.requiresPass && !state.hasPass;
+          if (isActive) card.classList.add('active');
+          if (isLocked) card.classList.add('locked');
+
+          // Visual: stack of dollops from the set's pigments (or custom selections)
+          const visualWrap = document.createElement('div');
+          visualWrap.style.cssText = 'display: flex; gap: 3px; flex-wrap: wrap; width: 64px; flex-shrink: 0';
+          const ids = set.id === 'studio-custom' ? state.customSetPigments : set.pigments;
+          for (const pid of (ids || []).slice(0, 6)) {
+            const pig = PIGMENT_LIBRARY[pid];
+            if (!pig) continue;
+            const dot = document.createElement('div');
+            dot.className = 'dollop sm';
+            dot.style.cssText = 'width: 18px; height: 18px; background: ' + rgbToHex(pig.rgb);
+            if (pid === 'tw') dot.style.border = '1px solid var(--line)';
+            visualWrap.appendChild(dot);
+          }
+          if (set.id === 'studio-custom' && state.customSetPigments.length === 0) {
+            visualWrap.innerHTML = '<div class="dollop sm outline" style="width: 18px; height: 18px;">+</div>';
+          }
+          card.appendChild(visualWrap);
+
+          const meta = document.createElement('div');
+          meta.className = 'set-meta';
+          meta.innerHTML = `
+            <div class="set-title">${set.name}</div>
+            <div class="set-sub ${isActive ? 'in-use' : ''}">${isActive ? 'in use' : (isLocked ? 'Studio Pass' : set.blurb)}</div>
+          `;
+          card.appendChild(meta);
+
+          card.onclick = () => {
+            if (isLocked) { show('screen-pass'); return; }
+            if (set.id === 'studio-custom') { show('screen-custom'); return; }
+            state.activeSetId = set.id;
+            saveState();
+            toast(`Switched to ${set.name}`);
+            renderSwap();
+          };
+          list.appendChild(card);
+        }
+      }
+      function renderCustom() {
+        const list = document.getElementById('custom-list');
+        list.innerHTML = '';
+        // Show every pigment in the library as a toggleable row
+        for (const [pid, pig] of Object.entries(PIGMENT_LIBRARY)) {
+          const row = document.createElement('button');
+          row.className = 'set-card';
+          row.style.padding = '10px 14px';
+          const selected = state.customSetPigments.includes(pid);
+          if (selected) row.classList.add('active');
+          const dot = document.createElement('div');
+          dot.className = 'dollop sm';
+          dot.style.background = rgbToHex(pig.rgb);
+          if (pid === 'tw') dot.style.border = '1px solid var(--line)';
+          dot.style.width = '28px'; dot.style.height = '28px';
+          row.appendChild(dot);
+          const meta = document.createElement('div');
+          meta.className = 'set-meta';
+          meta.innerHTML = `
+            <div class="set-title" style="font-size: 14px">${pig.name}</div>
+            <div class="set-sub" style="font-size: 11px">${selected ? 'in your mix' : 'tap to add'}</div>
+          `;
+          row.appendChild(meta);
+          row.onclick = () => {
+            if (selected) {
+              state.customSetPigments = state.customSetPigments.filter(id => id !== pid);
+            } else {
+              state.customSetPigments.push(pid);
+            }
+            saveState();
+            renderCustom();
+          };
+          list.appendChild(row);
+        }
+      }
+      function useCustomSet() {
+        if (state.customSetPigments.length === 0) {
+          toast('Pick at least one pigment first.');
+          return;
+        }
+        state.activeSetId = 'studio-custom';
+        saveState();
+        toast('Studio Mix is now your set');
+        show('screen-swap');
       }
       function back() {
         const prev = screenStack.pop();
@@ -1058,13 +1221,18 @@
        * HOME — streak, today, calendar
        * ============================================================ */
       function getStreakDays() {
-        // Consecutive cleared days ending at currentDay.
+        // Consecutive cleared days ending at (and including, if cleared) currentDate.
         let s = 0;
-        for (let d = state.currentDay - 1; d >= 1; d--) {
-          if (state.cleared[d]) s++;
+        const cur = new Date(state.currentDate + 'T00:00:00');
+        // Walk back from today
+        for (let i = 0; i < 365; i++) {
+          const d = new Date(cur);
+          d.setDate(d.getDate() - i);
+          const iso = d.toISOString().slice(0, 10);
+          if (state.cleared[iso]) s++;
+          else if (i === 0) continue; // today not cleared yet doesn't break the streak
           else break;
         }
-        if (state.cleared[state.currentDay]) s++;
         return s;
       }
       function renderHome() {
@@ -1074,17 +1242,18 @@
         document.getElementById('home-streak-label').textContent =
           streak === 0 ? 'start your streak' : `${streak} day${streak === 1 ? '' : 's'}`;
 
-        const today = targetForDay(state.currentDay);
-        const cleared = state.cleared[state.currentDay];
+        document.getElementById('home-greeting').textContent = greetingForTime();
+
+        const today = todaysTarget();
+        const cleared = state.cleared[state.currentDate];
         const card = document.getElementById('home-today-card');
-        document.getElementById('home-today-date').textContent =
-          new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        document.getElementById('home-today-date').textContent = formatDate(state.currentDate);
 
         if (cleared) {
           card.classList.add('done');
           document.getElementById('home-today-title').textContent = cleared.title;
           document.getElementById('home-today-swatch').style.background = cleared.bestHex || rgbToHex(today.rgb);
-          document.getElementById('home-today-cta').textContent = 'See today\'s card';
+          document.getElementById('home-today-cta').textContent = "See today's card";
         } else {
           card.classList.remove('done');
           document.getElementById('home-today-title').textContent = 'Mix this ' + today.name.toLowerCase();
@@ -1092,20 +1261,47 @@
           document.getElementById('home-today-cta').textContent = 'Begin';
         }
 
-        // Calendar (28 days, today highlighted)
-        const calEl = document.getElementById('home-calendar');
+        renderCalendar('home-calendar', /* compact */ false);
+      }
+
+      function renderCalendar(elId, fullMonth) {
+        const calEl = document.getElementById(elId);
         calEl.innerHTML = '';
-        for (let i = 1; i <= 28; i++) {
+        const cur = new Date(state.currentDate + 'T00:00:00');
+        const year = cur.getFullYear();
+        const month = cur.getMonth();
+        const todayDate = cur.getDate();
+        const firstDay = new Date(year, month, 1).getDay(); // 0 = Sun
+        const lastDate = new Date(year, month + 1, 0).getDate();
+
+        // Pad before with outside-month cells
+        for (let i = 0; i < firstDay; i++) {
+          const div = document.createElement('div');
+          div.className = 'cal-day outside';
+          calEl.appendChild(div);
+        }
+
+        for (let d = 1; d <= lastDate; d++) {
           const btn = document.createElement('button');
           btn.className = 'cal-day';
-          if (i === state.currentDay) btn.classList.add('today');
-          else if (state.cleared[i]) btn.classList.add('cleared');
-          else if (i < state.currentDay) btn.classList.add('skipped');
-          btn.innerHTML = `<span class="v">${i}</span>`;
+          const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const cleared = state.cleared[iso];
+          if (d === todayDate) {
+            btn.classList.add('today');
+          } else if (cleared) {
+            btn.classList.add('cleared');
+            btn.style.background = cleared.bestHex;
+          } else if (d > todayDate) {
+            btn.classList.add('future');
+          } else {
+            btn.classList.add('skipped');
+          }
+          btn.innerHTML = `<span class="v">${d}</span>`;
+          btn.title = iso;
           btn.onclick = () => {
-            if (i === state.currentDay) startTodaysMix();
-            else if (state.cleared[i]) toast(`Day ${i}: "${state.cleared[i].title}"`);
-            else if (i > state.currentDay) toast('That day hasn\'t arrived yet.');
+            if (d === todayDate) startTodaysMix();
+            else if (cleared) toast(`${formatDate(iso)}: "${cleared.title}"`);
+            else if (d > todayDate) toast("That day hasn't arrived yet.");
             else toast('Skipped day. No recipe to show.');
           };
           calEl.appendChild(btn);
@@ -1115,10 +1311,14 @@
       /* ============================================================
        * MIX SCREEN — in-progress + cleared states (same screen)
        * ============================================================ */
+      // Practice mode flag for the mix screen (transient, not persisted)
+      let practiceContext = null; // null = today's mix; otherwise { target, pigmentIds }
+
       function startTodaysMix() {
-        const cleared = state.cleared[state.currentDay];
+        const cleared = state.cleared[state.currentDate];
+        practiceContext = null;
         if (cleared) {
-          showClearedView(state.currentDay);
+          showClearedView(state.currentDate);
         } else {
           state.currentAttempts = [];
           state.currentMixDollops = [];
@@ -1130,28 +1330,36 @@
         }
       }
       function startValuePractice() {
-        // Same surface as today's mix, but with a value-only target and B+W dock.
-        // For the prototype, route to a one-off value mix.
+        // Value lesson: White + Black + Ultramarine. Black is required for the
+        // lesson to work (you can't teach value scales without it).
         state.currentAttempts = [];
         state.currentMixDollops = [];
+        saveState();
+        practiceContext = {
+          target: { name: 'Mid-grey', rgb: [128, 124, 118] },
+          pigmentIds: ['tw', 'cb', 'um'],
+          label: 'Value · round 1',
+        };
         document.getElementById('mix-in-progress').style.display = '';
         document.getElementById('mix-cleared').style.display = 'none';
-        const valueTarget = { name: 'Mid-grey', rgb: [128, 124, 116] };
-        document.getElementById('mix-target-swatch').style.background = rgbToHex(valueTarget.rgb);
-        renderMix(valueTarget, /* practice */ true);
+        renderMix();
         show('screen-mix');
       }
 
-      function renderMix(practiceTarget, isPractice) {
-        const target = practiceTarget || targetForDay(state.currentDay);
+      function renderMix() {
+        const target = practiceContext ? practiceContext.target : todaysTarget();
         document.getElementById('mix-target-swatch').style.background = rgbToHex(target.rgb);
         document.getElementById('mix-status').textContent =
-          `attempt ${state.currentAttempts.length + 1} of 6`;
+          practiceContext
+            ? practiceContext.label
+            : `attempt ${state.currentAttempts.length + 1} of 6`;
 
         // Dock
         const dock = document.getElementById('mix-dock');
         dock.innerHTML = '';
-        const dockPigments = isPractice ? PIGMENTS.filter(p => p.id === 'tw' || p.id === 'um') : PIGMENTS;
+        const dockPigments = practiceContext
+          ? pigmentList(practiceContext.pigmentIds)
+          : PIGMENTS_ACTIVE();
         for (const pig of dockPigments) {
           const dollopWrap = document.createElement('div');
           dollopWrap.className = 'dollop-stack';
@@ -1234,14 +1442,25 @@
       function lockInAttempt() {
         const mix = mixDollops(state.currentMixDollops);
         if (!mix) { toast('Add a dollop first.'); return; }
-        const target = targetForDay(state.currentDay);
+        if (practiceContext) {
+          // Practice mode: no persistent clears, just visual feedback.
+          const target = practiceContext.target;
+          const de = deltaE(target.rgb, mix);
+          state.currentAttempts.push({ rgb: mix, deltaE: de });
+          state.currentMixDollops = [];
+          saveState();
+          renderMix();
+          if (de < 4) toast('Nice — value lock.');
+          if (state.currentAttempts.length >= 6) toast('Practice round complete.');
+          return;
+        }
+        const target = todaysTarget();
         const de = deltaE(target.rgb, mix);
         state.currentAttempts.push({ rgb: mix, deltaE: de, dollops: [...state.currentMixDollops] });
         state.currentMixDollops = [];
         saveState();
         renderMix();
 
-        // Check for clear
         const bestIdx = bestAttemptIndex(state.currentAttempts);
         const bestDe = state.currentAttempts[bestIdx].deltaE;
         if (bestDe < 4 || state.currentAttempts.length >= 6) {
@@ -1252,26 +1471,25 @@
         const bestIdx = bestAttemptIndex(state.currentAttempts);
         const best = state.currentAttempts[bestIdx];
         const title = titleForDeltaE(best.deltaE);
-        const dateLabel = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        state.cleared[state.currentDay] = {
+        state.cleared[state.currentDate] = {
           attempts: state.currentAttempts.length,
           best: bestIdx,
           attemptsList: state.currentAttempts.map(a => ({ hex: rgbToHex(a.rgb) })),
           bestHex: rgbToHex(best.rgb),
           title,
           deltaE: best.deltaE,
-          date: dateLabel,
+          dateLabel: formatDate(state.currentDate),
         };
         saveState();
-        showClearedView(state.currentDay);
+        showClearedView(state.currentDate);
       }
-      function showClearedView(dayIndex) {
-        const cleared = state.cleared[dayIndex];
+      function showClearedView(dateIso) {
+        const cleared = state.cleared[dateIso];
         document.getElementById('mix-in-progress').style.display = 'none';
         document.getElementById('mix-cleared').style.display = '';
         document.getElementById('cleared-title').textContent = cleared.title;
         document.getElementById('cleared-meta').textContent =
-          `${cleared.date} · ${cleared.attempts} of 6 attempts`;
+          `${cleared.dateLabel || formatDate(dateIso)} · ${cleared.attempts} of 6 attempts`;
         const strip = document.getElementById('cleared-strip');
         strip.innerHTML = '';
         for (let i = 0; i < 6; i++) {
@@ -1286,9 +1504,9 @@
         show('screen-mix');
       }
       function shareCleared() {
-        const cleared = state.cleared[state.currentDay];
+        const cleared = state.cleared[state.currentDate];
         if (!cleared) return;
-        const text = `Ultramarine · day ${state.currentDay}\n${cleared.title}\n${cleared.attempts}/6 attempts`;
+        const text = `Ultramarine · ${formatDate(state.currentDate)}\n${cleared.title}\n${cleared.attempts}/6 attempts`;
         if (navigator.share) {
           navigator.share({ text }).catch(() => toast('Copy: ' + text));
         } else if (navigator.clipboard) {
@@ -1308,29 +1526,16 @@
         document.getElementById('studio-streak-label').textContent =
           `${streak} day streak`;
         document.getElementById('studio-since').textContent =
-          `since ${new Date(state.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+          `since ${formatDate(state.startDate)}${state.hasPass ? ' · Studio Pass' : ''}`;
 
-        // Full calendar
-        const calEl = document.getElementById('studio-calendar');
-        calEl.innerHTML = '';
-        for (let i = 1; i <= 28; i++) {
-          const btn = document.createElement('button');
-          btn.className = 'cal-day';
-          if (i === state.currentDay) btn.classList.add('today');
-          else if (state.cleared[i]) btn.classList.add('cleared');
-          else if (i < state.currentDay) btn.classList.add('skipped');
-          btn.innerHTML = `<span class="v">${i}</span>`;
-          btn.onclick = () => {
-            if (state.cleared[i]) toast(`Day ${i}: "${state.cleared[i].title}"`);
-            else if (i === state.currentDay) startTodaysMix();
-          };
-          calEl.appendChild(btn);
-        }
+        document.getElementById('studio-set-name').textContent = activeSet().name;
 
-        // Pigments
+        renderCalendar('studio-calendar', true);
+
+        // Pigments — active set
         const pigEl = document.getElementById('studio-pigments');
         pigEl.innerHTML = '';
-        for (const pig of PIGMENTS) {
+        for (const pig of PIGMENTS_ACTIVE()) {
           const btn = document.createElement('button');
           btn.className = 'dollop sm';
           btn.style.background = rgbToHex(pig.rgb);
@@ -1348,12 +1553,11 @@
       /* ============================================================
        * MOCKS, TOAST, DEV CONTROLS
        * ============================================================ */
-      function showPastDailies() { show('screen-home'); toast('Scroll to the calendar'); }
       function mockPassPurchase() {
-        state.activePassDate = new Date().toISOString();
+        state.hasPass = true;
         saveState();
-        toast('Trial started · 30 days free');
-        setTimeout(() => show('screen-home'), 800);
+        toast('Trial started · all sets unlocked');
+        setTimeout(() => show('screen-swap'), 800);
       }
       function toast(msg) {
         const el = document.getElementById('toast');
@@ -1369,30 +1573,48 @@
         location.reload();
       }
       function advanceDay() {
-        state.currentDay = Math.min(state.currentDay + 1, 28);
+        const d = new Date(state.currentDate + 'T00:00:00');
+        d.setDate(d.getDate() + 1);
+        state.currentDate = d.toISOString().slice(0, 10);
+        // Also push the startDate back by one so daysSinceStart still grows
+        // (Otherwise advancing day after start moves the rotation forward;
+        // this keeps the "day N" semantics consistent.)
         state.currentAttempts = [];
         state.currentMixDollops = [];
         saveState();
-        toast(`Advanced to day ${state.currentDay}`);
+        toast(`Advanced to ${formatDate(state.currentDate)}`);
         renderHome();
       }
       function markPreviousDaysCleared() {
-        for (let i = 1; i < state.currentDay; i++) {
-          if (!state.cleared[i]) {
-            const target = targetForDay(i);
-            state.cleared[i] = {
-              attempts: 4,
-              best: 0,
-              attemptsList: [{ hex: rgbToHex(target.rgb) }],
-              bestHex: rgbToHex(target.rgb),
-              title: 'Cleared',
-              deltaE: 2,
-              date: 'May ' + (10 + i),
-            };
-          }
+        // Fake a 14-day streak: fill the previous 14 calendar days as cleared.
+        const cur = new Date(state.currentDate + 'T00:00:00');
+        // Also push startDate back so the streak fits in-month.
+        const newStart = new Date(cur);
+        newStart.setDate(newStart.getDate() - 14);
+        state.startDate = newStart.toISOString().slice(0, 10);
+        const titles = ["A master's eye", 'Almost there', 'Close', 'Honest miss', 'Cleared'];
+        for (let i = 14; i >= 1; i--) {
+          const d = new Date(cur);
+          d.setDate(d.getDate() - i);
+          const iso = d.toISOString().slice(0, 10);
+          // Use that day's target as the "cleared color"
+          const dayIndex = 15 - i; // 1..14
+          const target = targetForDay(dayIndex);
+          // Wiggle the hex slightly so each day's cell isn't identical
+          const wiggle = (n) => Math.max(0, Math.min(255, n + (Math.random() * 20 - 10)));
+          const fakeRgb = [wiggle(target.rgb[0]), wiggle(target.rgb[1]), wiggle(target.rgb[2])];
+          state.cleared[iso] = {
+            attempts: 3 + (i % 3),
+            best: 0,
+            attemptsList: [{ hex: rgbToHex(fakeRgb) }],
+            bestHex: rgbToHex(fakeRgb),
+            title: titles[i % titles.length],
+            deltaE: 2 + (i % 4),
+            dateLabel: formatDate(iso),
+          };
         }
         saveState();
-        toast(`Filled ${state.currentDay - 1} previous days`);
+        toast('Filled the past 14 days');
         renderHome();
       }
 
