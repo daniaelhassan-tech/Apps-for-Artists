@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ultramarine — Progression Options</title>
+    <style>
+      :root {
+        /* Carder Set, canvas-neutral. Locked in designsystem.md §1. */
+        --ink: #1a1a18;
+        --ink-soft: #4b4842;
+        --ink-quiet: #8a8479;
+        --paper: #f1ece0;
+        --paper-warm: #e5decf;
+        --accent: #1e2d8f;
+        --accent-deep: #13205f;
+        --warm: #e5311d;
+        --line: #d4cdb8;
+        --line-soft: #e2dbc8;
+
+        /* Studio Notebook type stack. Locked in designsystem.md §2. */
+        --display: -apple-system, 'Söhne', 'Inter', BlinkMacSystemFont, system-ui, sans-serif;
+        --body: -apple-system, 'Söhne', 'Inter', system-ui, sans-serif;
+        --num: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
+
+        /* Tight spacing. Locked in designsystem.md §3. */
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 20px;
+        --space-5: 32px;
+        --space-6: 48px;
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+
+      body {
+        font-family: var(--body);
+        font-size: 17px;
+        line-height: 1.5;
+        color: var(--ink);
+        background-color: var(--paper);
+        background-image:
+          radial-gradient(rgba(26, 26, 24, 0.05) 1px, transparent 1px),
+          radial-gradient(rgba(26, 26, 24, 0.03) 1px, transparent 1px);
+        background-position: 0 0, 7px 11px;
+        background-size: 13px 13px, 17px 17px;
+      }
+
+      .page { max-width: 920px; margin: 0 auto; padding: var(--space-6) var(--space-5) 96px; }
+
+      h1, h2, h3, h4 { font-family: var(--display); color: var(--ink); margin: 0; }
+      h1 { font-size: 38px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.1; margin-bottom: var(--space-3); }
+      h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; margin: var(--space-6) 0 var(--space-3); padding-top: var(--space-5); border-top: 1px solid var(--line); }
+      h2:first-of-type { border-top: none; padding-top: 0; }
+      h3 { font-size: 20px; font-weight: 700; line-height: 1.2; margin: var(--space-5) 0 var(--space-2); }
+      h4 { font-size: 15px; font-weight: 700; margin: var(--space-3) 0 var(--space-1); }
+
+      p { max-width: 68ch; margin: 0 0 var(--space-3); color: var(--ink-soft); }
+      p.lede { font-size: 19px; color: var(--ink); max-width: 64ch; }
+      p strong { color: var(--ink); }
+      .meta { color: var(--ink-quiet); font-size: 13px; margin-bottom: var(--space-5); }
+      .caption {
+        font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+        color: var(--ink-quiet); font-weight: 700;
+      }
+
+      code {
+        font-family: var(--num);
+        font-size: 0.9em;
+        background: var(--paper-warm);
+        padding: 1px 5px;
+        border-radius: 3px;
+        color: var(--ink);
+      }
+
+      a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--line); }
+      a:hover { border-bottom-color: var(--accent); }
+
+      /* Hero */
+      .hero { padding-bottom: var(--space-5); }
+
+      /* Spine diagram */
+      .spine {
+        margin: var(--space-5) 0;
+        padding: var(--space-4);
+        background: var(--paper-warm);
+        border-radius: 12px;
+        border: 1px solid var(--line);
+      }
+      .spine-row {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: var(--space-2); flex-wrap: nowrap; overflow-x: auto;
+      }
+      .spine-node {
+        flex: 1 1 0; min-width: 90px;
+        display: flex; flex-direction: column; align-items: center;
+        gap: var(--space-2); text-align: center;
+      }
+      .spine-dollop {
+        width: 56px; height: 56px;
+        position: relative;
+        border-radius: 60% 40% 55% 45% / 50% 60% 40% 50%;
+      }
+      .spine-dollop::after {
+        content: ''; position: absolute; inset: 8px 10px 12px 8px;
+        opacity: 0.35;
+        border-radius: 55% 45% 60% 40% / 45% 55% 50% 50%;
+      }
+      .sd-1 { background: #6b6357; } .sd-1::after { background: var(--ink); }
+      .sd-2 { background: #1e2d8f; } .sd-2::after { background: var(--accent-deep); }
+      .sd-3 { background: #b89a2a; } .sd-3::after { background: #6e5c14; }
+      .sd-4 { background: #6f5497; } .sd-4::after { background: #3c2858; }
+      .sd-5 { background: #2a4a8e; } .sd-5::after { background: var(--accent-deep); }
+      .sd-6 { background: #4a4036; } .sd-6::after { background: var(--ink); }
+      .spine-label {
+        font-family: var(--display); font-weight: 700; font-size: 14px;
+        color: var(--ink); line-height: 1.1;
+      }
+      .spine-axis {
+        font-family: var(--num); font-size: 11px;
+        color: var(--ink-quiet); margin-top: 2px;
+      }
+      .spine-arrow {
+        flex: 0 0 16px; color: var(--ink-quiet);
+        font-size: 16px; font-family: var(--num);
+      }
+
+      /* Archetype cards */
+      .archetype {
+        margin-top: var(--space-5);
+        padding: var(--space-4);
+        background: var(--paper-warm);
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        display: grid;
+        grid-template-columns: 1fr 200px;
+        gap: var(--space-4);
+      }
+      @media (max-width: 720px) { .archetype { grid-template-columns: 1fr; } }
+      .archetype-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
+      .archetype-head h3 { margin: 0; }
+      .archetype-head .num {
+        font-family: var(--num); font-size: 12px;
+        color: var(--ink-quiet); font-weight: 700;
+        letter-spacing: 0.06em;
+      }
+      .archetype-body p { margin-bottom: var(--space-2); }
+      .archetype-body p:first-child { font-size: 17px; color: var(--ink); margin-bottom: var(--space-3); font-weight: 500; }
+
+      .archetype-mock {
+        align-self: start;
+      }
+      .archetype-mock a { display: block; border: none; }
+      .mock-frame {
+        width: 200px; height: 380px;
+        border-radius: 18px;
+        border: 6px solid var(--ink);
+        background: var(--paper);
+        box-shadow: 0 8px 24px -8px rgba(26, 26, 24, 0.25);
+        overflow: hidden;
+        position: relative;
+      }
+      .mock-notch {
+        height: 12px; width: 50px;
+        background: var(--ink);
+        border-radius: 0 0 7px 7px;
+        margin: 0 auto;
+      }
+      .mock-inner {
+        padding: 10px 12px;
+        font-family: var(--body); font-size: 11px;
+        color: var(--ink); line-height: 1.3;
+        height: calc(100% - 12px);
+        background-color: var(--paper);
+        background-image:
+          radial-gradient(rgba(26, 26, 24, 0.05) 1px, transparent 1px),
+          radial-gradient(rgba(26, 26, 24, 0.03) 1px, transparent 1px);
+        background-position: 0 0, 5px 8px;
+        background-size: 9px 9px, 13px 13px;
+        overflow: hidden;
+      }
+      .mock-cta {
+        display: block; text-align: center;
+        margin-top: var(--space-2); font-size: 12px;
+        color: var(--accent); padding: 4px;
+      }
+
+      /* Per-archetype mock fragments */
+      .m-h { font-family: var(--display); font-weight: 700; font-size: 14px; line-height: 1.1; margin-bottom: 4px; }
+      .m-sub { color: var(--ink-quiet); font-size: 10px; margin-bottom: 8px; }
+      .m-row { display: flex; gap: 4px; margin-bottom: 6px; align-items: center; }
+      .m-dollop {
+        width: 26px; height: 26px; flex-shrink: 0;
+        border-radius: 60% 40% 55% 45% / 50% 60% 40% 50%;
+        position: relative;
+      }
+      .m-dollop::after {
+        content: ''; position: absolute; inset: 4px 5px 6px 4px;
+        opacity: 0.35;
+        border-radius: 55% 45% 60% 40% / 45% 55% 50% 50%;
+      }
+      .m-card {
+        background: var(--paper-warm); padding: 6px 8px;
+        border-radius: 4px; margin-bottom: 6px;
+        font-size: 10px;
+      }
+      .m-num { font-family: var(--num); font-size: 10px; color: var(--ink-soft); }
+      .m-num b { color: var(--ink); }
+      .m-swatch {
+        border-radius: 3px;
+        box-shadow: 0 1px 0 var(--paper-warm), 0 4px 0 -2px var(--accent-deep);
+      }
+      .m-cal {
+        display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px;
+        margin: 4px 0;
+      }
+      .m-cal-day {
+        aspect-ratio: 1; border-radius: 2px;
+        background: var(--paper-warm);
+      }
+      .m-cal-day.f { background: var(--accent); }
+      .m-cal-day.t { background: var(--warm); }
+      .m-chip {
+        font-size: 9px; padding: 2px 5px;
+        background: var(--paper-warm); border-radius: 9px;
+        color: var(--ink-soft); font-family: var(--num);
+      }
+      .m-list-item {
+        padding: 5px 0; border-bottom: 1px solid var(--line-soft);
+        display: flex; justify-content: space-between; font-size: 10px;
+      }
+      .m-list-item:last-child { border-bottom: none; }
+      .m-rating-row {
+        display: flex; justify-content: space-between;
+        padding: 4px 0; border-bottom: 1px solid var(--line-soft);
+        font-size: 10px;
+      }
+      .m-rating-row b { font-family: var(--num); font-weight: 700; }
+
+      /* Trade-off matrix */
+      .matrix {
+        margin: var(--space-3) 0; width: 100%;
+        border-collapse: collapse; font-size: 14px;
+        background: var(--paper-warm); border-radius: 12px; overflow: hidden;
+        border: 1px solid var(--line);
+      }
+      .matrix th, .matrix td {
+        padding: 10px 12px; text-align: left;
+        vertical-align: middle;
+        border-bottom: 1px solid var(--line-soft);
+      }
+      .matrix th {
+        font-family: var(--display); font-weight: 700;
+        font-size: 12px; text-transform: uppercase;
+        letter-spacing: 0.06em; color: var(--ink-quiet);
+        background: var(--paper);
+      }
+      .matrix th:first-child, .matrix td:first-child {
+        font-weight: 700; color: var(--ink);
+        position: sticky; left: 0; background: var(--paper-warm);
+      }
+      .matrix th:first-child { background: var(--paper); }
+      .matrix tr:last-child td { border-bottom: none; }
+      .matrix .score {
+        font-family: var(--num); font-weight: 700;
+        text-align: center; width: 44px;
+        color: var(--ink);
+      }
+      .matrix .s5 { color: var(--accent-deep); }
+      .matrix .s4 { color: var(--accent); }
+      .matrix .s3 { color: var(--ink-soft); }
+      .matrix .s2 { color: var(--ink-quiet); }
+      .matrix .s1 { color: var(--warm); }
+
+      /* Recommendation */
+      .recco {
+        margin-top: var(--space-5);
+        padding: var(--space-4);
+        background: var(--accent);
+        color: var(--paper);
+        border-radius: 12px;
+      }
+      .recco h2 { color: var(--paper); border-top: none; padding-top: 0; margin-top: 0; }
+      .recco p { color: rgba(241, 236, 224, 0.92); max-width: none; }
+      .recco strong { color: var(--paper); }
+      .recco .tag {
+        display: inline-block; background: var(--accent-deep);
+        color: var(--paper); padding: 4px 10px;
+        border-radius: 99px; font-family: var(--num);
+        font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+        margin-bottom: var(--space-3); font-weight: 700;
+      }
+      .recco code { background: var(--accent-deep); color: var(--paper); }
+
+      /* Question list */
+      ol.questions { padding-left: var(--space-4); }
+      ol.questions li {
+        margin-bottom: var(--space-3); max-width: 68ch;
+        color: var(--ink);
+      }
+      ol.questions li b { color: var(--ink); }
+
+      /* Footer */
+      footer {
+        margin-top: var(--space-6);
+        padding-top: var(--space-4);
+        border-top: 1px solid var(--line);
+        font-size: 13px; color: var(--ink-quiet);
+      }
+      footer p { color: var(--ink-quiet); }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+
+      <!-- ============ HERO ============ -->
+      <header class="hero">
+        <h1>Progression options for Ultramarine</h1>
+        <p class="meta">
+          Phase F of <code>docs/plans/game-progression-goal.md</code>. Generated 2026-05-22 from Phases A (<a href="progression-research/01-reference-scan.md">reference scan</a>), C (<a href="progression-research/03-archetypes.md">archetypes</a>), D (six per-archetype <a href="progression-research/04-screens-pigment-ladder.html">mock files</a>), and E (<a href="progression-research/05-monetization.md">monetization mapping</a>). Rendered in the locked <a href="designsystem.md">design system</a>.
+        </p>
+        <p class="lede">
+          Six progression archetypes, scored against the constraint set, mocked
+          in design, mapped to monetization. One recommendation at the bottom.
+          The recommendation is your call to make; this page makes it easier
+          to make.
+        </p>
+      </header>
+
+      <!-- ============ FRAMING ============ -->
+      <h2>The frame</h2>
+      <p>
+        Every archetype below wraps the same content: <strong>the learning
+        spine</strong> — the fixed pedagogical sequence painters move through
+        when they actually learn to mix color. The archetypes differ in the
+        <em>wrapper</em>, not the lessons. Pick the wrapper that fits
+        Ultramarine's register (calm, crafty, quietly addictive) and that
+        carries the monetization shape the business needs.
+      </p>
+
+      <div class="spine">
+        <div class="spine-row">
+          <div class="spine-node">
+            <div class="spine-dollop sd-1"></div>
+            <div class="spine-label">Brightness</div>
+            <div class="spine-axis">value</div>
+          </div>
+          <div class="spine-arrow">→</div>
+          <div class="spine-node">
+            <div class="spine-dollop sd-2"></div>
+            <div class="spine-label">Hue Tuner</div>
+            <div class="spine-axis">hue</div>
+          </div>
+          <div class="spine-arrow">→</div>
+          <div class="spine-node">
+            <div class="spine-dollop sd-3"></div>
+            <div class="spine-label">Chroma Meter</div>
+            <div class="spine-axis">saturation</div>
+          </div>
+          <div class="spine-arrow">→</div>
+          <div class="spine-node">
+            <div class="spine-dollop sd-4"></div>
+            <div class="spine-label">Tuner</div>
+            <div class="spine-axis">all three</div>
+          </div>
+          <div class="spine-arrow">→</div>
+          <div class="spine-node">
+            <div class="spine-dollop sd-5"></div>
+            <div class="spine-label">No black</div>
+            <div class="spine-axis">constraint</div>
+          </div>
+          <div class="spine-arrow">→</div>
+          <div class="spine-node">
+            <div class="spine-dollop sd-6"></div>
+            <div class="spine-label">No white</div>
+            <div class="spine-axis">constraint</div>
+          </div>
+        </div>
+      </div>
+
+      <h3>Five non-negotiable constraints</h3>
+      <ol class="questions">
+        <li><b>Calm register.</b> No XP bars, no level-up sounds, no streak-loss FOMO, no leaderboards. Calm-register apps with high pull carry it through a visible artifact, not a counter.</li>
+        <li><b>The spine is the content.</b> Value → hue → chroma → multi-axis → constraint-mode. The archetype is the wrapper.</li>
+        <li><b>The constraint hard mode has a natural home.</b> No-black and no-black-no-white are the top of the ladder. They must fit, not feel bolted on.</li>
+        <li><b>Cross-mode compatible.</b> The Paint Chip Stack, Hue of the Day, Glaze Stack are coming. The archetype must accommodate without re-architecting.</li>
+        <li><b>No daily-streak coercion.</b> Streaks may exist as a quiet artifact, never as the unlock currency.</li>
+      </ol>
+
+      <h2>What the reference scan said</h2>
+      <p>
+        Phase A surveyed seven apps that handle "calm + progressive + crafty"
+        differently: Duolingo, Wordle, Finch, Alto's Odyssey, Monument
+        Valley, Forest, Lichess. Three patterns showed up in every
+        calm-register success and are worth pinning before the archetype
+        comparison:
+      </p>
+      <ol class="questions">
+        <li><b>Artifact &gt; counter.</b> Every calm app with addictive pull (Forest's tree, Finch's pet, Monument Valley's chapter map) carries the pull through a <em>visible thing the player owns</em>, not through a number going up. Ultramarine must do the same.</li>
+        <li><b>Cycling beats gating in calm registers.</b> Loud-register apps (Duolingo) gate content to drive urgency. Calm-register apps (Procreate, Forest, Lichess) let you revisit the same surface; progression is in what accumulates.</li>
+        <li><b>Subscription needs a daily surface.</b> Headspace and Calm convert because the app shows up daily. Procreate converts because the work is weekly-but-deep. Apps with neither cannot sustain subscription. This determines which archetypes can carry which pricing model.</li>
+      </ol>
+
+      <!-- ============ ARCHETYPES ============ -->
+      <h2>The six archetypes</h2>
+      <p>Each card shows the mechanic, the home-screen mock, and the key trade-off. The full 3–5 mocks per archetype are linked from each card.</p>
+
+      <!-- 1. Pigment Ladder -->
+      <div class="archetype">
+        <div class="archetype-head">
+          <div><span class="num">01</span> <h3 style="display: inline-block; margin-left: 8px">Pigment Ladder</h3></div>
+        </div>
+        <div class="archetype-body">
+          <p>Linear ladder of named pigments. Clearing a chapter unlocks the next pigment, which adds a new perceptual axis. The artifact is a growing horizontal swatch strip.</p>
+          <h4>Spine fit</h4>
+          <p>1:1. Brightness → unlock Yellow Medium → Hue → unlock Alizarin → Chroma → full Tuner → no-black lane.</p>
+          <h4>Monetization shape</h4>
+          <p>Freemium pigment unlocks. First three pigments free; pay or grind for the rest. Conversion at the locked pigment tap. Loose-IAP-ish in feel.</p>
+          <h4>Key risk</h4>
+          <p>Pigments-as-IAP-currency subtly cheapens painter credibility. Procreate explicitly avoided this and shipped a single one-time price.</p>
+        </div>
+        <div class="archetype-mock">
+          <div class="caption" style="text-align: center; margin-bottom: 6px">Home</div>
+          <a href="progression-research/04-screens-pigment-ladder.html"><div class="mock-frame">
+            <div class="mock-notch"></div>
+            <div class="mock-inner">
+              <div class="m-h">Your pigments</div>
+              <div class="m-sub">3 of 6 unlocked</div>
+              <div class="m-row" style="gap: 6px; margin-bottom: 10px">
+                <div class="m-dollop" style="background: #d8d3c4"></div>
+                <div class="m-dollop" style="background: #1e2d8f"></div>
+                <div class="m-dollop" style="background: #b89a2a"></div>
+                <div class="m-dollop" style="background: #b89a8c; opacity: 0.45"></div>
+                <div class="m-dollop" style="background: #6b6357; opacity: 0.45"></div>
+              </div>
+              <div class="m-card"><b>Brightness</b><div style="color: var(--ink-quiet); font-size: 9px; margin-top: 2px">3 of 5 cleared</div></div>
+              <div class="m-card"><b>Hue</b><div style="color: var(--ink-quiet); font-size: 9px; margin-top: 2px">0 of 5 cleared</div></div>
+              <div class="m-card" style="opacity: 0.5"><b>Chroma</b><div style="color: var(--ink-quiet); font-size: 9px; margin-top: 2px">locked</div></div>
+            </div>
+          </div></a>
+          <a class="mock-cta" href="progression-research/04-screens-pigment-ladder.html">See all 5 screens →</a>
+        </div>
+      </div>
+
+      <!-- 2. Daily Palette Page -->
+      <div class="archetype">
+        <div class="archetype-head">
+          <div><span class="num">02</span> <h3 style="display: inline-block; margin-left: 8px">Daily Palette Page</h3></div>
+        </div>
+        <div class="archetype-body">
+          <p>One curated daily challenge from the spine, shown on a calendar grid. Each day cleared fills the day's square with the mixed swatch. After 90 days you have a small painting made of your own attempts.</p>
+          <h4>Spine fit</h4>
+          <p>Cyclic. The spine cycles by day-of-week. Constraint hard mode lives on Fridays.</p>
+          <h4>Monetization shape</h4>
+          <p>Subscription. "Studio days" — paid users get a harder daily target and the constraint mode without the Friday wait. ~$4.99/mo. Highest WAU of the six.</p>
+          <h4>Key risk</h4>
+          <p>Miss-a-day guilt. Critical to handle empty squares aesthetically as "paper showing through," not "you failed Wednesday."</p>
+        </div>
+        <div class="archetype-mock">
+          <div class="caption" style="text-align: center; margin-bottom: 6px">Home</div>
+          <a href="progression-research/04-screens-daily-palette-page.html"><div class="mock-frame">
+            <div class="mock-notch"></div>
+            <div class="mock-inner">
+              <div class="m-h">May</div>
+              <div class="m-sub">today: hue</div>
+              <div class="m-cal">
+                <div class="m-cal-day f"></div><div class="m-cal-day f"></div><div class="m-cal-day"></div><div class="m-cal-day f"></div><div class="m-cal-day f"></div><div class="m-cal-day"></div><div class="m-cal-day"></div>
+                <div class="m-cal-day f"></div><div class="m-cal-day"></div><div class="m-cal-day f"></div><div class="m-cal-day f"></div><div class="m-cal-day"></div><div class="m-cal-day f"></div><div class="m-cal-day"></div>
+                <div class="m-cal-day f"></div><div class="m-cal-day f"></div><div class="m-cal-day"></div><div class="m-cal-day f"></div><div class="m-cal-day t"></div><div class="m-cal-day"></div><div class="m-cal-day"></div>
+                <div class="m-cal-day"></div><div class="m-cal-day"></div><div class="m-cal-day"></div><div class="m-cal-day"></div><div class="m-cal-day"></div><div class="m-cal-day"></div><div class="m-cal-day"></div>
+              </div>
+              <div class="m-card" style="margin-top: 10px">
+                <b>Today's target</b>
+                <div class="m-swatch" style="height: 28px; background: #1e2d8f; margin-top: 6px"></div>
+              </div>
+            </div>
+          </div></a>
+          <a class="mock-cta" href="progression-research/04-screens-daily-palette-page.html">See all 5 screens →</a>
+        </div>
+      </div>
+
+      <!-- 3. Master Class Chapters -->
+      <div class="archetype">
+        <div class="archetype-head">
+          <div><span class="num">03</span> <h3 style="display: inline-block; margin-left: 8px">Master Class Chapters</h3></div>
+        </div>
+        <div class="archetype-body">
+          <p>Vertical list of named chapters: "On Value", "On Hue", "On Chroma", "On Mixing Without Black". Each chapter has 4–8 exercises. Chapters can be paywalled individually. The closest match to how a painting book is structured.</p>
+          <h4>Spine fit</h4>
+          <p>The chapters are the spine. Each rung is a chapter; the constraint hard mode is its own chapter.</p>
+          <h4>Monetization shape</h4>
+          <p>Highest-LTV of the six. Headspace pattern: first 1–2 chapters free, then ~$6.99/mo or $59.99/yr for the rest. Highest paywall-encounter rate; serious-painter segment.</p>
+          <h4>Key risk</h4>
+          <p>Reads as schoolwork. "On Value" sounds like a textbook section. Mitigation: museum-placard voice + painted-artifact-per-chapter as the warmth.</p>
+        </div>
+        <div class="archetype-mock">
+          <div class="caption" style="text-align: center; margin-bottom: 6px">Home</div>
+          <a href="progression-research/04-screens-master-class-chapters.html"><div class="mock-frame">
+            <div class="mock-notch"></div>
+            <div class="mock-inner">
+              <div class="m-h">Chapters</div>
+              <div class="m-sub">2 of 5 in progress</div>
+              <div class="m-card" style="margin-top: 8px">
+                <b>On Value</b>
+                <div style="color: var(--ink-quiet); font-size: 9px; margin-top: 2px">4 of 6 cleared</div>
+              </div>
+              <div class="m-card">
+                <b>On Hue</b>
+                <div style="color: var(--ink-quiet); font-size: 9px; margin-top: 2px">1 of 6 cleared</div>
+              </div>
+              <div class="m-card" style="opacity: 0.5">
+                <b>On Chroma</b>
+                <div style="color: var(--ink-quiet); font-size: 9px; margin-top: 2px">studio · locked</div>
+              </div>
+              <div class="m-card" style="opacity: 0.5">
+                <b>On Mixing Without Black</b>
+                <div style="color: var(--ink-quiet); font-size: 9px; margin-top: 2px">studio · locked</div>
+              </div>
+            </div>
+          </div></a>
+          <a class="mock-cta" href="progression-research/04-screens-master-class-chapters.html">See all 5 screens →</a>
+        </div>
+      </div>
+
+      <!-- 4. Palette Collection -->
+      <div class="archetype">
+        <div class="archetype-head">
+          <div><span class="num">04</span> <h3 style="display: inline-block; margin-left: 8px">Palette Collection</h3></div>
+        </div>
+        <div class="archetype-body">
+          <p>No "levels." The player collects palettes — every cleared round contributes a swatch; saved swatches group into named palettes; the collection itself is the artifact and the progression. The Procreate pattern.</p>
+          <h4>Spine fit</h4>
+          <p>Implicit. No gating. The system <em>recommends</em> a Brightness study first, but the player can attempt any chapter at any time. Chapters appear as <em>tags</em> on palettes.</p>
+          <h4>Monetization shape</h4>
+          <p>One-time premium (~$12.99) <em>or</em> freemium with export-gating. Painter-credibility-aligned. Lowest LTV per converted user but highest brand strength.</p>
+          <h4>Key risk</h4>
+          <p>No teaching scaffold. A complete beginner staring at an empty wall doesn't know what to do. Critical: first-launch shows a suggested palette already in progress.</p>
+        </div>
+        <div class="archetype-mock">
+          <div class="caption" style="text-align: center; margin-bottom: 6px">Home</div>
+          <a href="progression-research/04-screens-palette-collection.html"><div class="mock-frame">
+            <div class="mock-notch"></div>
+            <div class="mock-inner">
+              <div class="m-h">Your collection</div>
+              <div class="m-sub">23 palettes · 4 in progress</div>
+              <div class="m-card" style="display: flex; gap: 4px; padding: 8px">
+                <div class="m-swatch" style="width: 18px; height: 24px; background: #1e2d8f"></div>
+                <div class="m-swatch" style="width: 18px; height: 24px; background: #2a4a8e"></div>
+                <div class="m-swatch" style="width: 18px; height: 24px; background: #6b6357"></div>
+                <div class="m-swatch" style="width: 18px; height: 24px; background: #4b4842"></div>
+              </div>
+              <div class="m-card" style="display: flex; gap: 4px; padding: 8px">
+                <div class="m-swatch" style="width: 18px; height: 24px; background: #b89a2a"></div>
+                <div class="m-swatch" style="width: 18px; height: 24px; background: #e5311d"></div>
+                <div class="m-swatch" style="width: 18px; height: 24px; background: #6f5497"></div>
+              </div>
+              <div class="m-card" style="display: flex; gap: 4px; padding: 8px; border: 1px dashed var(--line); background: transparent">
+                <div class="m-swatch" style="width: 18px; height: 24px; background: #1e2d8f"></div>
+                <div style="color: var(--ink-quiet); font-size: 9px; line-height: 24px">add 3 more</div>
+              </div>
+              <div class="m-chip" style="display: inline-block; margin-top: 6px">brightness</div>
+              <div class="m-chip" style="display: inline-block; margin-left: 4px">no-black</div>
+            </div>
+          </div></a>
+          <a class="mock-cta" href="progression-research/04-screens-palette-collection.html">See all 5 screens →</a>
+        </div>
+      </div>
+
+      <!-- 5. Eye Rating -->
+      <div class="archetype">
+        <div class="archetype-head">
+          <div><span class="num">05</span> <h3 style="display: inline-block; margin-left: 8px">Eye Rating</h3></div>
+        </div>
+        <div class="archetype-body">
+          <p>Per-axis proficiency rating that creeps up with practice. Adaptive difficulty — the rating drives the next target's distribution. Chapters always available; progress is the gentle rise of three numbers (value rating, hue rating, chroma rating).</p>
+          <h4>Spine fit</h4>
+          <p>The spine is the unlock order. Once unlocked, all axes remain accessible; the rating system picks difficulty per session.</p>
+          <h4>Monetization shape</h4>
+          <p>Lichess pattern: free, with paid features that aren't the progression itself (insights, history, an optional Pro tier with constraint mode). Highest satisfaction, lowest conversion (~1–2% per Lichess transparency report). Unit economics don't support a venture business.</p>
+          <h4>Key risk</h4>
+          <p>Numbers read as "judgment." "Your Hue rating is 847" can feel like a grade. Critical: small, never celebrated, no "+12" overlays.</p>
+        </div>
+        <div class="archetype-mock">
+          <div class="caption" style="text-align: center; margin-bottom: 6px">Home</div>
+          <a href="progression-research/04-screens-eye-rating.html"><div class="mock-frame">
+            <div class="mock-notch"></div>
+            <div class="mock-inner">
+              <div class="m-h">Your eye</div>
+              <div class="m-sub">this week +24</div>
+              <div class="m-rating-row" style="margin-top: 8px"><span>Value</span><b>1,142</b></div>
+              <div class="m-rating-row"><span>Hue</span><b>847</b></div>
+              <div class="m-rating-row"><span>Chroma</span><b>602</b></div>
+              <div class="m-rating-row"><span>Combined</span><b>864</b></div>
+              <div class="m-card" style="margin-top: 8px">
+                <b>Next: Hue</b>
+                <div class="m-swatch" style="height: 24px; background: #1e2d8f; margin-top: 6px"></div>
+              </div>
+            </div>
+          </div></a>
+          <a class="mock-cta" href="progression-research/04-screens-eye-rating.html">See all 5 screens →</a>
+        </div>
+      </div>
+
+      <!-- 6. Studio Pass + Loose IAP -->
+      <div class="archetype">
+        <div class="archetype-head">
+          <div><span class="num">06</span> <h3 style="display: inline-block; margin-left: 8px">Studio Pass + Loose IAP</h3></div>
+        </div>
+        <div class="archetype-body">
+          <p>Hybrid. A small subscription ("Ultramarine Studio") gates the constraint hard mode and a daily-target acceleration. Loose à-la-carte IAP sells cosmetics: paper textures, swatch frame styles, palette-knife handles. The full spine is free. Note: shares ~80% home-screen DNA with Palette Collection — likely a monetization layer over it, not a peer.</p>
+          <h4>Spine fit</h4>
+          <p>The spine is fully free. The paywall sits at the top tier (constraint hard mode) and at the daily-cadence acceleration, not on teaching content.</p>
+          <h4>Monetization shape</h4>
+          <p>Studio Pass ~$3.99/mo or $29.99/yr; Loose IAP all $0.99–$2.99. Best LTV/WAU balance. Two failure-mode-resilient revenue streams. <strong>Priya's pick</strong> in Phase E.</p>
+          <h4>Key risk</h4>
+          <p>Two monetization surfaces complicate UX. Loose IAP catalog can drift toward "store tab" if not carefully framed. Mitigation: IAP lives inside sketchbook-cover UI, not as a top-level shop.</p>
+        </div>
+        <div class="archetype-mock">
+          <div class="caption" style="text-align: center; margin-bottom: 6px">Home</div>
+          <a href="progression-research/04-screens-studio-pass.html"><div class="mock-frame">
+            <div class="mock-notch"></div>
+            <div class="mock-inner">
+              <div class="m-card" style="background: var(--ink); color: var(--paper); padding: 8px; margin-bottom: 10px; display: flex; align-items: center; gap: 6px">
+                <div class="m-swatch" style="width: 24px; height: 24px; background: #6f5497; box-shadow: none"></div>
+                <div>
+                  <div style="font-weight: 700; font-size: 10px">Today's target</div>
+                  <div style="color: rgba(241, 236, 224, 0.7); font-size: 9px; font-family: var(--num)">studio · daily</div>
+                </div>
+              </div>
+              <div class="m-h">Your collection</div>
+              <div class="m-sub">23 palettes</div>
+              <div class="m-card" style="display: flex; gap: 4px; padding: 8px">
+                <div class="m-swatch" style="width: 18px; height: 24px; background: #1e2d8f"></div>
+                <div class="m-swatch" style="width: 18px; height: 24px; background: #2a4a8e"></div>
+                <div class="m-swatch" style="width: 18px; height: 24px; background: #6b6357"></div>
+              </div>
+              <div class="m-card" style="display: flex; gap: 4px; padding: 8px">
+                <div class="m-swatch" style="width: 18px; height: 24px; background: #b89a2a"></div>
+                <div class="m-swatch" style="width: 18px; height: 24px; background: #e5311d"></div>
+              </div>
+            </div>
+          </div></a>
+          <a class="mock-cta" href="progression-research/04-screens-studio-pass.html">See all 5 screens →</a>
+        </div>
+      </div>
+
+      <!-- ============ TRADE-OFF MATRIX ============ -->
+      <h2>Trade-off matrix</h2>
+      <p>
+        All six on the same axes. Score 1 (poor) — 5 (excellent). Read each
+        row, not just the totals — Ultramarine optimizes for ASMR coherence
+        and spine fit before monetization fit, but no archetype that fails
+        defensibility ships.
+      </p>
+
+      <div style="overflow-x: auto">
+        <table class="matrix">
+          <thead>
+            <tr>
+              <th>Archetype</th>
+              <th>ASMR coherence</th>
+              <th>Addictive pull</th>
+              <th>Spine fit</th>
+              <th>Build cost (inv.)</th>
+              <th>Monetization fit</th>
+              <th>Defensibility</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Pigment Ladder</td>
+              <td class="score s4">4</td>
+              <td class="score s4">4</td>
+              <td class="score s5">5</td>
+              <td class="score s3">3</td>
+              <td class="score s3">3</td>
+              <td class="score s2">2</td>
+            </tr>
+            <tr>
+              <td>Daily Palette Page</td>
+              <td class="score s5">5</td>
+              <td class="score s5">5</td>
+              <td class="score s3">3</td>
+              <td class="score s3">3</td>
+              <td class="score s4">4</td>
+              <td class="score s4">4</td>
+            </tr>
+            <tr>
+              <td>Master Class Chapters</td>
+              <td class="score s3">3</td>
+              <td class="score s3">3</td>
+              <td class="score s5">5</td>
+              <td class="score s3">3</td>
+              <td class="score s5">5</td>
+              <td class="score s3">3</td>
+            </tr>
+            <tr>
+              <td>Palette Collection</td>
+              <td class="score s5">5</td>
+              <td class="score s3">3</td>
+              <td class="score s2">2</td>
+              <td class="score s4">4</td>
+              <td class="score s3">3</td>
+              <td class="score s5">5</td>
+            </tr>
+            <tr>
+              <td>Eye Rating</td>
+              <td class="score s4">4</td>
+              <td class="score s4">4</td>
+              <td class="score s4">4</td>
+              <td class="score s3">3</td>
+              <td class="score s2">2</td>
+              <td class="score s4">4</td>
+            </tr>
+            <tr>
+              <td>Studio Pass + Loose IAP</td>
+              <td class="score s5">5</td>
+              <td class="score s4">4</td>
+              <td class="score s4">4</td>
+              <td class="score s3">3</td>
+              <td class="score s5">5</td>
+              <td class="score s4">4</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="caption" style="margin-top: 8px">
+        Scoring notes: Spine fit measures how naturally the archetype expresses
+        value → hue → chroma → multi-axis → constraint. Defensibility asks
+        what stops Procreate or Headspace from copying this in a quarter.
+        Build cost is inverted (5 = cheapest).
+      </p>
+
+      <!-- ============ RECOMMENDATION ============ -->
+      <div class="recco">
+        <span class="tag">Recommendation · your call to make</span>
+        <h2>Ship Palette Collection structure with a Studio Pass monetization layer</h2>
+        <p>
+          Phase D surfaced an insight Phase C didn't: <strong>Studio Pass and
+          Palette Collection share ~80% of their home-screen DNA</strong>.
+          Studio Pass isn't really a peer archetype — it's a monetization
+          layer that fits over Palette Collection without re-architecting
+          either side.
+        </p>
+        <p>
+          That suggests a single composite call. <strong>Build Palette
+          Collection as the structural archetype</strong> (the sketchbook of
+          palettes as the artifact, gentle-recommendation onto the spine
+          rather than enforced gating, Procreate-credible craft register).
+          <strong>Layer Studio Pass on top</strong> (the small subscription
+          that unlocks constraint hard mode and a daily-target surface, plus
+          Loose IAP for sketchbook covers and paper textures). The spine
+          stays free; the painter-credibility positioning stays intact; you
+          get the two failure-mode-resilient revenue streams Priya backed in
+          Phase E.
+        </p>
+        <p>
+          What this gives up vs. each archetype standing alone: you lose
+          Master Class Chapters' highest LTV-per-converted-user (the
+          subscription anchor is lighter), and you lose the strongest single
+          counter-position (Pigment Ladder's pigments-as-IAP-currency). Both
+          are acceptable losses against the protected painter-credibility
+          posture and the resilience of two streams. <strong>The single
+          biggest open question</strong> below — whether to start with the
+          full composite or ship Palette Collection alone first and add
+          Studio Pass in Wave 2 — is the call that most affects timeline,
+          not direction.
+        </p>
+      </div>
+
+      <!-- ============ OPEN QUESTIONS ============ -->
+      <h2>Open questions for you</h2>
+      <ol class="questions">
+        <li><b>Composite at once, or sequenced?</b> Ship Palette Collection structure first (free, no paywall, fast to ship) and add Studio Pass + Loose IAP in Wave 2 once retention data exists. Or ship the composite together to give the painter-credibility positioning its monetization on day one. The case for sequenced is lower risk; the case for composite is that no-paywall launch is hard to course-correct.</li>
+        <li><b>The first-launch scaffold.</b> Palette Collection's biggest risk is the empty-wall problem. What does first-launch look like — a suggested palette already in progress on the Brightness chapter, with a single dollop slot waiting? Or a small "Welcome" interstitial that walks the user to their first round? The choice shapes the onboarding cost.</li>
+        <li><b>Where the constraint hard mode is surfaced.</b> Studio-Pass-only puts it cleanly behind the paywall, which makes it the headline subscription benefit. But it also gates the most pedagogically valuable rung behind payment, which conflicts with "the spine is free." Acceptable trade or reason to revisit?</li>
+        <li><b>Hue of the Day.</b> Idea-board entry A (the Wordle-for-color daily-share artifact) is a natural fit alongside Palette Collection, but it could be a separate feature instead of integrated. Inside Palette Collection (daily target → contributes a swatch to a "Daily" palette page that fills over the month) or alongside it as its own surface? The first preserves the unified home; the second is easier to monetize independently.</li>
+        <li><b>One-time price option.</b> The Procreate one-time-$12.99 path stays open under Palette Collection. Worth seriously considering vs. the Studio Pass subscription? The composite recommendation here assumes subscription; one-time premium is the philosophically purer painter-credibility play but ~3–5× lower LTV.</li>
+      </ol>
+
+      <!-- ============ FOOTER ============ -->
+      <footer>
+        <p>
+          Source files: <a href="progression-research/01-reference-scan.md">A · reference scan</a> · <a href="progression-research/03-archetypes.md">C · archetypes</a> · per-archetype mocks (<a href="progression-research/04-screens-pigment-ladder.html">1</a> · <a href="progression-research/04-screens-daily-palette-page.html">2</a> · <a href="progression-research/04-screens-master-class-chapters.html">3</a> · <a href="progression-research/04-screens-palette-collection.html">4</a> · <a href="progression-research/04-screens-eye-rating.html">5</a> · <a href="progression-research/04-screens-studio-pass.html">6</a>) · <a href="progression-research/05-monetization.md">E · monetization</a> · <a href="designsystem.md">design system</a>.
+        </p>
+        <p>
+          Phase F closes <code>docs/plans/game-progression-goal.md</code>. The
+          next goal — implementation of the chosen archetype — is a separate
+          plan, written after you make the call above.
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>
