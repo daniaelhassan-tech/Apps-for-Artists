@@ -19,11 +19,14 @@
  */
 
 import { hexToLab, type Lab } from '@afa/color-engine';
-import { Asset } from 'expo-asset';
-import * as ImageManipulator from 'expo-image-manipulator';
-import * as ImagePicker from 'expo-image-picker';
 import jpegJs from 'jpeg-js';
 import { Platform, type ImageSourcePropType } from 'react-native';
+
+// expo-asset, expo-image-picker, expo-image-manipulator are imported lazily
+// via `require()` inside the native code paths. Top-level imports broke the
+// web bundle — some lib in their init chain throws on first load even
+// though Expo claims web shims. Lazy requires sidestep the problem entirely
+// since web never hits these paths.
 
 /** Pixels to sample for k-means clustering. */
 const CLUSTER_SIZE = 64;
@@ -199,8 +202,11 @@ function sampleHtmlImage(img: HTMLImageElement, title: string, id: string): Load
 
 function resolveAssetUri(asset: ImageSourcePropType): string | null {
   if (typeof asset === 'number') {
+    // Asset module — resolve via expo-asset. Lazy-require so a top-level
+    // import doesn't break the bundle on web.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { Asset } = require('expo-asset') as typeof import('expo-asset');
     const resolved = Asset.fromModule(asset);
-    // On web Metro inlines the JPEG as data URI or serves a static path.
     return resolved.uri ?? resolved.localUri ?? null;
   }
   if (typeof asset === 'string') return asset;
@@ -213,6 +219,8 @@ function resolveAssetUri(asset: ImageSourcePropType): string | null {
 // ─── Native implementation ─────────────────────────────────────────────────
 
 async function pickFromLibraryNative(): Promise<LoadedPhoto | null> {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const ImagePicker = require('expo-image-picker') as typeof import('expo-image-picker');
   const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!perm.granted) return null;
   const result = await ImagePicker.launchImageLibraryAsync({
@@ -232,6 +240,8 @@ async function loadStockNative(
   id: string,
 ): Promise<LoadedPhoto | null> {
   if (typeof asset !== 'number') return null;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { Asset } = require('expo-asset') as typeof import('expo-asset');
   const resolved = Asset.fromModule(asset);
   await resolved.downloadAsync();
   const uri = resolved.localUri ?? resolved.uri;
@@ -245,6 +255,9 @@ async function sampleNativeImage(
   id: string,
 ): Promise<LoadedPhoto | null> {
   try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const ImageManipulator =
+      require('expo-image-manipulator') as typeof import('expo-image-manipulator');
     // Center-crop + downsample to CLUSTER_SIZE × CLUSTER_SIZE JPEG;
     // base64 so we can decode the bytes in-process.
     const small = await ImageManipulator.manipulateAsync(
