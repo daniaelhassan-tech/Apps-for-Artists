@@ -13,3 +13,5 @@ export {
   getActivePalette,
   setActivePalette,
 } from './activePalette';
+export type { FeatureFlags } from './featureFlags';
+export { DEFAULT_FLAGS, getFlags, resetFlagOverrides, setFlagOverride } from './featureFlags';
