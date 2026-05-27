@@ -21,7 +21,7 @@ import {
   scoreColorMatchState,
   type ColorMatchState,
 } from '@afa/mode-color-match';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, radius, space, type } from '../theme';
@@ -44,7 +44,9 @@ const ROUNDS: readonly Round[] = [
     index: 1,
     name: 'Value · greyscale',
     paletteIds: ['PW6', 'PBk7'],
-    targetHex: '#807C76',
+    // Neutral mid grey — sits where W + Bk actually lands. Earlier
+    // #807C76 read as warmer than the two-pigment mix could reach.
+    targetHex: '#7D7D7D',
     targetName: 'mid grey',
     prompt: 'Just white and black. Find the middle.',
   },
@@ -66,6 +68,12 @@ const ROUNDS: readonly Round[] = [
   },
 ];
 
+interface RoundResult {
+  score: number;
+  deltaE: number;
+  hex: string;
+}
+
 export function ValueLesson({ onBack }: ValueLessonProps) {
   const [roundIdx, setRoundIdx] = useState(0);
   const [completed, setCompleted] = useState(false);
@@ -80,7 +88,38 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
     colorMatchStateForTarget(externalTarget),
   );
 
+  // Per-round best result. Locked in when the player taps Next; reset
+  // when the round changes. Initial null entries are filtered out of the
+  // aggregate so a skipped round doesn't drag the average toward zero.
+  const [roundResults, setRoundResults] = useState<(RoundResult | null)[]>(() =>
+    ROUNDS.map(() => null),
+  );
+  const [currentRoundBest, setCurrentRoundBest] = useState<RoundResult | null>(null);
+
+  // Track the best mix the player has produced this round. ColorMatchScreen
+  // re-mixes update state.swatchedHex each time the player taps Fully Mix
+  // again, and the watcher below keeps `currentRoundBest` as the running
+  // minimum-ΔE (== max-score) result they've achieved on this round.
+  useEffect(() => {
+    if (state.phase !== 'revealed' || state.swatchedHex == null) return;
+    const s = scoreColorMatchState(state);
+    setCurrentRoundBest((prev) => {
+      if (prev == null || s.deltaE < prev.deltaE) {
+        return { score: s.score, deltaE: s.deltaE, hex: state.swatchedHex! };
+      }
+      return prev;
+    });
+  }, [state]);
+
   const advanceToRound = (next: number) => {
+    // Lock the round's best into roundResults before advancing.
+    setRoundResults((prev) => {
+      const out = [...prev];
+      out[roundIdx] = currentRoundBest;
+      return out;
+    });
+    setCurrentRoundBest(null);
+
     if (next >= ROUNDS.length) {
       setCompleted(true);
       return;
@@ -95,6 +134,17 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
   const score = revealed ? scoreColorMatchState(state) : null;
 
   if (completed) {
+    // Aggregate is the mean of completed rounds' scores. Rounds where the
+    // player never produced a mix (swatchedHex stayed null and Next was
+    // tapped on a null currentRoundBest) are filtered out — they were not
+    // attempted, and shouldn't pull the average toward zero.
+    const completedResults = roundResults.filter((r): r is RoundResult => r != null);
+    const aggregateScore =
+      completedResults.length > 0
+        ? Math.round(
+            completedResults.reduce((sum, r) => sum + r.score, 0) / completedResults.length,
+          )
+        : null;
     return (
       <View style={styles.root}>
         <View style={styles.topChrome}>
@@ -110,10 +160,41 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
         </View>
         <View style={styles.completeBody}>
           <Text style={styles.completeHeadline}>Nicely done.</Text>
-          <Text style={styles.completeCopy}>
-            Three rounds of value mixing. Hue practice is coming soon — for now keep the daily mix
-            going.
-          </Text>
+          {aggregateScore != null && (
+            <View style={styles.aggregateCard}>
+              <Text style={styles.aggregateLabel}>overall</Text>
+              <Text style={styles.aggregateScore}>{aggregateScore}</Text>
+              <Text style={styles.aggregateSub}>
+                avg across {completedResults.length} of {ROUNDS.length} rounds
+              </Text>
+            </View>
+          )}
+          <View style={styles.resultsList}>
+            {ROUNDS.map((r, i) => {
+              const result = roundResults[i];
+              return (
+                <View key={r.index} style={styles.resultRow}>
+                  <View
+                    style={[
+                      styles.resultSwatch,
+                      result
+                        ? { backgroundColor: result.hex }
+                        : { backgroundColor: colors.paperWarm, borderColor: colors.line },
+                    ]}
+                  />
+                  <View style={styles.resultText}>
+                    <Text style={styles.resultName}>{r.name.replace('Value · ', '')}</Text>
+                    <Text style={styles.resultMeta}>
+                      {result
+                        ? `${Math.round(result.score)} · ΔE ${result.deltaE.toFixed(1)}`
+                        : 'skipped'}
+                    </Text>
+                  </View>
+                  <View style={[styles.resultTargetSwatch, { backgroundColor: r.targetHex }]} />
+                </View>
+              );
+            })}
+          </View>
           <Pressable
             onPress={onBack}
             accessibilityRole="button"
@@ -155,6 +236,7 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
           }}
           externalTarget={externalTarget}
           paletteSubsetIds={round.paletteIds}
+          allowNewTarget={false}
         />
       </View>
 
@@ -277,6 +359,70 @@ const styles = StyleSheet.create({
     color: colors.inkSoft,
     lineHeight: type.bodyM * 1.5,
     marginBottom: space.s5,
+  },
+  aggregateCard: {
+    padding: space.s4,
+    borderRadius: radius.card,
+    backgroundColor: colors.accent,
+    marginBottom: space.s4,
+  },
+  aggregateLabel: {
+    fontSize: type.caption,
+    fontWeight: '700',
+    color: '#D8DCEC',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+  },
+  aggregateScore: {
+    fontSize: type.displayL,
+    fontWeight: '700',
+    color: colors.paper,
+    letterSpacing: -0.5,
+    marginTop: 2,
+  },
+  aggregateSub: {
+    fontSize: type.bodyS,
+    color: '#D8DCEC',
+    marginTop: 2,
+  },
+  resultsList: {
+    gap: space.s2,
+    marginBottom: space.s5,
+  },
+  resultRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s3,
+    backgroundColor: '#FFFFFF',
+    padding: space.s3,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.lineSoft,
+  },
+  resultSwatch: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.swatchCard,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  resultText: { flex: 1 },
+  resultName: {
+    fontSize: type.bodyM,
+    fontWeight: '600',
+    color: colors.ink,
+  },
+  resultMeta: {
+    fontSize: type.bodyS,
+    color: colors.inkQuiet,
+    marginTop: 2,
+  },
+  resultTargetSwatch: {
+    width: 28,
+    height: 28,
+    borderRadius: radius.swatchCard,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   cta: {
     backgroundColor: colors.accent,

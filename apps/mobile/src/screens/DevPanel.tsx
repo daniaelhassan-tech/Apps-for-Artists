@@ -17,6 +17,8 @@ import {
   setFlagOverride,
 } from '@afa/game-shell';
 
+import { todayIso } from '../lib/date';
+import { clearJourneyState, loadJourneyState, patchJourneyState } from '../lib/journeyState';
 import { colors, radius, space, type } from '../theme';
 
 const FLAG_KEYS = Object.keys(DEFAULT_FLAGS) as (keyof FeatureFlags)[];
@@ -45,6 +47,18 @@ export function DevPanel({ onBack }: DevPanelProps) {
   const reset = () => {
     resetFlagOverrides();
     setFlags(getFlags());
+  };
+
+  const resetTodaysProgress = () => {
+    const iso = todayIso();
+    const current = loadJourneyState();
+    const nextCleared = { ...current.cleared };
+    delete nextCleared[iso];
+    patchJourneyState({ cleared: nextCleared });
+  };
+
+  const wipeAllJourneyState = () => {
+    clearJourneyState();
   };
 
   return (
@@ -86,6 +100,28 @@ export function DevPanel({ onBack }: DevPanelProps) {
           style={({ pressed }) => [styles.resetBtn, pressed && styles.pressed]}
         >
           <Text style={styles.resetBtnText}>Reset all flags</Text>
+        </Pressable>
+        <View style={styles.sectionDivider} />
+        <Text style={styles.sectionTitle}>journey state</Text>
+        <Text style={styles.intro}>
+          Today's cleared record persists across launches. Use these to re-attempt a daily or wipe
+          the whole journey for fresh-install QA.
+        </Text>
+        <Pressable
+          onPress={resetTodaysProgress}
+          accessibilityRole="button"
+          accessibilityLabel="Reset today's progress"
+          style={({ pressed }) => [styles.resetBtn, pressed && styles.pressed]}
+        >
+          <Text style={styles.resetBtnText}>Reset today's progress</Text>
+        </Pressable>
+        <Pressable
+          onPress={wipeAllJourneyState}
+          accessibilityRole="button"
+          accessibilityLabel="Wipe all journey state"
+          style={({ pressed }) => [styles.resetBtn, pressed && styles.pressed]}
+        >
+          <Text style={styles.resetBtnText}>Wipe all journey state</Text>
         </Pressable>
       </ScrollView>
     </View>
@@ -164,5 +200,18 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.3,
     fontSize: type.bodyM,
+  },
+  sectionDivider: {
+    height: 1,
+    backgroundColor: colors.lineSoft,
+    marginVertical: space.s4,
+  },
+  sectionTitle: {
+    fontSize: type.caption,
+    fontWeight: '700',
+    color: colors.inkQuiet,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginBottom: space.s2,
   },
 });

@@ -174,6 +174,13 @@ export interface ColorMatchScreenProps extends GameModeProps<ColorMatchState, Co
    * Omitting it falls back to the full 12-pigment PALETTE.
    */
   readonly paletteSubsetIds?: readonly string[];
+  /**
+   * When true (default), the "+" new-color button is rendered and the
+   * long-press-to-reset gesture also rerolls the target. When false, both
+   * affordances are hidden — used in TodaysMix (the daily target must not
+   * be re-rollable) and ValueLesson (each round has a fixed curated target).
+   */
+  readonly allowNewTarget?: boolean;
 }
 
 export function ColorMatchScreen({
@@ -181,6 +188,7 @@ export function ColorMatchScreen({
   onStateChange,
   externalTarget,
   paletteSubsetIds,
+  allowNewTarget = true,
 }: ColorMatchScreenProps) {
   const engineRef = useRef<FluidEngineHandle>(null);
   // Re-render trigger so <DebugConfigPanel> mounts with a non-null engine
@@ -644,9 +652,11 @@ export function ColorMatchScreen({
           </Animated.View>
         </View>
 
-        {/* Persistent top-bar buttons: new-color (top-left), reset (top-right). */}
-        <NewColorButton onPress={onNewTarget} />
-        <ResetButton onTap={onResetTap} onLongPress={onNewTarget} />
+        {/* Persistent top-bar buttons: new-color (top-left), reset (top-right).
+            New-color is hidden when allowNewTarget=false (TodaysMix /
+            ValueLesson); long-press on Reset only rerolls when allowed. */}
+        {allowNewTarget && <NewColorButton onPress={onNewTarget} />}
+        <ResetButton onTap={onResetTap} onLongPress={allowNewTarget ? onNewTarget : onResetTap} />
 
         {/* Zen toast: large semi-transparent text in canvas center, only
             while placing and before the first dollop is placed. */}

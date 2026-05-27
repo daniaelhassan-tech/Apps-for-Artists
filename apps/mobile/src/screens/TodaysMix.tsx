@@ -140,6 +140,7 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
           }}
           externalTarget={externalTarget}
           paletteSubsetIds={activePaletteIds}
+          allowNewTarget={false}
         />
       </View>
       {cleared && (
