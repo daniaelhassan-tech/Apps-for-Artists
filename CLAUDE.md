@@ -147,20 +147,22 @@ Every entry must live under `/Users/dania/Code/apps-for-artists/worktrees/` (or 
 
 This repo is organized into **areas** — logical work units that map to one or more package directories. Each currently-active area has a **persistent worktree** at `worktrees/<area>/`. The canonical vocabulary lives in [CONTEXT.md](./CONTEXT.md) (single source of truth for terms); this section lists where each area's worktree lives and what it owns.
 
-| Area                 | Persistent worktree          | Owns                                                                                                                        |
-| -------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| **color-engine**     | `worktrees/color-engine`     | `packages/color-engine/`, `packages/paint-data/`                                                                            |
-| **color-match-game** | `worktrees/color-match-game` | `modes/color-match/`                                                                                                        |
-| **fluid-engine**     | `worktrees/fluid-engine`     | `packages/fluid-engine/`                                                                                                    |
-| **shell-mobile**     | `worktrees/shell-mobile`     | `apps/mobile/` (incl. `eas.json`, `app.json`, `metro.config.js`), `packages/game-shell/`                                    |
-| **release-eng**      | `worktrees/release-eng`      | `scripts/`, `docs/store/`, `docs/forbidden-brand-strings.txt`, `.github/workflows/`, `CLAUDE.md`, `CONTEXT.md`, `docs/adr/` |
-| _ad-hoc feature_     | `worktrees/<feat-slug>`      | Shell-only changes, new-mode scaffolding, isolated fixes. Removed at merge.                                                 |
-| _goal (long-lived)_  | `worktrees/<goal-slug>`      | Multi-session exploration on an `experiment/<slug>` branch. e.g. `worktrees/game-progression-goal/`.                        |
-| _future_ shell-web   | `worktrees/shell-web`        | `apps/web/` + `packages/game-shell/` — when web actually ships                                                              |
+| Area                 | Persistent worktree          | Owns                                                                                                                                |
+| -------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| **color-engine**     | `worktrees/color-engine`     | `packages/color-engine/`, `packages/paint-data/`                                                                                    |
+| **color-match-game** | `worktrees/color-match-game` | `modes/color-match/`                                                                                                                |
+| **fluid-engine**     | `worktrees/fluid-engine`     | `packages/fluid-engine/`                                                                                                            |
+| **shell-mobile**     | `worktrees/shell-mobile`     | `apps/mobile/` (incl. `eas.json`, `app.json`, `metro.config.js`), `packages/game-shell/`                                            |
+| **release-eng**      | `worktrees/release-eng`      | `scripts/`, `docs/store/`, `docs/forbidden-brand-strings.txt`, `.github/workflows/`                                                 |
+| **planning**         | `worktrees/planning`         | `CLAUDE.md`, `CONTEXT.md`, `docs/adr/`, `docs/plans/` — the cross-cutting planning and convention surface that any area may consult |
+| _ad-hoc feature_     | `worktrees/<feat-slug>`      | Shell-only changes, new-mode scaffolding, isolated fixes. Removed at merge.                                                         |
+| _goal (long-lived)_  | `worktrees/<goal-slug>`      | Multi-session exploration on an `experiment/<slug>` branch. e.g. `worktrees/game-progression-goal/`.                                |
+| _future_ shell-web   | `worktrees/shell-web`        | `apps/web/` + `packages/game-shell/` — when web actually ships                                                                      |
 
 ### Ownership rules
 
 - **By-location** — a file is owned by the area whose directory contains it. `eas.json` is shell-mobile, not release-eng, even though it's release-relevant. Worktree boundaries follow the filesystem.
+- **Planning is shared, not parallel** — `CLAUDE.md`, `CONTEXT.md`, and `docs/adr/` belong to the **planning** area. Any other worktree that needs the latest planning state pulls main; no worktree edits these files locally. There is **never** more than one in-flight branch modifying these files. If a planning-doc change becomes necessary mid-feature in another worktree, finish the feature first, then open a planning PR from the planning worktree — do not duplicate the change across two branches.
 - **Cross-area PRs** — default is one PR per area. Cross-area PRs are allowed when changes are tightly coupled (e.g., a `ColorMixer` interface change that must ship with its consumer update). Pick the worktree where the _origin_ of the change lives; acknowledge the cross-area touch in the PR description.
 - **Mode worktree lifecycle** — a mode worktree exists while the mode is in active iteration. When the mode ships and stabilizes, `git worktree remove` it. Spin up an ad-hoc worktree for occasional follow-up edits.
 - **Registry edits** — a mode is added to `modes/index.ts` only when it has at least an empty rendering screen and one passing smoke test. Half-built modes never appear in `ALL_MODES`.

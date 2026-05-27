@@ -38,7 +38,7 @@
  * accumulated in state.dollops. The fluid sim is the visual surface.
  */
 
-import { describeHex, nameForHex } from '@afa/color-engine';
+import { describeHex, nameForHex, type RandomTarget } from '@afa/color-engine';
 import {
   DebugConfigPanel,
   FluidCanvas,
@@ -64,6 +64,7 @@ import {
   addDollopStamp,
   beginMix,
   clearDollops,
+  colorMatchStateForTarget,
   finalizeMix,
   mixedTruthK,
   mixInputsFromDollops,
@@ -94,8 +95,13 @@ const KnifeImage = require('../../../packages/UI-assets/PaletteKnife.png');
 // speed peaks near center, falls to zero at outer rim), plus `setRecipeTargetK`
 // + `RECIPE_PULL` so the canvas color converges toward analytical truth while
 // the paint physically swirls. A final `homogenize` locks in the truth color.
-const VORTEX_DURATION_MS = 1400;
-const VORTEX_TICKS = 28;
+// Vortex duration extended from 1400 → 2400 ms (and ticks 28 → 48 so each
+// tick still fires ~50 ms apart, keeping the per-tick stir energy constant).
+// Peak velocity unchanged — more time on the field, not a harder spin — so
+// RECIPE_PULL has enough integrated frames to bring the canvas close to the
+// analytical truth without needing a homogenize snap at the end.
+const VORTEX_DURATION_MS = 2400;
+const VORTEX_TICKS = 48;
 const VORTEX_TICK_MS = Math.round(VORTEX_DURATION_MS / VORTEX_TICKS);
 const VORTEX_RINGS = 4;
 const VORTEX_RING_SAMPLES = 8;
@@ -140,10 +146,24 @@ const GAME_PAINT_CONFIG: Partial<FluidConfig> = {
 // PALETTE_ROWS comes from ./palette pre-grouped into cool / warm /
 // neutral rows so the UI doesn't need to know the structure.
 
-export function ColorMatchScreen({
-  state,
-  onStateChange,
-}: GameModeProps<ColorMatchState, ColorMatchScore>) {
+/**
+ * Props for ColorMatchScreen. Extends the standard GameModeProps with an
+ * optional `externalTarget` — when supplied, the screen resets its state
+ * to a fresh "placing" phase centered on that target whenever the target's
+ * hex differs from what state currently holds. Cumulative stats
+ * (`mixesCompleted`, `lastZenIndex`) carry over.
+ *
+ * The seeded `initialState(seed)` path is untouched. Color-match-game's own
+ * GameMode wiring never sets `externalTarget`; photo-paint-game (and any
+ * future consumer driving the screen against a known target) does.
+ *
+ * Internal API — color-match-game does not call this from itself.
+ */
+export interface ColorMatchScreenProps extends GameModeProps<ColorMatchState, ColorMatchScore> {
+  readonly externalTarget?: RandomTarget;
+}
+
+export function ColorMatchScreen({ state, onStateChange, externalTarget }: ColorMatchScreenProps) {
   const engineRef = useRef<FluidEngineHandle>(null);
   // Re-render trigger so <DebugConfigPanel> mounts with a non-null engine
   // prop once the canvas is ready. engineRef stays the hot-path source of truth.
@@ -200,6 +220,20 @@ export function ColorMatchScreen({
     const t = setTimeout(fadeToast, TOAST_AUTO_FADE_MS);
     return () => clearTimeout(t);
   }, [fadeToast]);
+
+  // Sync externalTarget into state. When the consumer supplies a target (e.g.
+  // photo-paint-game driving its card stack) and the hex differs from what
+  // state currently holds, reset the screen to a fresh "placing" phase
+  // centered on the new target. Cumulative stats carry over via
+  // colorMatchStateForTarget(target, prev).
+  //
+  // Guarded by the hex comparison so the effect doesn't re-fire on every
+  // state change — only when the target itself changes.
+  useEffect(() => {
+    if (externalTarget != null && externalTarget.hex !== stateRef.current.target.hex) {
+      onStateChange(colorMatchStateForTarget(externalTarget, stateRef.current));
+    }
+  }, [externalTarget, onStateChange]);
 
   // Spin the swirl icon while phase === 'mixing'.
   useEffect(() => {
@@ -405,9 +439,17 @@ export function ColorMatchScreen({
     }
 
     // Tell the engine where the canvas should converge: per-frame `RECIPE_PULL`
-    // lerps every painted pixel toward this K while the vortex spins.
+    // lerps every painted pixel toward this K while the vortex spins. During
+    // normal painting RECIPE_PULL is intentionally tiny (0.02) so the canvas
+    // doesn't visibly drift between strokes — but during the explicit stir
+    // we want strong convergence, so we crank it 6× then restore at the end.
+    // At 0.12/frame the canvas reaches ~98% of truth in ~30 frames (~500 ms),
+    // visibly mixing in over the first half of the vortex.
     const truthK = mixedTruthK(stateRef.current);
-    if (truthK != null) engine.setRecipeTargetK(truthK);
+    if (truthK != null) {
+      engine.setRecipeTargetK(truthK);
+      engine.updateConfig({ RECIPE_PULL: 0.12 });
+    }
 
     for (let tick = 0; tick < VORTEX_TICKS; tick++) {
       stirTimersRef.current.push(
@@ -438,15 +480,12 @@ export function ColorMatchScreen({
 
     stirTimersRef.current.push(
       setTimeout(() => {
-        // Disable the per-frame pull so subsequent gestures don't keep tugging.
-        // We deliberately do NOT call engine.homogenize() here — that would
-        // snap every painted pixel to a single uniform K, wiping out the
-        // HEIGHT_NOISE impasto texture and knife-mix streaks. The vortex +
-        // ambient recipe-pull have already brought the canvas close to the
-        // analytical truth; we keep the texture and let the score reflect
-        // what's actually on the canvas.
+        // Disable the per-frame pull so subsequent gestures don't keep tugging
+        // and restore RECIPE_PULL to its low painting-time value so the play
+        // phase doesn't drag every pixel toward the truth K.
         if (truthK != null) {
           engine.setRecipeTargetK(null);
+          engine.updateConfig({ RECIPE_PULL: 0.02 });
         }
         onStateChange(finalizeMix(stateRef.current));
       }, VORTEX_DURATION_MS),

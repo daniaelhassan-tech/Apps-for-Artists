@@ -29,11 +29,11 @@ describe('feedbackFor — score-band routing', () => {
   });
 
   it('returns a polish hint in [70, 90) — including the previously-praised 85–89 range', () => {
-    // dark target (#222), bright mix (#bbb) → mix is much lighter → "darken it"
+    // dark target (#222), bright mix (#bbb) → mix is much lighter → "Deeper — Raw Umber"
     const fb = feedbackFor(75, '#222222', '#bbbbbb', { mixesCompleted: 0, lastZenIndex: null });
     expect(fb.tier).toBe('polish');
     expect(fb.axis).toBe('value');
-    expect(fb.text).toMatch(/dark/i);
+    expect(fb.text).toMatch(/deeper|raw umber/i);
 
     // 88 used to be praise; it should now be a polish hint.
     const fb88 = feedbackFor(88, '#222222', '#bbbbbb', { mixesCompleted: 0, lastZenIndex: null });
@@ -115,7 +115,11 @@ describe('feedbackFor — axes', () => {
     // common beginner mistake.
     const fb = feedbackFor(70, '#C0508A', '#E5B8CC', { mixesCompleted: 1, lastZenIndex: null });
     expect(fb.axis).toBe('tone');
-    expect(fb.text.toLowerCase()).toMatch(/white|saturat|pull/);
+    // Polish copy was simplified to pure directional words; tone-saturated
+    // now reads "Richer." Naming the specific pigment ("less white") was
+    // misleading when "richer" can mean less white OR less black depending
+    // on the value side of the gap.
+    expect(fb.text.toLowerCase()).toMatch(/richer|white|saturat|pull/);
     // And critically, it does NOT say "darken" or name a darkening pigment
     // — that would be the wrong advice for over-tinting.
     expect(fb.text.toLowerCase()).not.toMatch(/burnt umber|blue|darken/);
@@ -139,7 +143,7 @@ describe('feedbackFor — cool rose over-tinted case', () => {
         lastZenIndex: null,
       });
       expect(fb.axis).toBe('tone');
-      expect(fb.text.toLowerCase()).toMatch(/white|saturat|pull/);
+      expect(fb.text.toLowerCase()).toMatch(/richer|white|saturat|pull/);
     }
   });
 });
@@ -168,9 +172,13 @@ describe('feedbackFor — zen repeat avoidance', () => {
 // ─── Forbidden vocabulary never appears ────────────────────────────────────
 
 describe('feedbackFor — forbidden vocabulary', () => {
-  const FORBIDDEN = ['deepen', 'deeper', 'overshot', 'enrich'];
+  // "deeper" used to be on this list, but the painter-vocabulary refresh
+  // explicitly adopted lighter/deeper/warmer/cooler as the directional
+  // prefix on polish-tier copy. The verb form "deepen" is still out — it
+  // reads stiff next to "darken." "overshot"/"enrich" remain banned.
+  const FORBIDDEN = ['deepen', 'overshot', 'enrich'];
 
-  it('drops "deepen", "deeper", "overshot", "enrich" across the score range', () => {
+  it('drops "deepen", "overshot", "enrich" across the score range', () => {
     // Sweep a range of score / target / mix combinations and verify no
     // output ever contains a forbidden term.
     const targets = ['#ff0000', '#00ff00', '#0000ff', '#888888', '#cccccc', '#222222'];

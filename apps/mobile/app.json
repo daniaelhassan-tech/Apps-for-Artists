@@ -3,7 +3,7 @@
     "name": "Ultramarine",
     "slug": "ultramarine",
     "owner": "forebuilder",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -34,6 +34,12 @@
       "eas": {
         "projectId": "d173d9d8-449a-4051-8197-8e342e882b27"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d173d9d8-449a-4051-8197-8e342e882b27"
     }
   }
 }

@@ -14,7 +14,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@afa/color-engine": "workspace:*"
+    "@afa/color-engine": "workspace:*",
+    "@afa/paint-data": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "~19.1.0",

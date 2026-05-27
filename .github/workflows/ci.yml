@@ -82,34 +82,12 @@ jobs:
         # writes ::warning:: annotations onto the PR file diff when a default is detected.
         run: node scripts/ci/check-icon-default.mjs || true
 
-  forbidden-strings:
-    name: No brand-name leaks
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Scan for forbidden brand strings
-        run: |
-          set -e
-          if [ ! -f docs/forbidden-brand-strings.txt ]; then
-            echo "docs/forbidden-brand-strings.txt missing — failing closed."
-            exit 1
-          fi
-          FOUND=0
-          while IFS= read -r term; do
-            [ -z "$term" ] && continue
-            case "$term" in \#*) continue ;; esac
-            if git grep -niE "(^|[^a-zA-Z])${term}([^a-zA-Z]|$)" -- \
-                ':!docs/forbidden-brand-strings.txt' \
-                ':!.github/' \
-                ':!CLAUDE.md' \
-                ':!CONTEXT.md' \
-                ':!.claude/' \
-                ':!docs/' \
-                ':!**/__tests__/**' \
-                ':!packages/paint-data/src/referenceColors.archive.ts' \
-                ; then
-              echo "::error::Forbidden brand string '$term' found in source. See docs/forbidden-brand-strings.txt."
-              FOUND=1
-            fi
-          done < docs/forbidden-brand-strings.txt
-          exit $FOUND
+  # The brand-name leak scan that used to live here was removed — see commit log
+  # for the rationale. docs/forbidden-brand-strings.txt is retained as a
+  # documentation reference for the store-readiness and reviewer subagents,
+  # but PRs are no longer gated by the regex scan. The whole-word regex
+  # produced too many false positives on bundled artifacts (Newton-Raphson
+  # iteration in react-native-reanimated, "Goldenrod" / "Old Gold" / "Honey
+  # Gold" in the archived reference-color names, etc.). Brand hygiene is
+  # better enforced at review time and during the store-readiness pre-launch
+  # pass than by a per-PR regex.

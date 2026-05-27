@@ -1,0 +1,1355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Apps for Artists — Color Match (Staging)</title>
+<style>
+  /* Calm gallery palette matching the mobile App.tsx — cream canvas, dark text,
+     subtle warm grays. Layout: target+score at top, paint canvas in the middle,
+     recipe+palette+actions at the bottom. Painting is the focus. */
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: rgb(243, 229, 211);
+    overscroll-behavior: none;
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    color: #1c1c1a;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body { display: flex; flex-direction: column; height: 100vh; }
+
+  /* ─── Top: target swatch + score ─── */
+  .topbar {
+    display: flex; align-items: stretch; gap: 18px;
+    padding: 18px 24px 0 24px;
+    flex-shrink: 0;
+  }
+  .target-card {
+    flex: 2; min-width: 0;
+    background: #FCFBF7;
+    border-radius: 14px;
+    padding: 14px 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .score-card {
+    flex: 1; min-width: 90px;
+    background: #FCFBF7;
+    border-radius: 14px;
+    padding: 14px 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
+  }
+  .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: rgba(28,28,26,0.5);
+    margin-bottom: 6px;
+  }
+  .target-stroke {
+    height: 72px;
+    border-radius: 10px;
+    background: #cccccc;
+    position: relative;
+    overflow: hidden;
+  }
+  .target-stroke::after {
+    /* Subtle vignette to give the swatch a painted-edge feel. */
+    content: ''; position: absolute; inset: 0; border-radius: 10px;
+    box-shadow: inset 0 0 18px rgba(0,0,0,0.12);
+    pointer-events: none;
+  }
+  .target-name {
+    margin-top: 8px;
+    font-style: italic;
+    font-size: 13px;
+    color: rgba(28,28,26,0.7);
+    font-variant: tabular-nums;
+  }
+  .score-value {
+    font-size: 38px;
+    font-weight: 600;
+    font-variant: tabular-nums;
+    line-height: 1;
+    color: #1c1c1a;
+  }
+  .delta-e {
+    font-size: 11px;
+    font-variant: tabular-nums;
+    color: rgba(28,28,26,0.5);
+    margin-top: 4px;
+  }
+
+  /* ─── Middle: paint canvas ─── */
+  .canvas-wrap {
+    flex: 1; min-height: 0;
+    margin: 14px 24px;
+    border-radius: 14px;
+    background: #FCFBF7;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    position: relative;
+    overflow: hidden;
+  }
+  canvas#paint-canvas {
+    width: 100%; height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: crosshair;
+  }
+  .canvas-hint {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: rgba(28,28,26,0.25);
+    font-style: italic; font-size: 14px;
+    pointer-events: none;
+    transition: opacity 600ms ease;
+  }
+  .canvas-hint.hidden { opacity: 0; }
+
+  /* ─── Bottom: recipe + palette + actions ─── */
+  .recipe {
+    display: flex; align-items: center; gap: 12px;
+    padding: 0 24px;
+    flex-shrink: 0;
+  }
+  .recipe-swatch {
+    width: 38px; height: 38px; border-radius: 19px;
+    background: transparent;
+    border: 2px solid rgba(28,28,26,0.15);
+    flex-shrink: 0;
+  }
+  .recipe-info { flex: 1; min-width: 0; }
+  .recipe-hex {
+    font-variant: tabular-nums;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    font-size: 13px;
+  }
+  .recipe-parts {
+    color: rgba(28,28,26,0.6);
+    font-size: 11px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    margin-top: 2px;
+  }
+
+  .palette {
+    display: flex; gap: 8px; justify-content: center; align-items: center;
+    padding: 14px 24px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .swatch {
+    width: 36px; height: 36px; border-radius: 18px;
+    border: 2px solid rgba(0,0,0,0.25);
+    cursor: pointer;
+    transition: transform 120ms ease, border-color 120ms ease;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+  }
+  .swatch.selected { border-color: #1c1c1a; transform: scale(1.15); }
+  .tool-circle {
+    width: 36px; height: 36px; border-radius: 18px;
+    border: 2px solid rgba(0,0,0,0.25);
+    background: #2a2a28;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    padding: 0; margin: 0;
+    transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    font-family: inherit;
+  }
+  .tool-circle:hover { background: #3a3a38; }
+  .tool-circle.selected { border-color: #1c1c1a; background: #1c1c1a; transform: scale(1.15); }
+
+  .actions {
+    display: flex; gap: 10px; justify-content: center;
+    padding: 0 24px 18px 24px;
+    flex-shrink: 0;
+  }
+  button.action {
+    background: rgba(0,0,0,0.06);
+    color: #1c1c1a;
+    border: 1px solid rgba(0,0,0,0.12);
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 120ms ease;
+  }
+  button.action:hover { background: rgba(0,0,0,0.12); }
+  button.action.primary {
+    background: #1c1c1a;
+    color: #FCFBF7;
+    border-color: #1c1c1a;
+  }
+  button.action.primary:hover { background: #2a2a28; }
+
+  .diag {
+    position: fixed; bottom: 8px; right: 12px;
+    color: rgba(28,28,26,0.35);
+    font-size: 10px;
+    font-variant: tabular-nums;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="target-card">
+    <div class="label">match this</div>
+    <div class="target-stroke" id="target-stroke"></div>
+    <div class="target-name" id="target-name">loading…</div>
+  </div>
+  <div class="score-card">
+    <div>
+      <div class="label">score</div>
+      <div class="score-value" id="score-value">—</div>
+    </div>
+    <div class="delta-e" id="delta-e">paint to score</div>
+  </div>
+</header>
+
+<div class="canvas-wrap">
+  <canvas id="paint-canvas"></canvas>
+  <div class="canvas-hint" id="canvas-hint">drag to paint • pick colors below</div>
+</div>
+
+<div class="recipe">
+  <div class="recipe-swatch" id="recipe-swatch"></div>
+  <div class="recipe-info">
+    <div class="recipe-hex" id="recipe-hex">no paint yet</div>
+    <div class="recipe-parts" id="recipe-parts">your predicted mix will appear here</div>
+  </div>
+</div>
+
+<div class="palette" id="palette"></div>
+
+<div class="actions">
+  <button class="action primary" id="new-target-btn">new target</button>
+  <button class="action" id="clear-btn">clear canvas</button>
+</div>
+
+<div class="diag" id="diag"></div>
+
+<script>
+'use strict';
+
+/*
+ * Apps for Artists — Color Match (Staging)
+ *
+ * A complete browser-playable build of the color-mixing game using the hybrid
+ * particle engine (transient particles + persistent canvas + fluid velocity
+ * field). Pulls together everything we tuned in apps/web-demo into a single
+ * self-contained HTML file with the actual game loop: random target color,
+ * pigment palette, real-time recipe prediction, ΔE2000-based scoring.
+ *
+ * Architecture:
+ *   - 6-pigment palette (subset of @afa/paint-data)
+ *   - Velocity field: Stam stable fluids (without vorticity for calmer paint)
+ *   - Particle pool: 512×512 = 262,144 slots, ring-buffer-managed
+ *   - Persistent paint canvas: K*T accumulated every frame, never auto-cleared
+ *   - Display: Beer-Lambert resolve (R = exp(-K * scale)), thickness-based α
+ *   - Recipe tracker: CPU-side, mirrors what's been deposited
+ *   - Scorer: subtractive geometric-mean mixer + ΔE2000 against target Lab
+ */
+
+// ─── Palette ────────────────────────────────────────────────────────────────
+// Full 12-pigment set from @afa/paint-data, organized as warm/cool/neutral
+// pairs the way the mobile App.tsx lays them out (a deliberate teaching
+// structure — same hue family in two biases lets the player feel the
+// "same-bias mixes saturate, opposite-bias mixes mute" rule).
+const PALETTE = [
+  // Cool row
+  { id: 'PY175',  name: 'Benzimidazolone Yellow Light',  hex: '#FAEC1F' },
+  { id: 'PG7',    name: 'Phthalo Green (Blue Shade)',    hex: '#004C3B' },
+  { id: 'PB15:3', name: 'Phthalo Blue (Green Shade)',    hex: '#0E2B60' },
+  { id: 'PR122',  name: 'Quinacridone Magenta',          hex: '#A0234A' },
+  // Warm row
+  { id: 'PY154',  name: 'Benzimidazolone Yellow Medium', hex: '#FBC916' },
+  { id: 'PG36',   name: 'Phthalo Green (Yellow Shade)',  hex: '#2B6E37' },
+  { id: 'PB15:0', name: 'Phthalo Blue (Red Shade)',      hex: '#0F1B45' },
+  { id: 'PR112',  name: 'Naphthol Red Light',            hex: '#D63B2C' },
+  // Neutral row
+  { id: 'PBr7',   name: 'Raw Umber',                     hex: '#6B4423' },
+  { id: 'PW6:1',  name: 'Titan Buff',                    hex: '#E0D6BC' },
+  { id: 'PBk7',   name: 'Carbon Black',                  hex: '#0D0D0D' },
+  { id: 'PW6',    name: 'Titanium White',                hex: '#F8F8F4' },
+];
+
+// ─── Color math: sRGB ↔ linear ↔ XYZ ↔ Lab ─────────────────────────────────
+function hexToRgb255(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return { r: (n>>16)&255, g: (n>>8)&255, b: n&255 };
+}
+function srgbToLinear(c) { return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+function linearToSrgb(c) { return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1/2.4) - 0.055; }
+function hexToLinearRgb(hex) {
+  const r = hexToRgb255(hex);
+  return { r: srgbToLinear(r.r/255), g: srgbToLinear(r.g/255), b: srgbToLinear(r.b/255) };
+}
+function linearRgbToHex(rgb) {
+  const tx = c => {
+    const e = Math.max(0, Math.min(1, c));
+    return Math.round(linearToSrgb(e) * 255).toString(16).padStart(2, '0');
+  };
+  return ('#' + tx(rgb.r) + tx(rgb.g) + tx(rgb.b)).toUpperCase();
+}
+function linearRgbToXyz(rgb) {
+  return {
+    x: 0.4124564 * rgb.r + 0.3575761 * rgb.g + 0.1804375 * rgb.b,
+    y: 0.2126729 * rgb.r + 0.7151522 * rgb.g + 0.0721750 * rgb.b,
+    z: 0.0193339 * rgb.r + 0.1191920 * rgb.g + 0.9503041 * rgb.b,
+  };
+}
+function xyzToLab(xyz) {
+  const Xn = 0.95047, Yn = 1.00000, Zn = 1.08883;
+  const f = t => t > 0.008856 ? Math.pow(t, 1/3) : 7.787 * t + 16/116;
+  const fx = f(xyz.x / Xn), fy = f(xyz.y / Yn), fz = f(xyz.z / Zn);
+  return { L: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) };
+}
+function hexToLab(hex) { return xyzToLab(linearRgbToXyz(hexToLinearRgb(hex))); }
+
+// CIEDE2000 (Sharma/Wu/Dalal 2005). kL=kC=kH=1.
+function deltaE2000(a, b) {
+  const RAD = Math.PI/180, DEG = 180/Math.PI;
+  const L1 = a.L, a1 = a.a, b1 = a.b;
+  const L2 = b.L, a2 = b.a, b2 = b.b;
+  const C1 = Math.hypot(a1, b1), C2 = Math.hypot(a2, b2);
+  const Cbar = (C1 + C2) / 2;
+  const Cbar7 = Math.pow(Cbar, 7);
+  const G = 0.5 * (1 - Math.sqrt(Cbar7 / (Cbar7 + Math.pow(25, 7))));
+  const a1p = (1 + G) * a1, a2p = (1 + G) * a2;
+  const C1p = Math.hypot(a1p, b1), C2p = Math.hypot(a2p, b2);
+  const normHue = h => h < 0 ? h + 360 : h;
+  const h1p = normHue(Math.atan2(b1, a1p) * DEG);
+  const h2p = normHue(Math.atan2(b2, a2p) * DEG);
+  const dLp = L2 - L1, dCp = C2p - C1p;
+  let dhp = 0;
+  if (C1p * C2p !== 0) {
+    const diff = h2p - h1p;
+    if (Math.abs(diff) <= 180) dhp = diff;
+    else if (diff > 180) dhp = diff - 360;
+    else dhp = diff + 360;
+  }
+  const dHp = 2 * Math.sqrt(C1p * C2p) * Math.sin((dhp/2) * RAD);
+  const Lbarp = (L1 + L2) / 2, Cbarp = (C1p + C2p) / 2;
+  let hbarp = h1p + h2p;
+  if (C1p * C2p !== 0) {
+    if (Math.abs(h1p - h2p) <= 180) hbarp = (h1p + h2p) / 2;
+    else if (h1p + h2p < 360) hbarp = (h1p + h2p + 360) / 2;
+    else hbarp = (h1p + h2p - 360) / 2;
+  }
+  const T = 1 - 0.17*Math.cos((hbarp-30)*RAD) + 0.24*Math.cos(2*hbarp*RAD)
+              + 0.32*Math.cos((3*hbarp+6)*RAD) - 0.20*Math.cos((4*hbarp-63)*RAD);
+  const dTheta = 30 * Math.exp(-Math.pow((hbarp - 275)/25, 2));
+  const Cbarp7 = Math.pow(Cbarp, 7);
+  const Rc = 2 * Math.sqrt(Cbarp7 / (Cbarp7 + Math.pow(25, 7)));
+  const Sl = 1 + (0.015 * Math.pow(Lbarp - 50, 2)) / Math.sqrt(20 + Math.pow(Lbarp - 50, 2));
+  const Sc = 1 + 0.045 * Cbarp;
+  const Sh = 1 + 0.015 * Cbarp * T;
+  const Rt = -Math.sin(2 * dTheta * RAD) * Rc;
+  return Math.sqrt(
+    Math.pow(dLp/Sl, 2) + Math.pow(dCp/Sc, 2) + Math.pow(dHp/Sh, 2)
+    + Rt * (dCp/Sc) * (dHp/Sh)
+  );
+}
+function scoreFromDeltaE(de) {
+  // 0..100 mapping: ΔE=0 → 100, ΔE≈5 → ~82, ΔE≈25 → ~37
+  return 100 * Math.exp(-de / 25);
+}
+
+// ─── Subtractive mixer (weighted geometric mean of linear RGB) ─────────────
+// Same family as @afa/color-engine's SubtractiveMixer. Treats each pigment's
+// linear RGB as its absorption-floor identity. Multi-pigment mixes converge
+// toward dark-near-black for complement pairs and stay saturated for
+// neighboring-hue pairs. Floors each channel at EPS=0.005 to avoid log(0).
+function subtractiveMix(recipe) {
+  let totalWeight = 0, logR = 0, logG = 0, logB = 0;
+  const EPS = 0.005;
+  for (const [pigId, count] of recipe) {
+    if (count <= 0) continue;
+    const pigment = PALETTE.find(p => p.id === pigId);
+    if (!pigment) continue;
+    const lin = hexToLinearRgb(pigment.hex);
+    logR += Math.log(Math.max(EPS, lin.r)) * count;
+    logG += Math.log(Math.max(EPS, lin.g)) * count;
+    logB += Math.log(Math.max(EPS, lin.b)) * count;
+    totalWeight += count;
+  }
+  if (totalWeight === 0) return null;
+  return {
+    r: Math.exp(logR / totalWeight),
+    g: Math.exp(logG / totalWeight),
+    b: Math.exp(logB / totalWeight),
+  };
+}
+
+// ─── Target generation ────────────────────────────────────────────────────
+// Pick a random 2-3 pigment recipe at random ratios, compute the resulting
+// mix, use it as the target color. Always achievable (we just mixed it).
+function generateTarget() {
+  const n = 2 + Math.floor(Math.random() * 2);
+  const shuffled = [...PALETTE].sort(() => Math.random() - 0.5);
+  const recipe = new Map();
+  for (let i = 0; i < n; i++) {
+    const grams = 1 + Math.floor(Math.random() * 4);
+    recipe.set(shuffled[i].id, grams);
+  }
+  const mix = subtractiveMix(recipe);
+  const hex = linearRgbToHex(mix);
+  // For the target NAME we just list the pigments at coarse percents.
+  const total = Array.from(recipe.values()).reduce((s, v) => s + v, 0);
+  const parts = Array.from(recipe.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([id, c]) => `${id} ${Math.round(100 * c / total)}%`)
+    .join(' · ');
+  return { hex, recipe, parts };
+}
+
+// ─── Game state ─────────────────────────────────────────────────────────────
+let currentTarget = generateTarget();
+const userRecipe = new Map(); // pigmentId → splat count
+let selectedPigmentIdx = 0;
+let TOOL = 'brush'; // 'brush' | 'knife'
+
+// ─── WebGL bootstrap ────────────────────────────────────────────────────────
+const paintCanvas = document.getElementById('paint-canvas');
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+function resizeCanvas() {
+  const rect = paintCanvas.getBoundingClientRect();
+  paintCanvas.width  = Math.max(1, Math.floor(rect.width  * dpr));
+  paintCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+}
+resizeCanvas();
+
+const glParams = { alpha: true, depth: false, stencil: false, antialias: false, preserveDrawingBuffer: false };
+const gl = paintCanvas.getContext('webgl2', glParams);
+if (!gl) {
+  document.getElementById('diag').textContent = 'WebGL2 unavailable — this build needs RGBA16F render targets';
+  throw new Error('WebGL2 required');
+}
+gl.getExtension('EXT_color_buffer_float');
+const supportLinearFiltering = !!gl.getExtension('OES_texture_float_linear');
+const halfFloatTexType = gl.HALF_FLOAT;
+
+function getSupportedFormat(internalFormat, format, type) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, 4, 4, 0, format, type, null);
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
+    ? { internalFormat, format } : null;
+}
+const formatRGBA = getSupportedFormat(gl.RGBA16F, gl.RGBA, halfFloatTexType);
+const formatRG   = getSupportedFormat(gl.RG16F,   gl.RG,   halfFloatTexType) || formatRGBA;
+const formatR    = getSupportedFormat(gl.R16F,    gl.RED,  halfFloatTexType) || formatRGBA;
+if (!formatRGBA) {
+  document.getElementById('diag').textContent = 'half-float color buffers unsupported';
+  throw new Error('half-float required');
+}
+
+// ─── Shaders ───────────────────────────────────────────────────────────────
+const SHADERS = {
+  baseVertex: `
+    precision highp float;
+    attribute vec2 aPosition;
+    varying vec2 vUv;
+    varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;
+    uniform vec2 texelSize;
+    void main () {
+      vUv = aPosition * 0.5 + 0.5;
+      vL = vUv - vec2(texelSize.x, 0.0);
+      vR = vUv + vec2(texelSize.x, 0.0);
+      vT = vUv + vec2(0.0, texelSize.y);
+      vB = vUv - vec2(0.0, texelSize.y);
+      gl_Position = vec4(aPosition, 0.0, 1.0);
+    }`,
+
+  clear: `
+    precision mediump float;
+    varying highp vec2 vUv;
+    uniform sampler2D uTexture;
+    uniform float value;
+    void main () { gl_FragColor = value * texture2D(uTexture, vUv); }`,
+
+  // Velocity injection. Additive splat at the current pointer location.
+  splat: `
+    precision highp float;
+    varying vec2 vUv;
+    uniform sampler2D uTarget;
+    uniform float aspectRatio;
+    uniform vec3 color;
+    uniform vec2 point;
+    uniform float radius;
+    void main () {
+      vec2 p = vUv - point.xy;
+      p.x *= aspectRatio;
+      vec3 splat = exp(-dot(p, p) / radius) * color;
+      gl_FragColor = vec4(texture2D(uTarget, vUv).xyz + splat, 1.0);
+    }`,
+
+  // Velocity advection (semi-Lagrangian RK1).
+  advection: `
+    precision highp float;
+    varying vec2 vUv;
+    uniform sampler2D uVelocity;
+    uniform sampler2D uSource;
+    uniform vec2 texelSize;
+    uniform float dt;
+    uniform float dissipation;
+    void main () {
+      vec2 coord = vUv - dt * texture2D(uVelocity, vUv).xy * texelSize;
+      gl_FragColor = texture2D(uSource, coord) / (1.0 + dissipation * dt);
+    }`,
+
+  divergence: `
+    precision mediump float;
+    varying highp vec2 vUv;
+    varying highp vec2 vL; varying highp vec2 vR; varying highp vec2 vT; varying highp vec2 vB;
+    uniform sampler2D uVelocity;
+    void main () {
+      float L = texture2D(uVelocity, vL).x;
+      float R = texture2D(uVelocity, vR).x;
+      float T = texture2D(uVelocity, vT).y;
+      float B = texture2D(uVelocity, vB).y;
+      vec2 C = texture2D(uVelocity, vUv).xy;
+      if (vL.x < 0.0) L = -C.x;
+      if (vR.x > 1.0) R = -C.x;
+      if (vT.y > 1.0) T = -C.y;
+      if (vB.y < 0.0) B = -C.y;
+      gl_FragColor = vec4(0.5 * (R - L + T - B), 0.0, 0.0, 1.0);
+    }`,
+
+  pressure: `
+    precision mediump float;
+    varying highp vec2 vUv;
+    varying highp vec2 vL; varying highp vec2 vR; varying highp vec2 vT; varying highp vec2 vB;
+    uniform sampler2D uPressure;
+    uniform sampler2D uDivergence;
+    void main () {
+      float L = texture2D(uPressure, vL).x;
+      float R = texture2D(uPressure, vR).x;
+      float T = texture2D(uPressure, vT).x;
+      float B = texture2D(uPressure, vB).x;
+      float d = texture2D(uDivergence, vUv).x;
+      gl_FragColor = vec4((L + R + B + T - d) * 0.25, 0.0, 0.0, 1.0);
+    }`,
+
+  gradientSubtract: `
+    precision mediump float;
+    varying highp vec2 vUv;
+    varying highp vec2 vL; varying highp vec2 vR; varying highp vec2 vT; varying highp vec2 vB;
+    uniform sampler2D uPressure;
+    uniform sampler2D uVelocity;
+    void main () {
+      float L = texture2D(uPressure, vL).x;
+      float R = texture2D(uPressure, vR).x;
+      float T = texture2D(uPressure, vT).x;
+      float B = texture2D(uPressure, vB).x;
+      vec2 v = texture2D(uVelocity, vUv).xy;
+      v -= vec2(R - L, T - B);
+      gl_FragColor = vec4(v, 0.0, 1.0);
+    }`,
+
+  // ─── Particle pipeline ─────────────────────────────────────────────────
+  particleVertex: `
+    precision highp float;
+    attribute vec2 aPosition;
+    varying vec2 vUv;
+    void main () {
+      vUv = aPosition * 0.5 + 0.5;
+      gl_Position = vec4(aPosition, 0.0, 1.0);
+    }`,
+
+  // stateA: (posX, posY, age, pigmentID). RK2 advection by velocity field.
+  particleAdvectA: `
+    precision highp float;
+    varying vec2 vUv;
+    uniform sampler2D uStateA;
+    uniform sampler2D uVelocity;
+    uniform vec2 uVelocityTexelSize;
+    uniform float uDt;
+    uniform float uVelocityGain;
+    void main () {
+      vec4 a = texture2D(uStateA, vUv);
+      vec2 pos = a.xy;
+      vec2 v0 = texture2D(uVelocity, pos).xy * uVelocityGain;
+      vec2 mid = pos + 0.5 * uDt * v0 * uVelocityTexelSize;
+      vec2 v1 = texture2D(uVelocity, clamp(mid, 0.0, 1.0)).xy * uVelocityGain;
+      vec2 newPos = clamp(pos + uDt * v1 * uVelocityTexelSize, 0.0, 1.0);
+      gl_FragColor = vec4(newPos, a.z + uDt, a.w);
+    }`,
+
+  // stateB: (velX, velY, mass, seed). Mass decays exponentially.
+  particleAdvectB: `
+    precision highp float;
+    varying vec2 vUv;
+    uniform sampler2D uStateA;
+    uniform sampler2D uStateB;
+    uniform sampler2D uVelocity;
+    uniform float uDt;
+    uniform float uMassDecay;
+    void main () {
+      vec4 a = texture2D(uStateA, vUv);
+      vec4 b = texture2D(uStateB, vUv);
+      vec2 newVel = texture2D(uVelocity, a.xy).xy;
+      float newMass = b.z * exp(-uMassDecay * uDt);
+      gl_FragColor = vec4(newVel, newMass, b.w);
+    }`,
+
+  // Deposit vertex shader: each draw is one particle as a POINT primitive.
+  // Looks up state by slot index → UV in the state texture.
+  particleDepositVS: `
+    precision highp float;
+    attribute float aSlot;
+    uniform sampler2D uStateA;
+    uniform sampler2D uStateB;
+    uniform float uStateDim;
+    uniform float uSpritePx;
+    uniform float uDeadThreshold;
+    varying float vPigmentID;
+    varying float vMass;
+    void main () {
+      float row = floor(aSlot / uStateDim);
+      float col = aSlot - row * uStateDim;
+      vec2 stateUv = vec2((col + 0.5) / uStateDim, (row + 0.5) / uStateDim);
+      vec4 a = texture2D(uStateA, stateUv);
+      vec4 b = texture2D(uStateB, stateUv);
+      vPigmentID = a.w;
+      vMass = b.z;
+      if (b.z < uDeadThreshold) {
+        gl_Position = vec4(0.0, 0.0, 0.0, 0.0);
+        gl_PointSize = 0.0;
+        return;
+      }
+      gl_Position = vec4(a.xy * 2.0 - 1.0, 0.0, 1.0);
+      gl_PointSize = clamp(uSpritePx * sqrt(b.z), 1.0, 64.0);
+    }`,
+
+  // Deposit fragment shader: write (K * w, w) additively where K is the
+  // pigment absorption from a 1D LUT and w = mass * kernel.
+  particleDepositFS: `
+    precision highp float;
+    uniform sampler2D uAbsorptionLUT;
+    varying float vPigmentID;
+    varying float vMass;
+    void main () {
+      vec2 c = gl_PointCoord - vec2(0.5);
+      float r2 = dot(c, c) * 4.0;
+      float kernel = exp(-r2 * 0.5);
+      if (kernel < 0.01) discard;
+      float u = (vPigmentID + 0.5) / 64.0;
+      vec3 K = texture2D(uAbsorptionLUT, vec2(u, 0.5)).rgb;
+      float w = vMass * kernel;
+      gl_FragColor = vec4(K * w, w);
+    }`,
+
+  // Beer-Lambert resolve. dep.rgb = sum(K * w_i), dep.a = sum(w_i).
+  // K_avg = dep.rgb / dep.a; reflectance R = exp(-K_avg * scale); thickness-
+  // based alpha = 1 - exp(-T * opacityK). Sheen via Sobel on the thickness
+  // channel.
+  display: `
+    precision highp float;
+    varying vec2 vUv;
+    varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;
+    uniform sampler2D uTexture;
+    uniform vec2 texelSize;
+    uniform float uShading;
+    uniform float uSheen;
+    uniform float uAbsorbScale;
+    uniform float uOpacityK;
+    vec3 linearToSrgb (vec3 c) {
+      vec3 cutoff = step(vec3(0.0031308), c);
+      vec3 lo = c * 12.92;
+      vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0/2.4)) - 0.055;
+      return mix(lo, hi, cutoff);
+    }
+    void main () {
+      vec4 dep = texture2D(uTexture, vUv);
+      if (dep.a < 1e-4) { gl_FragColor = vec4(0.0); return; }
+      float T = dep.a;
+      vec3 K = dep.rgb / T;
+      vec3 R = exp(-K * uAbsorbScale);
+      float a = 1.0 - exp(-T * uOpacityK);
+
+      float lT = texture2D(uTexture, vL).a;
+      float rT = texture2D(uTexture, vR).a;
+      float tT = texture2D(uTexture, vT).a;
+      float bT = texture2D(uTexture, vB).a;
+      vec3 n = normalize(vec3(rT - lT, tT - bT, length(texelSize)));
+      float diffuse = clamp(dot(n, vec3(0.0,0.0,1.0)) + 0.7, 0.7, 1.0);
+      vec3 col = R * mix(1.0, diffuse, uShading);
+
+      vec3 lightDir = normalize(vec3(0.4, -0.4, 1.0));
+      vec3 hVec = normalize(lightDir + vec3(0.0,0.0,1.0));
+      float spec = pow(max(dot(n, hVec), 0.0), 60.0);
+      col += vec3(spec) * uSheen * a;
+
+      gl_FragColor = vec4(linearToSrgb(col), a);
+    }`,
+};
+
+// ─── GL helpers ─────────────────────────────────────────────────────────────
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    console.error('shader compile error:', gl.getShaderInfoLog(s), '\n', src);
+    throw new Error('shader compile error');
+  }
+  return s;
+}
+function program(vs, fs, attribLocations = null) {
+  const p = gl.createProgram();
+  gl.attachShader(p, vs); gl.attachShader(p, fs);
+  if (attribLocations) for (const k in attribLocations) gl.bindAttribLocation(p, attribLocations[k], k);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    console.error('program link error:', gl.getProgramInfoLog(p));
+    throw new Error('program link error');
+  }
+  const uniforms = {};
+  const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) {
+    const info = gl.getActiveUniform(p, i);
+    uniforms[info.name] = gl.getUniformLocation(p, info.name);
+  }
+  return { program: p, uniforms, bind: () => gl.useProgram(p) };
+}
+
+const vs            = compile(gl.VERTEX_SHADER,   SHADERS.baseVertex);
+const particleVS    = compile(gl.VERTEX_SHADER,   SHADERS.particleVertex);
+const clearP        = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.clear));
+const splatP        = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.splat));
+const advectP       = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.advection));
+const divP          = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.divergence));
+const pressP        = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.pressure));
+const gradP         = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.gradientSubtract));
+const displayP      = program(vs, compile(gl.FRAGMENT_SHADER, SHADERS.display));
+const advectAP      = program(particleVS, compile(gl.FRAGMENT_SHADER, SHADERS.particleAdvectA));
+const advectBP      = program(particleVS, compile(gl.FRAGMENT_SHADER, SHADERS.particleAdvectB));
+const depositVS     = compile(gl.VERTEX_SHADER,   SHADERS.particleDepositVS);
+const depositFS     = compile(gl.FRAGMENT_SHADER, SHADERS.particleDepositFS);
+const depositP      = program(depositVS, depositFS, { aSlot: 1 });
+
+// Full-screen quad VBO at attribute 0.
+const quadVbo = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, -1,1, 1,1, 1,-1]), gl.STATIC_DRAW);
+const quadIbo = gl.createBuffer();
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, quadIbo);
+gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0,1,2, 0,2,3]), gl.STATIC_DRAW);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+gl.enableVertexAttribArray(0);
+
+function blit(target, clear=false) {
+  if (target == null) {
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  } else {
+    gl.viewport(0, 0, target.width, target.height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+  }
+  if (clear) {
+    gl.clearColor(0,0,0,1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+  gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+}
+
+function createFBO(w, h, internalFormat, format, type, filter) {
+  const tex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, w, h, 0, format, type, null);
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.viewport(0, 0, w, h);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  return {
+    texture: tex, fbo, width: w, height: h,
+    texelSizeX: 1/w, texelSizeY: 1/h,
+    attach(unit) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      return unit;
+    }
+  };
+}
+function createDoubleFBO(w, h, internalFormat, format, type, filter) {
+  let a = createFBO(w, h, internalFormat, format, type, filter);
+  let b = createFBO(w, h, internalFormat, format, type, filter);
+  return {
+    width: w, height: h, texelSizeX: 1/w, texelSizeY: 1/h,
+    get read() { return a; }, get write() { return b; },
+    swap() { const t = a; a = b; b = t; },
+  };
+}
+
+// ─── Sim + particle config ──────────────────────────────────────────────────
+const CFG = {
+  SIM_RES: 256,                 // velocity field resolution (per axis)
+  PAINT_RES: 1024,              // persistent paint canvas resolution
+  VELOCITY_DISSIPATION: 5.2,
+  PRESSURE: 0.8,
+  PRESSURE_ITERATIONS: 20,
+  SPLAT_RADIUS: 0.20,           // visible blob radius
+  SPLAT_FORCE: 4600,            // velocity push per splat
+  SPLAT_INTENSITY: 1.6,         // per-particle initial mass — "loaded brush"
+  IDLE_FREEZE_MS: 200,
+  MAX_PARTICLES: 262144,        // 512²
+  STATE_DIM: 512,
+  PARTICLES_PER_SPLAT: 256,     // thick bristles — lots of pigment per tap
+  SEG_PARTICLES_PER_SUB: 72,    // dense per-sub-sample emission along a stroke
+  MASS_DECAY: 1.0,              // longer effective lifetime → more total deposit
+  SPRITE_PX: 6,
+  ABSORB_SCALE: 1.0,
+  OPACITY_K: 1.5,
+  PARTICLE_VELOCITY_GAIN: 0.15,
+  // Knife-smear: how strongly the velocity field drags the persistent paint
+  // canvas during knife strokes. Set to 0 to disable canvas advection entirely
+  // (knife still pushes particles, just won't smear deposited paint).
+  KNIFE_SMEAR_GAIN: 1.0,
+  SHADING: 1.0,
+  SHEEN: 0.18,
+};
+
+function getResolution(res) {
+  let ar = gl.drawingBufferWidth / gl.drawingBufferHeight;
+  if (ar < 1) ar = 1/ar;
+  const min = Math.round(res);
+  const max = Math.round(res * ar);
+  return gl.drawingBufferWidth > gl.drawingBufferHeight ? { w: max, h: min } : { w: min, h: max };
+}
+let simRes = getResolution(CFG.SIM_RES);
+let paintRes = getResolution(CFG.PAINT_RES);
+
+const filtering = supportLinearFiltering ? gl.LINEAR : gl.NEAREST;
+let velocity   = createDoubleFBO(simRes.w, simRes.h, formatRG.internalFormat,   formatRG.format,   halfFloatTexType, filtering);
+let divergence = createFBO      (simRes.w, simRes.h, formatR.internalFormat,    formatR.format,    halfFloatTexType, gl.NEAREST);
+let pressure   = createDoubleFBO(simRes.w, simRes.h, formatR.internalFormat,    formatR.format,    halfFloatTexType, gl.NEAREST);
+// Particle state textures (NEAREST — each texel is a discrete particle slot).
+let stateA = createDoubleFBO(CFG.STATE_DIM, CFG.STATE_DIM, formatRGBA.internalFormat, formatRGBA.format, halfFloatTexType, gl.NEAREST);
+let stateB = createDoubleFBO(CFG.STATE_DIM, CFG.STATE_DIM, formatRGBA.internalFormat, formatRGBA.format, halfFloatTexType, gl.NEAREST);
+// PERSISTENT paint canvas — accumulates K*T over particle lifetimes; never auto-cleared.
+let paint  = createDoubleFBO(paintRes.w, paintRes.h, formatRGBA.internalFormat, formatRGBA.format, halfFloatTexType, filtering);
+
+// Per-particle slot index buffer for the deposit pass.
+const slotVbo = gl.createBuffer();
+{
+  const slots = new Float32Array(CFG.MAX_PARTICLES);
+  for (let i = 0; i < CFG.MAX_PARTICLES; i++) slots[i] = i;
+  gl.bindBuffer(gl.ARRAY_BUFFER, slotVbo);
+  gl.bufferData(gl.ARRAY_BUFFER, slots, gl.STATIC_DRAW);
+}
+gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+// ─── Pigment registry + absorption LUT ─────────────────────────────────────
+// One half-float texel per pigment holds its (K_r, K_g, K_b) absorption.
+// K = -log(max(linear, EPS)) so at unit thickness, exp(-K) = pigment masstone.
+const MAX_PIGMENTS = 64;
+const PIGMENT_EPS = 0.01;
+const absorptionArray = new Float32Array(MAX_PIGMENTS * 3);
+const pigmentIdByPaintId = {};
+let pigmentCount = 0;
+PALETTE.forEach(p => {
+  const lin = hexToLinearRgb(p.hex);
+  const id = pigmentCount++;
+  absorptionArray[id*3]   = -Math.log(Math.max(PIGMENT_EPS, lin.r));
+  absorptionArray[id*3+1] = -Math.log(Math.max(PIGMENT_EPS, lin.g));
+  absorptionArray[id*3+2] = -Math.log(Math.max(PIGMENT_EPS, lin.b));
+  pigmentIdByPaintId[p.id] = id;
+});
+const absorptionLUT = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, absorptionLUT);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+gl.texImage2D(gl.TEXTURE_2D, 0, formatRGBA.internalFormat, MAX_PIGMENTS, 1, 0, formatRGBA.format, halfFloatTexType, null);
+
+// Encode FLOAT → HALF_FLOAT for portable texSubImage upload (some browsers
+// refuse FLOAT data into RGBA16F textures even though the spec allows it).
+const _f32 = new Float32Array(1);
+const _u32 = new Uint32Array(_f32.buffer);
+function f32ToF16(val) {
+  if (val === 0) return 0;
+  _f32[0] = val;
+  const x = _u32[0];
+  const sign = (x >>> 16) & 0x8000;
+  const exp = ((x >>> 23) & 0xff) - 127 + 15;
+  if (exp <= 0) return sign;
+  if (exp >= 31) return sign | 0x7c00;
+  return sign | (exp << 10) | ((x >>> 13) & 0x3ff);
+}
+function uploadAbsorptionLUT() {
+  const half = new Uint16Array(MAX_PIGMENTS * 4);
+  for (let i = 0; i < MAX_PIGMENTS; i++) {
+    half[i*4    ] = f32ToF16(absorptionArray[i*3    ]);
+    half[i*4 + 1] = f32ToF16(absorptionArray[i*3 + 1]);
+    half[i*4 + 2] = f32ToF16(absorptionArray[i*3 + 2]);
+    half[i*4 + 3] = 0;
+  }
+  gl.bindTexture(gl.TEXTURE_2D, absorptionLUT);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, MAX_PIGMENTS, 1, gl.RGBA, halfFloatTexType, half);
+}
+uploadAbsorptionLUT();
+
+// ─── Particle ring buffer (CPU side) ────────────────────────────────────────
+let particleHead = 0;
+const queueA = []; // flat [posX, posY, age=0, pigmentID, ...]
+const queueB = []; // flat [velX=0, velY=0, mass, seed, ...]
+const _halfScratch = new Uint16Array(CFG.STATE_DIM * 4);
+
+function emitParticle(posX, posY, pigmentId, mass) {
+  const cap = Math.floor(CFG.MAX_PARTICLES / 4);
+  if (queueA.length / 4 >= cap) return;
+  queueA.push(posX, posY, 0, pigmentId);
+  queueB.push(0, 0, mass, Math.random());
+}
+
+function emitParticlesDisk(x, y, pigmentId, count, dirX, dirY) {
+  const baseR = Math.sqrt(CFG.SPLAT_RADIUS / 100);
+  const dirLen = Math.hypot(dirX, dirY);
+  const useDir = dirLen > 1e-6;
+  // Brush vs knife: knife squashes along motion, stretches perpendicular.
+  const aniso = useDir && TOOL === 'knife' ? 1 : 0;
+  const halfAlong  = baseR / Math.sqrt(1 + 2 * aniso);
+  const halfAcross = baseR / Math.sqrt(1 - 0.4 * aniso);
+  const ux = useDir ? dirX / dirLen : 1;
+  const uy = useDir ? dirY / dirLen : 0;
+  const ar = gl.drawingBufferWidth / gl.drawingBufferHeight;
+  const flippedY = 1 - y;
+  for (let i = 0; i < count; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(Math.random());
+    const u = Math.cos(theta) * r, v = Math.sin(theta) * r;
+    const a = u * halfAlong, b = v * halfAcross;
+    const offX = a * ux + b * (-uy);
+    const offY = a * uy + b * ux;
+    const px = Math.max(0, Math.min(1, x + offX / ar));
+    const py = Math.max(0, Math.min(1, flippedY + offY));
+    emitParticle(px, py, pigmentId, CFG.SPLAT_INTENSITY);
+  }
+}
+
+function uploadRange(tex, data, dataOffsetParticles, startSlot, count) {
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  let written = 0, cursor = startSlot;
+  const W = CFG.STATE_DIM;
+  while (written < count) {
+    const row = Math.floor(cursor / W);
+    const col = cursor - row * W;
+    const remainInRow = W - col;
+    const thisRow = Math.min(count - written, remainInRow);
+    const srcStart = (dataOffsetParticles + written) * 4;
+    const scratch = thisRow * 4 <= _halfScratch.length ? _halfScratch : new Uint16Array(thisRow * 4);
+    for (let i = 0; i < thisRow * 4; i++) scratch[i] = f32ToF16(data[srcStart + i]);
+    const slice = scratch.subarray(0, thisRow * 4);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, col, row, thisRow, 1, gl.RGBA, halfFloatTexType, slice);
+    written += thisRow;
+    cursor += thisRow;
+  }
+}
+
+function flushEmissionQueue() {
+  const count = queueA.length / 4;
+  if (count === 0) return;
+  const dataA = new Float32Array(queueA);
+  const dataB = new Float32Array(queueB);
+  const N = CFG.MAX_PARTICLES;
+  const tail = N - particleHead;
+  if (count <= tail) {
+    uploadRange(stateA.read.texture, dataA, 0, particleHead, count);
+    uploadRange(stateB.read.texture, dataB, 0, particleHead, count);
+  } else {
+    uploadRange(stateA.read.texture, dataA, 0, particleHead, tail);
+    uploadRange(stateB.read.texture, dataB, 0, particleHead, tail);
+    uploadRange(stateA.read.texture, dataA, tail, 0, count - tail);
+    uploadRange(stateB.read.texture, dataB, tail, 0, count - tail);
+  }
+  particleHead = (particleHead + count) % N;
+  queueA.length = 0;
+  queueB.length = 0;
+}
+
+function advectParticles(dt) {
+  gl.disable(gl.BLEND);
+  // stateA: positions + age
+  advectAP.bind();
+  gl.uniform1i(advectAP.uniforms.uStateA, stateA.read.attach(0));
+  gl.uniform1i(advectAP.uniforms.uVelocity, velocity.read.attach(1));
+  gl.uniform2f(advectAP.uniforms.uVelocityTexelSize, velocity.texelSizeX, velocity.texelSizeY);
+  gl.uniform1f(advectAP.uniforms.uDt, dt);
+  gl.uniform1f(advectAP.uniforms.uVelocityGain, CFG.PARTICLE_VELOCITY_GAIN);
+  blit(stateA.write); stateA.swap();
+  // stateB: mass decay + velocity snapshot
+  advectBP.bind();
+  gl.uniform1i(advectBP.uniforms.uStateA, stateA.read.attach(0));
+  gl.uniform1i(advectBP.uniforms.uStateB, stateB.read.attach(1));
+  gl.uniform1i(advectBP.uniforms.uVelocity, velocity.read.attach(2));
+  gl.uniform1f(advectBP.uniforms.uDt, dt);
+  gl.uniform1f(advectBP.uniforms.uMassDecay, CFG.MASS_DECAY);
+  blit(stateB.write); stateB.swap();
+}
+
+function depositParticles() {
+  // No clear — persistent canvas. Additive blend in place.
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE);
+
+  depositP.bind();
+  gl.bindBuffer(gl.ARRAY_BUFFER, slotVbo);
+  gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(1);
+
+  gl.uniform1i(depositP.uniforms.uStateA, stateA.read.attach(0));
+  gl.uniform1i(depositP.uniforms.uStateB, stateB.read.attach(1));
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, absorptionLUT);
+  gl.uniform1i(depositP.uniforms.uAbsorptionLUT, 2);
+  gl.uniform1f(depositP.uniforms.uStateDim, CFG.STATE_DIM);
+  gl.uniform1f(depositP.uniforms.uSpritePx, CFG.SPRITE_PX);
+  gl.uniform1f(depositP.uniforms.uDeadThreshold, 0.01);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, paint.read.fbo);
+  gl.viewport(0, 0, paint.read.width, paint.read.height);
+  gl.drawArrays(gl.POINTS, 0, CFG.MAX_PARTICLES);
+
+  gl.disableVertexAttribArray(1);
+  gl.disable(gl.BLEND);
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+}
+
+function clearAllPaint() {
+  // Wipe velocity, particle masses, and the persistent canvas.
+  clearP.bind();
+  gl.uniform1f(clearP.uniforms.value, 0);
+  gl.uniform1i(clearP.uniforms.uTexture, velocity.read.attach(0));
+  blit(velocity.write); velocity.swap();
+
+  const zeros = new Uint16Array(CFG.MAX_PARTICLES * 4);
+  gl.bindTexture(gl.TEXTURE_2D, stateB.read.texture);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, CFG.STATE_DIM, CFG.STATE_DIM, gl.RGBA, halfFloatTexType, zeros);
+  gl.bindTexture(gl.TEXTURE_2D, stateB.write.texture);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, CFG.STATE_DIM, CFG.STATE_DIM, gl.RGBA, halfFloatTexType, zeros);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, paint.read.fbo);
+  gl.viewport(0, 0, paint.read.width, paint.read.height);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, paint.write.fbo);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+
+  particleHead = 0;
+  queueA.length = 0; queueB.length = 0;
+  userRecipe.clear();
+}
+
+function correctRadius(r) {
+  const ar = gl.drawingBufferWidth / gl.drawingBufferHeight;
+  return ar > 1 ? r * ar : r;
+}
+
+function splatVelocity(x, y, dx, dy) {
+  splatP.bind();
+  gl.uniform1i(splatP.uniforms.uTarget, velocity.read.attach(0));
+  gl.uniform1f(splatP.uniforms.aspectRatio, gl.drawingBufferWidth / gl.drawingBufferHeight);
+  gl.uniform2f(splatP.uniforms.point, x, 1 - y);
+  gl.uniform3f(splatP.uniforms.color, dx * CFG.SPLAT_FORCE, -dy * CFG.SPLAT_FORCE, 0);
+  gl.uniform1f(splatP.uniforms.radius, correctRadius(CFG.SPLAT_RADIUS / 100));
+  blit(velocity.write); velocity.swap();
+}
+
+function splatPoint(x, y, pigmentId, dirX, dirY) {
+  splatVelocity(x, y, 0, 0);
+  if (TOOL === 'brush') {
+    emitParticlesDisk(x, y, pigmentId, CFG.PARTICLES_PER_SPLAT, dirX, dirY);
+    addToRecipe(PALETTE[selectedPigmentIdx].id, 1);
+  }
+}
+
+function splatSegment(prevX, prevY, x, y, pigmentId) {
+  const dx = x - prevX, dy = y - prevY;
+  const dist = Math.hypot(dx, dy);
+  const dirX = dist > 1e-6 ? dx/dist : 0;
+  const dirY = dist > 1e-6 ? dy/dist : 0;
+  const count = Math.min(32, Math.max(1, Math.ceil(dist / 0.005)));
+  for (let i = 0; i < count; i++) {
+    const t = (i + 1) / count;
+    splatVelocity(prevX + dx*t, prevY + dy*t, dx, dy);
+    if (TOOL === 'brush') {
+      emitParticlesDisk(prevX + dx*t, prevY + dy*t, pigmentId, CFG.SEG_PARTICLES_PER_SUB, dirX, dirY);
+    }
+  }
+  if (TOOL === 'brush') addToRecipe(PALETTE[selectedPigmentIdx].id, count);
+}
+
+// ─── Frame loop ─────────────────────────────────────────────────────────────
+function step(dt) {
+  gl.disable(gl.BLEND);
+
+  // 1. divergence
+  divP.bind();
+  gl.uniform2f(divP.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+  gl.uniform1i(divP.uniforms.uVelocity, velocity.read.attach(0));
+  blit(divergence);
+
+  // 2. clear pressure (partial decay)
+  clearP.bind();
+  gl.uniform1i(clearP.uniforms.uTexture, pressure.read.attach(0));
+  gl.uniform1f(clearP.uniforms.value, CFG.PRESSURE);
+  blit(pressure.write); pressure.swap();
+
+  // 3. Jacobi pressure iterations
+  pressP.bind();
+  gl.uniform2f(pressP.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+  gl.uniform1i(pressP.uniforms.uDivergence, divergence.attach(0));
+  for (let i = 0; i < CFG.PRESSURE_ITERATIONS; i++) {
+    gl.uniform1i(pressP.uniforms.uPressure, pressure.read.attach(1));
+    blit(pressure.write); pressure.swap();
+  }
+
+  // 4. gradient subtract
+  gradP.bind();
+  gl.uniform2f(gradP.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+  gl.uniform1i(gradP.uniforms.uPressure, pressure.read.attach(0));
+  gl.uniform1i(gradP.uniforms.uVelocity, velocity.read.attach(1));
+  blit(velocity.write); velocity.swap();
+
+  // 5. velocity self-advection
+  advectP.bind();
+  gl.uniform2f(advectP.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+  const velTex = velocity.read.attach(0);
+  gl.uniform1i(advectP.uniforms.uVelocity, velTex);
+  gl.uniform1i(advectP.uniforms.uSource, velTex);
+  gl.uniform1f(advectP.uniforms.dt, dt);
+  gl.uniform1f(advectP.uniforms.dissipation, CFG.VELOCITY_DISSIPATION);
+  blit(velocity.write); velocity.swap();
+
+  // 6. flush emission queue, advect particles, deposit into persistent canvas
+  flushEmissionQueue();
+  advectParticles(dt);
+  depositParticles();
+
+  // 7. Knife smear — advect the persistent paint canvas by the velocity field
+  // ONLY while the knife is the active tool. Brush strokes leave the canvas
+  // alone (so the "pushing erases" issue from canvas-advection-during-brush
+  // stays gone). The knife user explicitly opts into the smear: pushing
+  // through deposited paint drags it along the stroke and mixes neighboring
+  // colors as the fluid field stirs them together.
+  if (TOOL === 'knife' && CFG.KNIFE_SMEAR_GAIN > 0) {
+    advectP.bind();
+    gl.uniform2f(advectP.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+    gl.uniform1i(advectP.uniforms.uVelocity, velocity.read.attach(0));
+    gl.uniform1i(advectP.uniforms.uSource, paint.read.attach(1));
+    gl.uniform1f(advectP.uniforms.dt, dt * CFG.KNIFE_SMEAR_GAIN);
+    gl.uniform1f(advectP.uniforms.dissipation, 0.0); // pure motion, no fade
+    blit(paint.write); paint.swap();
+  }
+}
+
+function render() {
+  gl.disable(gl.BLEND);
+  displayP.bind();
+  gl.uniform2f(displayP.uniforms.texelSize, paint.read.texelSizeX, paint.read.texelSizeY);
+  gl.uniform1f(displayP.uniforms.uShading, CFG.SHADING);
+  gl.uniform1f(displayP.uniforms.uSheen, CFG.SHEEN);
+  gl.uniform1f(displayP.uniforms.uAbsorbScale, CFG.ABSORB_SCALE);
+  gl.uniform1f(displayP.uniforms.uOpacityK, CFG.OPACITY_K);
+  gl.uniform1i(displayP.uniforms.uTexture, paint.read.attach(0));
+  blit(null);
+}
+
+// ─── Pointer input ──────────────────────────────────────────────────────────
+let prevX = 0, prevY = 0, hasPrev = false;
+let lastInputTime = 0;
+function ptr(e) {
+  const rect = paintCanvas.getBoundingClientRect();
+  return { x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height };
+}
+paintCanvas.addEventListener('pointerdown', e => {
+  paintCanvas.setPointerCapture(e.pointerId);
+  const p = ptr(e);
+  prevX = p.x; prevY = p.y; hasPrev = true;
+  lastInputTime = performance.now();
+  const pigId = pigmentIdByPaintId[PALETTE[selectedPigmentIdx].id];
+  splatPoint(p.x, p.y, pigId, 0, 0);
+  document.getElementById('canvas-hint').classList.add('hidden');
+});
+paintCanvas.addEventListener('pointermove', e => {
+  if (e.buttons === 0 && e.pointerType !== 'touch') return;
+  if (!hasPrev) return;
+  const p = ptr(e);
+  const pigId = pigmentIdByPaintId[PALETTE[selectedPigmentIdx].id];
+  splatSegment(prevX, prevY, p.x, p.y, pigId);
+  prevX = p.x; prevY = p.y;
+  lastInputTime = performance.now();
+});
+paintCanvas.addEventListener('pointerup', () => {
+  hasPrev = false;
+  // Zero velocity so paint stops dead the instant you lift.
+  clearP.bind();
+  gl.uniform1f(clearP.uniforms.value, 0);
+  gl.uniform1i(clearP.uniforms.uTexture, velocity.read.attach(0));
+  blit(velocity.write); velocity.swap();
+});
+paintCanvas.addEventListener('pointercancel', () => { hasPrev = false; });
+
+// ─── Recipe tracker + score ─────────────────────────────────────────────────
+function addToRecipe(pigmentId, count) {
+  userRecipe.set(pigmentId, (userRecipe.get(pigmentId) || 0) + count);
+  updateRecipeUI();
+  updateScoreUI();
+}
+
+function updateRecipeUI() {
+  const swatch = document.getElementById('recipe-swatch');
+  const hexEl = document.getElementById('recipe-hex');
+  const partsEl = document.getElementById('recipe-parts');
+  if (userRecipe.size === 0) {
+    swatch.style.background = 'transparent';
+    hexEl.textContent = 'no paint yet';
+    partsEl.textContent = 'your predicted mix will appear here';
+    return;
+  }
+  const mix = subtractiveMix(userRecipe);
+  const hex = linearRgbToHex(mix);
+  swatch.style.background = hex;
+  hexEl.textContent = hex;
+  const total = Array.from(userRecipe.values()).reduce((s, v) => s + v, 0);
+  const parts = Array.from(userRecipe.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([id, c]) => `${id} ${Math.round(100 * c / total)}%`)
+    .join(' · ');
+  partsEl.textContent = parts;
+}
+
+function updateScoreUI() {
+  const scoreEl = document.getElementById('score-value');
+  const deltaEl = document.getElementById('delta-e');
+  if (userRecipe.size === 0) {
+    scoreEl.textContent = '—';
+    deltaEl.textContent = 'paint to score';
+    return;
+  }
+  const mix = subtractiveMix(userRecipe);
+  const mixLab = xyzToLab(linearRgbToXyz(mix));
+  const targetLab = hexToLab(currentTarget.hex);
+  const de = deltaE2000(targetLab, mixLab);
+  const sc = scoreFromDeltaE(de);
+  scoreEl.textContent = sc.toFixed(0);
+  deltaEl.textContent = `ΔE ${de.toFixed(1)}`;
+}
+
+function setTarget(target) {
+  currentTarget = target;
+  document.getElementById('target-stroke').style.background = target.hex;
+  document.getElementById('target-name').textContent = target.parts;
+  updateScoreUI();
+}
+setTarget(currentTarget);
+
+// ─── Palette UI ─────────────────────────────────────────────────────────────
+const paletteEl = document.getElementById('palette');
+PALETTE.forEach((p, i) => {
+  const el = document.createElement('div');
+  el.className = 'swatch' + (i === selectedPigmentIdx ? ' selected' : '');
+  el.style.background = p.hex;
+  el.title = p.name;
+  el.addEventListener('pointerdown', ev => {
+    ev.stopPropagation();
+    selectedPigmentIdx = i;
+    TOOL = 'brush';
+    document.querySelectorAll('.swatch').forEach((n, j) => n.classList.toggle('selected', j === i));
+    document.getElementById('tool-knife').classList.remove('selected');
+  });
+  paletteEl.appendChild(el);
+});
+// Knife tool tucked to the right of the palette (matches the mobile design).
+const knifeBtn = document.createElement('button');
+knifeBtn.id = 'tool-knife';
+knifeBtn.className = 'tool-circle';
+knifeBtn.title = 'palette knife — push paint without depositing';
+knifeBtn.innerHTML = `<svg width="18" height="24" viewBox="-12 -34 24 50" aria-hidden="true">
+  <path d="M 0 -32 C 9 -16 11 -3 7 7 C 4 13 -3 13 -6 7 C -10 -3 -8 -16 0 -32 Z"
+        fill="#B6BAC2" stroke="#5C6068" stroke-width="1.5" /></svg>`;
+knifeBtn.addEventListener('pointerdown', ev => {
+  ev.stopPropagation();
+  TOOL = 'knife';
+  knifeBtn.classList.add('selected');
+  document.querySelectorAll('.swatch').forEach(n => n.classList.remove('selected'));
+});
+paletteEl.appendChild(knifeBtn);
+
+// ─── Action buttons ─────────────────────────────────────────────────────────
+document.getElementById('new-target-btn').addEventListener('click', () => {
+  setTarget(generateTarget());
+  clearAllPaint();
+  updateRecipeUI();
+  updateScoreUI();
+  document.getElementById('canvas-hint').classList.remove('hidden');
+});
+document.getElementById('clear-btn').addEventListener('click', () => {
+  clearAllPaint();
+  updateRecipeUI();
+  updateScoreUI();
+  document.getElementById('canvas-hint').classList.remove('hidden');
+});
+
+// ─── Diagnostics + frame loop ───────────────────────────────────────────────
+const diagEl = document.getElementById('diag');
+let lastTime = performance.now();
+let fpsFrames = 0, fpsAccum = 0;
+function frame() {
+  const now = performance.now();
+  let dt = (now - lastTime) / 1000;
+  dt = Math.min(dt, 1/60);
+  lastTime = now;
+
+  const idle = !hasPrev && (now - lastInputTime) > CFG.IDLE_FREEZE_MS;
+  if (!idle) step(dt);
+  render();
+
+  fpsFrames++;
+  fpsAccum += dt;
+  if (fpsAccum >= 0.5) {
+    diagEl.textContent = `${Math.round(fpsFrames / fpsAccum)} fps · ${PALETTE[selectedPigmentIdx].name}`;
+    fpsFrames = 0; fpsAccum = 0;
+  }
+  requestAnimationFrame(frame);
+}
+
+// Resize handling
+let resizeRaf = null;
+window.addEventListener('resize', () => {
+  if (resizeRaf) cancelAnimationFrame(resizeRaf);
+  resizeRaf = requestAnimationFrame(() => {
+    resizeRaf = null;
+    resizeCanvas();
+    // Note: we don't resize the velocity/paint FBOs here — they keep their
+    // initial resolution. The visible canvas just maps to whatever fits.
+  });
+});
+
+updateRecipeUI();
+updateScoreUI();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

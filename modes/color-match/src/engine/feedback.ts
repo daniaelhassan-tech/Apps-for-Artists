@@ -26,7 +26,7 @@
  *   - "Deepen", "overshot", "enrich" never appear
  */
 
-import { hexToLab } from '@afa/color-engine';
+import { hexToLab, type MixInput } from '@afa/color-engine';
 
 export type FeedbackTier = 'zen' | 'praise' | 'polish' | 'direct' | 'instructive';
 export type FeedbackAxis = 'value' | 'hue' | 'tone';
@@ -88,12 +88,23 @@ function skillTierFor(mixesCompleted: number): SkillTier {
 type Axis =
   | { kind: 'value-lighter'; mag: number } // mix too dark → tell player to lighten
   | { kind: 'value-darker'; mag: number } // mix too light → tell player to darken
-  | { kind: 'hue-warmer'; mag: number } // mix needs more yellow
-  | { kind: 'hue-cooler'; mag: number } // mix needs more blue
-  | { kind: 'hue-redder'; mag: number }
-  | { kind: 'hue-greener'; mag: number }
+  | { kind: 'hue-warmer'; mag: number } // mix needs more yellow (target is yellow-leaning)
+  | { kind: 'hue-cooler'; mag: number } // mix needs more blue (target is blue-leaning)
+  | { kind: 'hue-less-warm'; mag: number } // mix is too yellow on a yellow target → ease back
+  | { kind: 'hue-less-cool'; mag: number } // mix is too blue on a blue target → ease back
+  | { kind: 'hue-redder'; mag: number } // target is red-leaning, mix needs more red
+  | { kind: 'hue-greener'; mag: number } // target is green-leaning, mix needs more green
+  | { kind: 'hue-less-red'; mag: number } // mix is too red on a red target → ease back
+  | { kind: 'hue-less-green'; mag: number } // mix is too green on a green target → ease back
   | { kind: 'tone-muted'; mag: number } // mix over-saturated → mute it
   | { kind: 'tone-saturated'; mag: number }; // mix too gray → saturate
+
+// Above this |Lab a or b|, the target is solidly inside one hue hemisphere
+// (e.g. a > 15 means a clearly red target). When the mix overshoots IN THAT
+// SAME hemisphere — too-red mix on a red target — the painterly advice is
+// "ease back the red," not "add green" (which would dirty the rose). We
+// only flip to "add the complement" when the target is on the OTHER side.
+const HUE_HEMISPHERE_THRESHOLD = 15;
 
 function findMoves(targetHex: string, mixedHex: string, tier: SkillTier): Axis[] {
   const t = hexToLab(targetHex);
@@ -124,18 +135,44 @@ function findMoves(targetHex: string, mixedHex: string, tier: SkillTier): Axis[]
     );
   }
   if (Math.abs(db) > HUE_AXIS_THRESHOLD) {
-    moves.push(
-      db > 0
-        ? { kind: 'hue-warmer', mag: Math.abs(db) }
-        : { kind: 'hue-cooler', mag: Math.abs(db) },
-    );
+    // db > 0 → target is warmer/yellower than mix → push mix toward yellow.
+    //   But if the target is itself solidly blue (b < -15), advising "more
+    //   yellow" is misleading; the mix is overcooled — say "less blue."
+    // db < 0 → target is cooler/bluer than mix → push toward blue. Symmetric:
+    //   on a solidly warm target, the mix is over-yellow — say "less yellow."
+    const mag = Math.abs(db);
+    if (db > 0) {
+      moves.push(
+        t.b < -HUE_HEMISPHERE_THRESHOLD
+          ? { kind: 'hue-less-cool', mag }
+          : { kind: 'hue-warmer', mag },
+      );
+    } else {
+      moves.push(
+        t.b > HUE_HEMISPHERE_THRESHOLD
+          ? { kind: 'hue-less-warm', mag }
+          : { kind: 'hue-cooler', mag },
+      );
+    }
   }
   if (Math.abs(da) > HUE_AXIS_THRESHOLD) {
-    moves.push(
-      da > 0
-        ? { kind: 'hue-redder', mag: Math.abs(da) }
-        : { kind: 'hue-greener', mag: Math.abs(da) },
-    );
+    // Same hemisphere logic on the red/green axis. The bug this guards
+    // against: a warm-rose target (a ≈ 35) with a mix even redder than
+    // that should say "ease back the red," not "a touch more green."
+    const mag = Math.abs(da);
+    if (da > 0) {
+      moves.push(
+        t.a < -HUE_HEMISPHERE_THRESHOLD
+          ? { kind: 'hue-less-green', mag }
+          : { kind: 'hue-redder', mag },
+      );
+    } else {
+      moves.push(
+        t.a > HUE_HEMISPHERE_THRESHOLD
+          ? { kind: 'hue-less-red', mag }
+          : { kind: 'hue-greener', mag },
+      );
+    }
   }
   // tone-saturated ("pull back the white") is available to all tiers
   // because over-tinting is the single most common beginner mistake and
@@ -168,49 +205,32 @@ function axisOf(kind: Axis['kind']): FeedbackAxis {
 // names a pigment family; Advanced explains the WHY (so the player
 // learns why one pigment darkens differently than another).
 
-const POLISH_COPY: Record<Axis['kind'], Record<SkillTier, string>> = {
-  'value-lighter': {
-    beginner: 'Just a touch lighter.',
-    intermediate: 'A breath lighter — try a hint of yellow or white.',
-    advanced: 'A breath of Titanium White (or a whisper of yellow on warm hues).',
-  },
-  'value-darker': {
-    beginner: 'Just a touch darker.',
-    intermediate: 'A breath darker — burnt umber or blue.',
-    advanced: 'A whisper of Burnt Umber to darken without cooling.',
-  },
-  'hue-warmer': {
-    beginner: 'A touch warmer.',
-    intermediate: 'Slightly more yellow.',
-    advanced: 'A breath of Yellow Medium — leans warm and clean.',
-  },
-  'hue-cooler': {
-    beginner: 'A touch cooler.',
-    intermediate: 'Slightly more blue.',
-    advanced: 'A breath of Phthalo Blue (Green Shade) to cool without going purple.',
-  },
-  'hue-redder': {
-    beginner: 'A touch more red.',
-    intermediate: 'Slightly more red.',
-    advanced: 'A breath of Naphthol Red — warm and clean.',
-  },
-  'hue-greener': {
-    beginner: 'A touch more green.',
-    intermediate: 'Slightly more green.',
-    advanced: 'A whisper of Phthalo Green to pull cool.',
-  },
-  'tone-muted': {
-    // Hidden at beginner — but provide a fallback for safety
-    beginner: 'Gentler.',
-    intermediate: 'A touch more muted — gentle.',
-    advanced: 'A whisper of the complement (green for red, orange for blue) will mute it.',
-  },
-  'tone-saturated': {
-    beginner: 'Pull back the white.',
-    intermediate: 'More saturated — pull the white out.',
-    advanced: 'Pull the white out — milky reads as too blue.',
-  },
+// Polish-tier copy is intentionally simple for now: pure directional words
+// (warmer / cooler / lighter / deeper / richer / gentler) with no pigment
+// naming. Naming a canonical pigment per axis was misleading — value isn't
+// just "white vs umber" (yellow brightens, blue darkens; raising chroma can
+// be less white OR less black depending on value), and the palette has
+// multiple reds/blues/yellows/greens so recommending a specific one without
+// knowing the player's mix and target context misguides as often as it
+// helps. A smarter tip engine that reasons across axes can come later.
+const DIRECTION: Record<Axis['kind'], string> = {
+  'value-lighter': 'Lighter',
+  'value-darker': 'Deeper',
+  'hue-warmer': 'Warmer',
+  'hue-cooler': 'Cooler',
+  'hue-redder': 'Warmer',
+  'hue-greener': 'Cooler',
+  'hue-less-red': 'Cooler',
+  'hue-less-green': 'Warmer',
+  'hue-less-warm': 'Cooler',
+  'hue-less-cool': 'Warmer',
+  'tone-saturated': 'Richer',
+  'tone-muted': 'Gentler',
 };
+
+function polishText(kind: Axis['kind']): string {
+  return `${DIRECTION[kind]}.`;
+}
 
 const DIRECT_COPY: Record<Axis['kind'], Record<SkillTier, string>> = {
   'value-lighter': {
@@ -242,6 +262,26 @@ const DIRECT_COPY: Record<Axis['kind'], Record<SkillTier, string>> = {
     beginner: 'More green.',
     intermediate: 'More green.',
     advanced: 'Phthalo Green pulls toward green and cools.',
+  },
+  'hue-less-red': {
+    beginner: 'Less red.',
+    intermediate: 'Pull the red back.',
+    advanced: 'Pull the red back — overshot.',
+  },
+  'hue-less-green': {
+    beginner: 'Less green.',
+    intermediate: 'Pull the green back.',
+    advanced: 'Pull the green back — overshot.',
+  },
+  'hue-less-warm': {
+    beginner: 'Less yellow.',
+    intermediate: 'Pull the yellow back.',
+    advanced: 'Pull the yellow back — overshot warm.',
+  },
+  'hue-less-cool': {
+    beginner: 'Less blue.',
+    intermediate: 'Pull the blue back.',
+    advanced: 'Pull the blue back — overshot cool.',
   },
   'tone-muted': {
     beginner: 'Muted — gentle.',
@@ -286,6 +326,26 @@ const INSTRUCTIVE_COPY: Record<Axis['kind'], Record<SkillTier, string>> = {
     intermediate: 'Yours is more red. The opposite is green.',
     advanced: 'Yours is more red. The opposite of red is green — Phthalo Green.',
   },
+  'hue-less-red': {
+    beginner: 'Red first — yours has too much. Pull it back.',
+    intermediate: 'Yours has overshot into red. Pull the red back.',
+    advanced: 'Overshot in red — the target is rosy, not crimson. Less red.',
+  },
+  'hue-less-green': {
+    beginner: 'Green first — yours has too much. Pull it back.',
+    intermediate: 'Yours has overshot into green. Pull the green back.',
+    advanced: 'Overshot in green — the target is muted, not pure green. Less green.',
+  },
+  'hue-less-warm': {
+    beginner: 'Warmth first — yours is too yellow. Pull it back.',
+    intermediate: 'Yours has overshot warm. Pull the yellow back.',
+    advanced: 'Overshot warm — the target is yellowy, not pure yellow. Less yellow.',
+  },
+  'hue-less-cool': {
+    beginner: 'Cool first — yours is too blue. Pull it back.',
+    intermediate: 'Yours has overshot cool. Pull the blue back.',
+    advanced: 'Overshot cool — the target is bluey, not pure blue. Less blue.',
+  },
   'tone-muted': {
     beginner: 'Yours is too saturated. Gentler.',
     intermediate: 'Over-saturated. A touch of the complement will mute it.',
@@ -303,6 +363,14 @@ const INSTRUCTIVE_COPY: Record<Axis['kind'], Record<SkillTier, string>> = {
 export interface FeedbackOptions {
   readonly mixesCompleted: number;
   readonly lastZenIndex: number | null;
+  /**
+   * The pigment grams currently in the user's mix. Polish-tier copy uses
+   * this to name the actual pigment being asked to pull back (e.g.
+   * "less Naphthol Red Light" rather than the ambiguous "less red").
+   * Optional for backwards compatibility — old callers fall back to
+   * canonical palette pigments per axis.
+   */
+  readonly mixInputs?: ReadonlyArray<MixInput>;
 }
 
 export function feedbackFor(
@@ -317,15 +385,28 @@ export function feedbackFor(
   // but the player at 88 can still see real gaps in their mix — that range
   // deserves an actionable polish hint. Praise now starts at 90, and zen
   // ("Right on.", "Perfect.") starts at 95 instead of 94 so the top band
-  // genuinely reads as near-perfection.
+  // genuinely reads as near-perfection. 90–94 still earns a polish tip
+  // appended after the praise line so the player gets one concrete nudge
+  // toward the zen band.
   if (score >= 95) {
     return zen(opts.lastZenIndex);
   }
-  if (score >= 90) {
-    return praise(tier);
-  }
 
   const moves = findMoves(targetHex, mixedHex, tier);
+
+  if (score >= 90) {
+    if (moves.length === 0) {
+      return praise(tier);
+    }
+    const primary = moves[0];
+    return {
+      tier: 'praise',
+      text: `${pickPraiseText(tier)} ${polishText(primary.kind)}`,
+      axis: axisOf(primary.kind),
+      zenIndex: null,
+    };
+  }
+
   if (moves.length === 0) {
     // We have moves below the score threshold but no axis exceeded the
     // delta gate — fall back to praise rather than emit empty text.
@@ -338,7 +419,7 @@ export function feedbackFor(
   if (score >= 70) {
     return {
       tier: 'polish',
-      text: POLISH_COPY[primary.kind][tier],
+      text: polishText(primary.kind),
       axis,
       zenIndex: null,
     };
@@ -371,9 +452,12 @@ function zen(lastZenIndex: number | null): Feedback {
   return { tier: 'zen', text: ZEN_STRINGS[idx]!, axis: null, zenIndex: idx };
 }
 
-function praise(tier: SkillTier): Feedback {
+function pickPraiseText(tier: SkillTier): string {
   const bank: ReadonlyArray<string> =
     tier === 'beginner' ? PRAISE_BEGINNER : [...PRAISE_BEGINNER, ...PRAISE_INTERMEDIATE_EXTRA];
-  const text = bank[Math.floor(Math.random() * bank.length)] ?? PRAISE_BEGINNER[0]!;
-  return { tier: 'praise', text, axis: null, zenIndex: null };
+  return bank[Math.floor(Math.random() * bank.length)] ?? PRAISE_BEGINNER[0]!;
+}
+
+function praise(tier: SkillTier): Feedback {
+  return { tier: 'praise', text: pickPraiseText(tier), axis: null, zenIndex: null };
 }

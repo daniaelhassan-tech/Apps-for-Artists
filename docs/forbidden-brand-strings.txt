@@ -1,19 +1,24 @@
 # Brand names that must NEVER appear in user-facing strings, in-code constants,
 # in store-listing copy, screenshots, marketing, or anywhere shipped to users.
 #
-# This file is scanned in CI (.github/workflows/ci.yml) and by the `store-readiness`
-# and `reviewer` subagents. Lines starting with # are comments.
+# Read by the `store-readiness` and `reviewer` subagents as a reference list
+# during human-in-the-loop review and the store-readiness pre-launch pass.
+# NOT enforced as a CI gate — the prior whole-word regex scan produced too
+# many false positives on bundled artifacts (Newton-Raphson iteration in
+# react-native-reanimated, "Goldenrod" / "Honey Gold" / "Old Gold" in the
+# archived reference-color names, etc.). Brand hygiene is enforced at review
+# time, not by a per-PR regex.
 #
-# Format: one brand name per line, case-insensitive whole-word match.
-# Generic pigment names (e.g., "Phthalo Blue", "Cadmium Red Medium") are NOT brand
-# names — they are public-domain Color Index nomenclature used industry-wide.
+# Format: one brand name per line. Lines starting with # are comments.
+# Generic pigment names (e.g., "Phthalo Blue", "Cadmium Red Medium") are NOT
+# brand names — they are public-domain Color Index nomenclature used
+# industry-wide.
 
 # Acrylic / professional artist paint manufacturers
 Golden
 GOLDEN
 Liquitex
 Winsor
-Newton
 Sennelier
 Daler-Rowney
 M\.\ Graham

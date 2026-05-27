@@ -21,7 +21,7 @@
 //   • $GOOGLE_SERVICE_ACCOUNT_KEY_PATH → Play API service account JSON
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -229,18 +229,36 @@ function captureLatestVersionCode() {
 
 function stageSubmit(state) {
   log('Stage 5/9 — submit to Play internal track');
-  const code = runCmd(
-    'eas',
-    [
-      'submit',
-      '--platform', 'android',
-      '--profile', 'production',
-      '--latest',
-      '--non-interactive',
-      '--key', process.env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH,
-    ],
-    MOBILE_DIR,
-  );
+  // eas-cli 19 removed `--key`. The new flow puts `serviceAccountKeyPath`
+  // inside eas.json's submit profile, but that file is committed and the
+  // key path is per-developer. We solve it by transiently writing the
+  // env-var path into eas.json for the duration of the submit, then
+  // restoring the original. The patched file is never committed.
+  const keyPath = process.env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH;
+  if (!keyPath) throw new Error('GOOGLE_SERVICE_ACCOUNT_KEY_PATH is not set');
+  const easOriginal = readFileSync(EAS_JSON, 'utf8');
+  let code;
+  try {
+    const easConfig = JSON.parse(easOriginal);
+    const submitProfile = (easConfig.submit ??= {});
+    const production = (submitProfile.production ??= {});
+    const android = (production.android ??= {});
+    android.serviceAccountKeyPath = keyPath;
+    writeFileSync(EAS_JSON, JSON.stringify(easConfig, null, 2) + '\n', 'utf8');
+    code = runCmd(
+      'eas',
+      [
+        'submit',
+        '--platform', 'android',
+        '--profile', 'production',
+        '--latest',
+        '--non-interactive',
+      ],
+      MOBILE_DIR,
+    );
+  } finally {
+    writeFileSync(EAS_JSON, easOriginal, 'utf8');
+  }
   if (code !== 0) throw new Error('eas submit failed');
   state.versionCode = captureLatestVersionCode();
   log(`  versionCode = ${state.versionCode}`);
