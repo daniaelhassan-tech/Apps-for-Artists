@@ -596,10 +596,7 @@
         <div class="greeting" id="home-greeting">Good morning.</div>
 
         <div class="home-today" id="home-today-card">
-          <div class="caption">today · <span id="home-today-date">May 22</span></div>
-          <h2 id="home-today-title">Mix this blue</h2>
-          <div class="swatch" id="home-today-swatch" style="background: #4a64a8"></div>
-          <button class="cta" id="home-today-cta" onclick="startTodaysMix()">Begin</button>
+          <!-- Built by renderHome() based on cleared/not-cleared state. -->
         </div>
 
         <div class="caption" style="margin-top: var(--space-3)">past dailies</div>
@@ -1247,21 +1244,54 @@
         const today = todaysTarget();
         const cleared = state.cleared[state.currentDate];
         const card = document.getElementById('home-today-card');
-        document.getElementById('home-today-date').textContent = formatDate(state.currentDate);
+        const dateLabel = formatDate(state.currentDate);
 
         if (cleared) {
+          // Cleared state: full artifact inline. Share button. No separate screen.
           card.classList.add('done');
-          document.getElementById('home-today-title').textContent = cleared.title;
-          document.getElementById('home-today-swatch').style.background = cleared.bestHex || rgbToHex(today.rgb);
-          document.getElementById('home-today-cta').textContent = "See today's card";
+          card.innerHTML = `
+            <div class="caption">today · ${dateLabel}</div>
+            <h2 style="margin: 4px 0 4px">${cleared.title}</h2>
+            <div class="caption" style="font-size: 10px; color: var(--ink-quiet)">${cleared.attempts} of 6 attempts</div>
+            <div class="cleared-strip" id="home-cleared-strip" style="margin-top: 10px"></div>
+            <button class="cta" style="margin-top: 12px" onclick="shareCleared()">Share today</button>
+            <button class="cta outline" style="margin-top: 6px" onclick="replayToday()">Try again</button>
+          `;
+          const strip = card.querySelector('#home-cleared-strip');
+          for (let i = 0; i < 6; i++) {
+            const slot = document.createElement('div');
+            if (cleared.attemptsList[i]) {
+              slot.classList.add('filled');
+              slot.style.background = cleared.attemptsList[i].hex;
+              if (i === cleared.best) slot.classList.add('best');
+            }
+            strip.appendChild(slot);
+          }
         } else {
+          // Not yet cleared: the daily target + Begin.
           card.classList.remove('done');
-          document.getElementById('home-today-title').textContent = 'Mix this ' + today.name.toLowerCase();
-          document.getElementById('home-today-swatch').style.background = rgbToHex(today.rgb);
-          document.getElementById('home-today-cta').textContent = 'Begin';
+          card.innerHTML = `
+            <div class="caption" style="color: rgba(241, 236, 224, 0.65)">today · ${dateLabel}</div>
+            <h2 style="color: var(--paper); margin: 4px 0 12px">Mix this ${today.name.toLowerCase()}</h2>
+            <div class="swatch" style="background: ${rgbToHex(today.rgb)}; height: 56px; border-radius: 6px; box-shadow: 0 2px 0 rgba(241, 236, 224, 0.1), 0 8px 0 -3px var(--accent-deep)"></div>
+            <button class="cta warm" style="margin-top: 12px" onclick="startTodaysMix()">Begin</button>
+          `;
         }
 
         renderCalendar('home-calendar', /* compact */ false);
+      }
+      function replayToday() {
+        // Re-open mixing screen with a fresh attempt strip. Doesn't erase the
+        // saved cleared record — you can always come back to today's card.
+        if (!state.cleared[state.currentDate]) { startTodaysMix(); return; }
+        state.currentAttempts = [];
+        state.currentMixDollops = [];
+        saveState();
+        practiceContext = null;
+        document.getElementById('mix-in-progress').style.display = '';
+        document.getElementById('mix-cleared').style.display = 'none';
+        renderMix();
+        show('screen-mix');
       }
 
       function renderCalendar(elId, fullMonth) {
@@ -1300,7 +1330,7 @@
           btn.title = iso;
           btn.onclick = () => {
             if (d === todayDate) startTodaysMix();
-            else if (cleared) toast(`${formatDate(iso)}: "${cleared.title}"`);
+            else if (cleared) showClearedView(iso);
             else if (d > todayDate) toast("That day hasn't arrived yet.");
             else toast('Skipped day. No recipe to show.');
           };
