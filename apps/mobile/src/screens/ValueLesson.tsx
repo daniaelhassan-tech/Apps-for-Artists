@@ -84,6 +84,8 @@ interface Round {
   targetHex: string;
   targetName: string;
   prompt: string;
+  /** Carder-recipe teaching aid surfaced on the target chip card. */
+  recipe: ReadonlyArray<{ pigmentId: string; grams: number }>;
 }
 
 const ROUNDS: readonly Round[] = [
@@ -96,6 +98,12 @@ const ROUNDS: readonly Round[] = [
     targetHex: '#7D7D7D',
     targetName: 'mid grey',
     prompt: 'Just white and black. Find the middle.',
+    // Carbon Black is strongly tinting — a mid-grey needs lots more
+    // white than black by weight.
+    recipe: [
+      { pigmentId: 'PW6', grams: 3 },
+      { pigmentId: 'PBk7', grams: 1 },
+    ],
   },
   {
     index: 2,
@@ -104,6 +112,11 @@ const ROUNDS: readonly Round[] = [
     targetHex: '#687284',
     targetName: 'cool blue-grey',
     prompt: 'Add Ultramarine. Keep it muted.',
+    recipe: [
+      { pigmentId: 'PW6', grams: 3 },
+      { pigmentId: 'PB15:0', grams: 1 },
+      { pigmentId: 'PBk7', grams: 1 },
+    ],
   },
   {
     index: 3,
@@ -112,6 +125,11 @@ const ROUNDS: readonly Round[] = [
     targetHex: '#3F4C66',
     targetName: 'deep slate',
     prompt: 'Same three pigments. Less white this time.',
+    recipe: [
+      { pigmentId: 'PB15:0', grams: 2 },
+      { pigmentId: 'PBk7', grams: 1 },
+      { pigmentId: 'PW6', grams: 1 },
+    ],
   },
 ];
 
@@ -131,8 +149,8 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
   const round = ROUNDS[roundIdx];
 
   const externalTarget = useMemo(
-    () => ({ hex: round.targetHex, recipe: [] as never[] }),
-    [round.targetHex],
+    () => ({ hex: round.targetHex, recipe: round.recipe }),
+    [round.targetHex, round.recipe],
   );
 
   const [state, setState] = useState<ColorMatchState>(() =>
@@ -179,7 +197,7 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
     }
     setRoundIdx(next);
     setState(
-      colorMatchStateForTarget({ hex: ROUNDS[next].targetHex, recipe: [] as never[] }, state),
+      colorMatchStateForTarget({ hex: ROUNDS[next].targetHex, recipe: ROUNDS[next].recipe }, state),
     );
   };
 
@@ -200,7 +218,7 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
     setRoundIdx(idx);
     setCurrentRoundBest(roundResults[idx]);
     setState(
-      colorMatchStateForTarget({ hex: ROUNDS[idx].targetHex, recipe: [] as never[] }, state),
+      colorMatchStateForTarget({ hex: ROUNDS[idx].targetHex, recipe: ROUNDS[idx].recipe }, state),
     );
   };
 
@@ -265,9 +283,7 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
                   <View style={styles.resultText}>
                     <Text style={styles.resultName}>{r.name.replace('Value · ', '')}</Text>
                     <Text style={styles.resultMeta}>
-                      {result
-                        ? `${Math.round(result.score)} · ΔL ${result.deltaL.toFixed(1)}`
-                        : 'skipped'}
+                      {result ? `${Math.round(result.score)}` : 'skipped'}
                     </Text>
                   </View>
                   <View style={[styles.resultTargetSwatch, { backgroundColor: r.targetHex }]} />
