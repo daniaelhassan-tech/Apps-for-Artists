@@ -1,166 +1,215 @@
 /*
- * Shell entry. Mode-agnostic — surfaces the registered modes in a small
- * selector and hosts the chosen one via game-shell's <ModeHost>. The
- * selector here is a placeholder; the real home / onboarding /
- * hamburger menu / My Studio / Settings / Studio Pass screens are
- * being built in another stream and will replace this surface.
+ * Shell entry. Composes a small RootStack (Orientation + Main) with a
+ * Drawer inside Main that surfaces the hamburger menu and every
+ * journey-level destination.
  *
- * Modes never live in this file. App.tsx iterates ALL_MODES and renders
- * the manifest fields each one declares. Adding a new mode is one line
- * in modes/index.ts, not a change here.
+ * Modes never live in this file. The mode runtime is mounted inside
+ * mode-specific wrapper screens (TodaysMix, PhotoMatch, ValueLesson)
+ * which each delegate to game-shell's <ModeHost>.
  */
 
-import { ModeHost } from '@afa/game-shell';
-import type { GameMode } from '@afa/game-shell';
+import 'react-native-gesture-handler';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createDrawerNavigator } from '@react-navigation/drawer';
 import { ALL_MODES } from '@afa/modes';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-/** Modes whose manifest.iapSku is set to this require Studio Pass. */
-const STUDIO_PASS_SKU = 'studio-pass';
+import { DrawerContent } from './src/navigation/DrawerContent';
+import { DevPanel } from './src/screens/DevPanel';
+import { Home } from './src/screens/Home';
+import { Orientation } from './src/screens/Orientation';
+import { CustomSetPicker } from './src/screens/CustomSetPicker';
+import { MyStudio } from './src/screens/MyStudio';
+import { PhotoMatch } from './src/screens/PhotoMatch';
+import { StudioPass } from './src/screens/StudioPass';
+import { SwapSet } from './src/screens/SwapSet';
+import { Placeholder } from './src/screens/Placeholder';
+import { Practice } from './src/screens/Practice';
+import { Settings } from './src/screens/Settings';
+import { TodaysMix } from './src/screens/TodaysMix';
+import { ValueLesson } from './src/screens/ValueLesson';
+import { loadJourneyState } from './src/lib/journeyState';
+import { colors } from './src/theme';
+
+type RootStackParamList = {
+  Orientation: undefined;
+  Main: undefined;
+};
+
+type DrawerParamList = {
+  Home: undefined;
+  TodaysMix: undefined;
+  Practice: undefined;
+  ValueLesson: undefined;
+  PhotoMatch: undefined;
+  MyStudio: undefined;
+  SwapSet: undefined;
+  CustomSetPicker: undefined;
+  StudioPass: undefined;
+  Settings: undefined;
+  DevPanel: undefined;
+};
+
+const RootStack = createNativeStackNavigator<RootStackParamList>();
+const Drawer = createDrawerNavigator<DrawerParamList>();
 
 export default function App() {
-  const [selected, setSelected] = useState<GameMode<unknown, unknown> | null>(null);
   if (ALL_MODES.length === 0) {
     throw new Error('No game modes registered — check modes/index.ts');
   }
 
+  const initialState = loadJourneyState();
+  const initialRoute: keyof RootStackParamList = initialState.orientationDone
+    ? 'Main'
+    : 'Orientation';
+
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
-        <SafeAreaView style={styles.root}>
-          {selected == null ? (
-            <ModeSelector modes={ALL_MODES} onPick={setSelected} />
-          ) : (
-            <View style={styles.modeContainer}>
-              <Pressable
-                style={styles.backBtn}
-                onPress={() => setSelected(null)}
-                accessibilityRole="button"
-                accessibilityLabel="Back to mode selector"
-              >
-                <Text style={styles.backBtnText}>← Modes</Text>
-              </Pressable>
-              <ModeHost mode={selected} />
-            </View>
-          )}
-        </SafeAreaView>
+        <NavigationContainer>
+          <RootStack.Navigator
+            initialRouteName={initialRoute}
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.paper },
+            }}
+          >
+            <RootStack.Screen name="Orientation">
+              {({ navigation }) => (
+                <SafeAreaView style={styles.root}>
+                  <Orientation onBegin={() => navigation.replace('Main')} />
+                </SafeAreaView>
+              )}
+            </RootStack.Screen>
+            <RootStack.Screen name="Main" component={MainDrawer} />
+          </RootStack.Navigator>
+        </NavigationContainer>
         <StatusBar style="auto" />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
 
-function ModeSelector({
-  modes,
-  onPick,
-}: {
-  modes: ReadonlyArray<GameMode<unknown, unknown>>;
-  onPick: (mode: GameMode<unknown, unknown>) => void;
-}) {
+function MainDrawer() {
   return (
-    <View style={styles.selector}>
-      <Text style={styles.selectorHeading}>Apps for Artists</Text>
-      <Text style={styles.selectorHint}>Pick a mode to start.</Text>
-      <View style={styles.modeGrid}>
-        {modes.map((mode) => {
-          const requiresStudioPass = mode.manifest.iapSku === STUDIO_PASS_SKU;
-          return (
-            <Pressable
-              key={mode.id}
-              style={styles.modeCard}
-              onPress={() => onPick(mode)}
-              accessibilityRole="button"
-              accessibilityLabel={`Open ${mode.manifest.title}`}
-            >
-              <View style={styles.modeHeaderRow}>
-                <Text style={styles.modeTitle}>{mode.manifest.title}</Text>
-                {requiresStudioPass && (
-                  <View style={styles.studioPassChip}>
-                    <Text style={styles.studioPassChipText}>Studio Pass</Text>
-                  </View>
-                )}
-              </View>
-              <Text style={styles.modeDescription}>{mode.manifest.shortDescription}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
+    <Drawer.Navigator
+      drawerContent={(props) => <DrawerContent {...props} />}
+      screenOptions={{
+        headerShown: false,
+        drawerStyle: { backgroundColor: colors.paper, width: 280 },
+        sceneStyle: { backgroundColor: colors.paper },
+      }}
+    >
+      <Drawer.Screen name="Home">
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <Home
+              onOpenDrawer={() => navigation.openDrawer()}
+              onOpenStudio={() => navigation.navigate('MyStudio')}
+              onBeginTodaysMix={() => navigation.navigate('TodaysMix')}
+              onTryAgain={() => navigation.navigate('TodaysMix')}
+              onShare={() => navigation.navigate('Home')}
+            />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="TodaysMix">
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <TodaysMix
+              onOpenDrawer={() => navigation.openDrawer()}
+              onCleared={() => navigation.navigate('Home')}
+            />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="Practice">
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <Practice
+              onOpenDrawer={() => navigation.openDrawer()}
+              onOpenValueLesson={() => navigation.navigate('ValueLesson')}
+            />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="ValueLesson" options={{ drawerItemStyle: { display: 'none' } }}>
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <ValueLesson onBack={() => navigation.navigate('Practice')} />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="PhotoMatch">
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <PhotoMatch onOpenDrawer={() => navigation.openDrawer()} />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="MyStudio">
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <MyStudio
+              onOpenDrawer={() => navigation.openDrawer()}
+              onOpenSwapSet={() => navigation.navigate('SwapSet')}
+            />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="SwapSet" options={{ drawerItemStyle: { display: 'none' } }}>
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <SwapSet
+              onOpenDrawer={() => navigation.openDrawer()}
+              onOpenCustomPicker={() => navigation.navigate('CustomSetPicker')}
+              onOpenStudioPass={() => navigation.navigate('StudioPass')}
+            />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="CustomSetPicker" options={{ drawerItemStyle: { display: 'none' } }}>
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <CustomSetPicker onBack={() => navigation.navigate('SwapSet')} />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="StudioPass">
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <StudioPass
+              onOpenDrawer={() => navigation.openDrawer()}
+              onPurchased={() => navigation.navigate('Home')}
+            />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="Settings">
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <Settings
+              onBack={() => navigation.navigate('Home')}
+              onOpenDevPanel={() => navigation.navigate('DevPanel')}
+            />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="DevPanel" options={{ drawerItemStyle: { display: 'none' } }}>
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <DevPanel onBack={() => navigation.navigate('Settings')} />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+    </Drawer.Navigator>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  modeContainer: { flex: 1 },
-  backBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    alignSelf: 'flex-start',
-    margin: 12,
-  },
-  backBtnText: {
-    fontSize: 14,
-    color: '#6C645B',
-  },
-  selector: {
-    flex: 1,
-    backgroundColor: '#FAF7F2',
-    padding: 24,
-  },
-  selectorHeading: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#1F1B17',
-    marginTop: 20,
-  },
-  selectorHint: {
-    fontSize: 14,
-    color: '#6C645B',
-    marginTop: 4,
-    marginBottom: 24,
-  },
-  modeGrid: {
-    gap: 12,
-  },
-  modeCard: {
-    backgroundColor: '#FFFFFF',
-    padding: 18,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E8E0D4',
-  },
-  modeHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 4,
-  },
-  modeTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1F1B17',
-    flex: 1,
-  },
-  studioPassChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#7B4A1F',
-  },
-  studioPassChipText: {
-    fontSize: 9,
-    color: '#7B4A1F',
-    fontWeight: '600',
-    letterSpacing: 0.4,
-  },
-  modeDescription: {
-    fontSize: 13,
-    color: '#6C645B',
-    lineHeight: 18,
-  },
+  root: { flex: 1, backgroundColor: colors.paper },
 });

@@ -7,4 +7,9 @@ export type { ColorMatchScore, ColorMatchState } from './engine';
 // ────────────────────────────────────────────────────────────────────────────
 
 export { ColorMatchScreen, type ColorMatchScreenProps } from './ColorMatchScreen';
-export { colorMatchStateForTarget, initialColorMatchState, mixInputsFromDollops } from './engine';
+export {
+  colorMatchStateForTarget,
+  initialColorMatchState,
+  mixInputsFromDollops,
+  scoreColorMatchState,
+} from './engine';
