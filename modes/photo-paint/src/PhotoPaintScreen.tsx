@@ -75,14 +75,6 @@ import { FAMOUS_PAINTINGS, STOCK_PHOTOS } from './engine/stockPhotos';
 
 // ─── Theme ──────────────────────────────────────────────────────────────────
 
-// Fixed tile dimensions for the picker rows. Phone-frame is ~412 wide;
-// chooseRoot has 22 padding each side → 368 inner. With 10px gap between
-// three tiles, each tile is (368 - 20) / 3 = 116. Pixel-sized rather than
-// percentage to dodge react-native-web's Image-intrinsic-height issue
-// (require()'d JPEGs carry their natural dimensions into the wrapper, which
-// fights aspectRatio).
-const PICKER_TILE_SIZE = 110;
-
 const T = {
   bg: '#FAF7F2',
   bgEdge: '#F1ECE3',
@@ -320,11 +312,7 @@ function ChooseScreen({
   onOpenSaved: (paintingId: string) => void;
 }) {
   return (
-    <ScrollView
-      style={styles.scrollFlex}
-      contentContainerStyle={styles.chooseRoot}
-      showsVerticalScrollIndicator={false}
-    >
+    <ScrollView contentContainerStyle={styles.chooseRoot} showsVerticalScrollIndicator={false}>
       <Text style={styles.chooseTitle}>Photo Paint</Text>
       <Text style={styles.chooseLead}>
         Turn a photo into a painter&apos;s palette. The app reads its colors, walks you through
@@ -537,17 +525,13 @@ function DeckScreen({
           onPress={onStartNew}
           style={styles.deckHeaderBtn}
           accessibilityRole="button"
-          accessibilityLabel="Back to library — start a new painting"
+          accessibilityLabel="Start a new painting"
         >
-          <Text style={styles.deckHeaderBtnText}>← Library</Text>
+          <Text style={styles.deckHeaderBtnText}>New</Text>
         </Pressable>
       </View>
 
-      <ScrollView
-        style={styles.scrollFlex}
-        contentContainerStyle={styles.deckScroll}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView contentContainerStyle={styles.deckScroll} showsVerticalScrollIndicator={false}>
         {state.photo != null && (
           <View style={styles.referenceWrap}>
             <PhotoThumb
@@ -805,11 +789,7 @@ function RewardScreen({
           </Text>
         )}
       </View>
-      <ScrollView
-        style={styles.scrollFlex}
-        contentContainerStyle={styles.rewardScroll}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView contentContainerStyle={styles.rewardScroll} showsVerticalScrollIndicator={false}>
         {photo != null && (
           <View style={styles.referenceWrap}>
             <PhotoThumb photo={photo} size={180} rounded />
@@ -1225,14 +1205,12 @@ function PhotoGridThumb({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: T.bg },
-  scrollFlex: { flex: 1 },
 
   // CHOOSE
   chooseRoot: {
     padding: 22,
     paddingTop: 28,
     paddingBottom: 40,
-    flexGrow: 1,
   },
   chooseTitle: {
     fontSize: 28,
@@ -1275,20 +1253,20 @@ const styles = StyleSheet.create({
   },
   stockRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginBottom: 26,
   },
   stockTile: {
-    width: PICKER_TILE_SIZE,
+    width: '31%',
   },
   stockThumb: {
-    width: PICKER_TILE_SIZE,
-    height: PICKER_TILE_SIZE,
+    width: '100%',
+    aspectRatio: 1,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: T.border,
     backgroundColor: T.bgEdge,
-    resizeMode: 'cover',
   },
   stockTitle: {
     fontSize: 10,
@@ -1319,21 +1297,21 @@ const styles = StyleSheet.create({
   },
   famousRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginBottom: 26,
   },
   famousTile: {
-    width: PICKER_TILE_SIZE,
+    width: '31%',
   },
   famousThumb: {
-    width: PICKER_TILE_SIZE,
-    height: PICKER_TILE_SIZE,
+    width: '100%',
+    aspectRatio: 1,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: T.border,
     backgroundColor: T.bgEdge,
     opacity: 0.78,
-    resizeMode: 'cover',
   },
   famousLockOverlay: {
     position: 'absolute',
@@ -1366,15 +1344,14 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   savedTile: {
-    width: PICKER_TILE_SIZE,
+    width: '31%',
   },
   savedThumbImg: {
-    width: PICKER_TILE_SIZE,
-    height: PICKER_TILE_SIZE,
+    width: '100%',
+    aspectRatio: 1,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: T.border,
-    resizeMode: 'cover',
   },
   savedTitle: {
     fontSize: 10,
@@ -1456,7 +1433,6 @@ const styles = StyleSheet.create({
   deckScroll: {
     padding: 18,
     paddingBottom: 32,
-    flexGrow: 1,
   },
   referenceWrap: {
     alignItems: 'center',
@@ -1774,7 +1750,6 @@ const styles = StyleSheet.create({
     padding: 22,
     paddingTop: 8,
     paddingBottom: 40,
-    flexGrow: 1,
   },
   rewardHeadline: {
     fontSize: 21,

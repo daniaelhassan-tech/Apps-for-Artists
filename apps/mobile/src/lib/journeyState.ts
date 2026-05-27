@@ -23,6 +23,10 @@ export interface JourneyState {
   cleared: Record<string, ClearedDay>;
   /** Mocked Studio Pass entitlement until RevenueCat lands. */
   hasPass: boolean;
+  /** Id of the currently-active pigment set (from PIGMENT_SETS). */
+  activeSetId: string;
+  /** Pigment ids selected in Studio Mix. Empty until the player picks. */
+  customSetPigments: readonly string[];
 }
 
 export interface ClearedDay {
@@ -39,6 +43,8 @@ export const DEFAULT_JOURNEY_STATE: JourneyState = {
   streak: 0,
   cleared: {},
   hasPass: false,
+  activeSetId: 'carder',
+  customSetPigments: [],
 };
 
 interface Envelope {

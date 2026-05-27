@@ -149,12 +149,11 @@ async function inlineToWebsiteHtml() {
         display: flex;
         flex-direction: column;
       }
-      /* The app sits inside the frame. flex:1 + min-height:0 lets nested
-         ScrollViews actually scroll (without min-height:0 the content's
-         intrinsic min-height prevents flex from constraining the box). */
+      /* The app sits inside the frame. expo-reset gave #root display:flex
+         + height:100% — keep it. Push it down past the status-bar strip. */
       .phone-frame #root {
-        flex: 1 1 0;
-        min-height: 0;
+        flex: 1;
+        height: auto !important;
         margin-top: 28px;
       }
       /* Front camera punch-hole, top center. */
