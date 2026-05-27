@@ -718,7 +718,7 @@
             <div class="cleared-title" id="cleared-title">A master's eye</div>
             <div class="cleared-meta" id="cleared-meta">May 22 · 4 of 6 attempts</div>
             <div class="cleared-strip" id="cleared-strip"></div>
-            <div style="font-family: var(--display); font-weight: 500; font-size: 11px; color: var(--ink-quiet); margin-top: var(--space-2)">your attempts · best outlined</div>
+            <div style="font-family: var(--display); font-weight: 500; font-size: 11px; color: var(--ink-quiet); margin-top: var(--space-2)">my swatches · best outlined</div>
           </div>
           <div class="mix-buttons" style="margin-top: var(--space-4)">
             <button class="cta accent" onclick="shareCleared()">Share</button>
@@ -1150,6 +1150,20 @@
         if (de < 12) return "Share anyway";
         return "Share the attempt";
       }
+      // Celebratory phrase for the *share image*, distinct from the in-game
+      // titleForDeltaE() copy. The shared image is the brag artifact;
+      // it gets warmer language than the live HUD.
+      function shareTitle(cleared) {
+        const de = cleared.deltaE;
+        if (de < 2) return 'A masterwork.';
+        if (de < 4) return "A painter's eye.";
+        if (de < 7) return 'Beautifully close.';
+        if (de < 12) return "Today's study.";
+        return "Today's practice.";
+      }
+      // Preload the palette-knife asset so the share canvas can draw it.
+      const KNIFE_IMG = new Image();
+      KNIFE_IMG.src = '../../packages/UI-assets/PaletteKnife.png';
       function hintForMix(target, mix) {
         if (!mix) return '';
         const dr = mix[0] - target[0];
@@ -1349,7 +1363,7 @@
         const streakPct = Math.min(streak / 30, 1) * 100;
         document.getElementById('home-streak-fill').style.width = streakPct + '%';
         document.getElementById('home-streak-label').textContent =
-          streak === 0 ? 'start your streak' : `${streak} day${streak === 1 ? '' : 's'}`;
+          streak === 0 ? 'start your streak' : `${streak} day streak`;
 
         document.getElementById('home-greeting').textContent = greetingForTime();
 
@@ -1364,7 +1378,7 @@
             <div class="caption">today · ${dateLabel}</div>
             <h2 style="margin: 4px 0 12px">${cleared.title}</h2>
             <div class="cleared-strip" id="home-cleared-strip"></div>
-            <div class="caption" style="font-size: 10px; margin-top: 10px; text-align: center">${cleared.attempts} of 6 attempts</div>
+            <div class="caption" style="font-size: 10px; margin-top: 10px; text-align: center">${cleared.attempts} of 6 swatches</div>
             <button class="link-action centered" style="margin-top: 6px" onclick="replayToday()"><span class="icon">↺</span> Try again</button>
             <button class="cta accent compact tilted" style="margin-top: 12px" onclick="openSharePreview()">Share your streak!</button>
           `;
@@ -1629,7 +1643,7 @@
         document.getElementById('mix-cleared').style.display = '';
         document.getElementById('cleared-title').textContent = cleared.title;
         document.getElementById('cleared-meta').textContent =
-          `${cleared.dateLabel || formatDate(dateIso)} · ${cleared.attempts} of 6 attempts`;
+          `${cleared.dateLabel || formatDate(dateIso)} · ${cleared.attempts} of 6 swatches`;
         const strip = document.getElementById('cleared-strip');
         strip.innerHTML = '';
         for (let i = 0; i < 6; i++) {
@@ -1654,6 +1668,10 @@
         if (!cleared) { toast("Mix today's color first."); return; }
         const canvas = document.getElementById('share-canvas');
         drawShareCanvas(canvas, cleared);
+        // Redraw once the knife image loads (no-op if already loaded).
+        if (!KNIFE_IMG.complete || KNIFE_IMG.naturalWidth === 0) {
+          KNIFE_IMG.addEventListener('load', () => drawShareCanvas(canvas, cleared), { once: true });
+        }
         document.getElementById('share-modal').classList.add('show');
       }
       function closeSharePreview() {
@@ -1668,73 +1686,81 @@
         const ctx = canvas.getContext('2d');
         ctx.scale(DPR, DPR);
 
-        // paper background
+        // Paper background
         ctx.fillStyle = '#f1ece0';
         ctx.fillRect(0, 0, W, H);
 
-        // subtle grain dots
-        ctx.fillStyle = 'rgba(26, 26, 24, 0.05)';
+        // Subtle paper grain
+        ctx.fillStyle = 'rgba(26, 26, 24, 0.04)';
         for (let y = 0; y < H; y += 13) {
           for (let x = 0; x < W; x += 13) {
-            ctx.beginPath(); ctx.arc(x, y, 0.7, 0, 2 * Math.PI); ctx.fill();
+            ctx.beginPath(); ctx.arc(x + (y % 17 === 0 ? 4 : 0), y, 0.7, 0, 2 * Math.PI); ctx.fill();
           }
         }
 
-        // Wordmark — small caps at top
+        /* ===== HEADER: wordmark + tagline ===== */
         ctx.fillStyle = '#1a1a18';
-        ctx.font = "700 12px Manrope, system-ui, sans-serif";
-        ctx.textAlign = 'left';
-        ctx.fillText('U L T R A M A R I N E', 32, 44);
+        ctx.font = '800 28px Manrope, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('ULTRAMARINE', W / 2, 60);
 
-        // Date — top right
-        ctx.font = "600 12px Manrope, system-ui, sans-serif";
-        ctx.fillStyle = '#8a8479';
-        ctx.textAlign = 'right';
-        ctx.fillText(formatDate(state.currentDate).toUpperCase(), W - 32, 44);
-
-        // Streak label
-        const streak = getStreakDays();
-        const streakText = `${streak} day${streak === 1 ? '' : 's'}`;
-        // Paint smear (faux — drawn with two organic shapes)
-        const smearY = 78;
-        ctx.fillStyle = 'rgba(26, 26, 24, 0.10)';
-        drawSmear(ctx, 32, smearY, W - 64, 22);
-        const fillW = Math.min((streak / 30), 1) * (W - 64);
-        if (fillW > 4) {
-          ctx.fillStyle = '#1e2d8f';
-          drawSmear(ctx, 32, smearY, fillW, 22);
-        }
-        ctx.font = "700 14px Manrope, system-ui, sans-serif";
-        ctx.fillStyle = '#1a1a18';
-        ctx.textAlign = 'right';
-        ctx.fillText(streakText + ' streak', W - 38, smearY + 16);
-
-        // Big title
-        ctx.font = "700 38px Manrope, system-ui, sans-serif";
-        ctx.fillStyle = '#1a1a18';
-        ctx.textAlign = 'left';
-        ctx.fillText(cleared.title, 32, 180);
-
-        // Subtitle
-        ctx.font = "500 14px Manrope, system-ui, sans-serif";
+        ctx.font = '500 13px Manrope, system-ui, sans-serif';
         ctx.fillStyle = '#4b4842';
-        ctx.fillText(`${cleared.attempts} of 6 attempts`, 32, 206);
+        ctx.fillText('Mix the colors painters love.', W / 2, 84);
 
-        // Target swatch (the answer) — small label
-        ctx.font = "700 11px Manrope, system-ui, sans-serif";
+        /* ===== STREAK SMEAR ===== */
+        const streak = getStreakDays();
+        const smearY = 116;
+        ctx.fillStyle = 'rgba(26, 26, 24, 0.10)';
+        drawSmear(ctx, 80, smearY, W - 160, 18);
+        if (streak > 0) {
+          const fillW = Math.min(streak / 30, 1) * (W - 160);
+          if (fillW > 8) {
+            ctx.fillStyle = '#1e2d8f';
+            drawSmear(ctx, 80, smearY, fillW, 18);
+          }
+        }
+        ctx.font = '700 12px Manrope, system-ui, sans-serif';
+        ctx.fillStyle = '#1a1a18';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${streak} day streak`, W / 2, smearY + 38);
+
+        /* ===== PALETTE KNIFE (decorative, top-right) ===== */
+        if (KNIFE_IMG.complete && KNIFE_IMG.naturalWidth > 0) {
+          ctx.save();
+          ctx.translate(W - 70, 200);
+          ctx.rotate(-0.42);
+          ctx.globalAlpha = 0.92;
+          const kw = 80, kh = 80;
+          ctx.drawImage(KNIFE_IMG, -kw / 2, -kh / 2, kw, kh);
+          ctx.restore();
+        }
+
+        /* ===== CELEBRATORY TITLE + date ===== */
+        ctx.font = '800 36px Manrope, system-ui, sans-serif';
+        ctx.fillStyle = '#1a1a18';
+        ctx.textAlign = 'left';
+        ctx.fillText(shareTitle(cleared), 60, 232);
+
+        ctx.font = '700 11px Manrope, system-ui, sans-serif';
         ctx.fillStyle = '#8a8479';
-        ctx.fillText('TARGET', 32, 240);
-        const targetRgb = todaysTarget().rgb;
-        const targetHex = rgbToHex(targetRgb);
-        roundRect(ctx, 32, 250, W - 64, 56, 6);
+        const metaLine = `TODAY · ${formatDate(state.currentDate).toUpperCase()} · ${cleared.attempts} OF 6 SWATCHES`;
+        ctx.fillText(metaLine, 60, 256);
+
+        /* ===== TARGET ===== */
+        ctx.font = '700 11px Manrope, system-ui, sans-serif';
+        ctx.fillStyle = '#8a8479';
+        ctx.fillText('TARGET', 60, 308);
+        const targetHex = rgbToHex(todaysTarget().rgb);
+        roundRect(ctx, 60, 318, W - 120, 60, 6);
         ctx.fillStyle = targetHex;
         ctx.fill();
 
-        // Attempt strip
-        ctx.font = "700 11px Manrope, system-ui, sans-serif";
+        /* ===== MY SWATCHES strip ===== */
+        ctx.font = '700 11px Manrope, system-ui, sans-serif';
         ctx.fillStyle = '#8a8479';
-        ctx.fillText('YOUR ATTEMPTS', 32, 340);
-        const stripX = 32, stripY = 350, stripW = W - 64, stripH = 60;
+        ctx.fillText('MY SWATCHES', 60, 414);
+        const stripX = 60, stripY = 424, stripW = W - 120, stripH = 64;
         const slot = (stripW - 5 * 6) / 6;
         for (let i = 0; i < 6; i++) {
           const x = stripX + i * (slot + 6);
@@ -1743,9 +1769,9 @@
             ctx.fillStyle = cleared.attemptsList[i].hex;
             ctx.fill();
             if (i === cleared.best) {
-              roundRect(ctx, x, stripY, slot, stripH, 4);
+              roundRect(ctx, x - 1, stripY - 1, slot + 2, stripH + 2, 5);
               ctx.strokeStyle = '#1a1a18';
-              ctx.lineWidth = 3;
+              ctx.lineWidth = 2.5;
               ctx.stroke();
             }
           } else {
@@ -1755,11 +1781,11 @@
           }
         }
 
-        // Footer mark
-        ctx.font = "600 11px Manrope, system-ui, sans-serif";
+        /* ===== FOOTER ===== */
+        ctx.font = '600 11px Manrope, system-ui, sans-serif';
         ctx.fillStyle = '#8a8479';
         ctx.textAlign = 'center';
-        ctx.fillText('ultramarine · mix the colors painters love', W / 2, H - 32);
+        ctx.fillText('ultramarine · one a day or your whole palette', W / 2, H - 36);
       }
       function drawSmear(ctx, x, y, w, h) {
         // A soft, slightly-irregular rounded bar — pretending to be a paint smear.
