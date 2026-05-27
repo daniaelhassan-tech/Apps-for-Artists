@@ -52,7 +52,7 @@ export function MyStudio({ onOpenDrawer, onOpenSwapSet }: MyStudioProps) {
         <Text style={styles.subheading}>since {iso.slice(0, 7)}</Text>
 
         <View style={styles.smearWrap}>
-          <StreakSmear streak={state.streak} height={28} />
+          <StreakSmear streak={state.streak} height={22} />
         </View>
 
         <SectionLabel>painted this month</SectionLabel>
@@ -129,27 +129,27 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   iconGlyph: { fontSize: 22, color: colors.ink, fontWeight: '600' },
-  scroll: { padding: space.s4, paddingBottom: space.s6 },
+  scroll: { padding: space.s4, paddingTop: space.s2, paddingBottom: space.s6 },
   heading: {
-    fontSize: type.displayL,
+    fontSize: type.displayM,
     fontWeight: '700',
     color: colors.ink,
-    letterSpacing: -0.5,
+    letterSpacing: -0.3,
   },
   subheading: {
     fontSize: type.bodyS,
     color: colors.inkQuiet,
-    marginTop: 2,
-    marginBottom: space.s5,
+    marginTop: 0,
+    marginBottom: space.s3,
   },
-  smearWrap: { marginBottom: space.s5 },
+  smearWrap: { marginBottom: space.s3 },
   sectionLabel: {
     fontSize: type.caption,
     fontWeight: '700',
     color: colors.inkQuiet,
     letterSpacing: 1,
     textTransform: 'uppercase',
-    marginTop: space.s4,
+    marginTop: space.s3,
     marginBottom: space.s2,
   },
   calendarWrap: {

@@ -49,7 +49,13 @@ export interface MonthGridCell {
   isFuture: boolean;
 }
 
-/** Build a 7-column month grid for the month containing `iso`. */
+/**
+ * Build a 7-column month grid for the month containing `iso`. Pads
+ * leading days with null cells so the 1st lands on the right weekday, and
+ * pads the trailing days so the last week is complete — without trailing
+ * pads, layouts that flow horizontally (flexWrap) collapse the last
+ * partial row, misaligning its dates with the weekday columns above.
+ */
 export function buildMonthGrid(iso: string): MonthGridCell[] {
   const cur = new Date(`${iso}T00:00:00`);
   const year = cur.getFullYear();
@@ -70,6 +76,9 @@ export function buildMonthGrid(iso: string): MonthGridCell[] {
       isToday: d === todayDate,
       isFuture: d > todayDate,
     });
+  }
+  while (cells.length % 7 !== 0) {
+    cells.push({ day: null, iso: null, isToday: false, isFuture: false });
   }
   return cells;
 }

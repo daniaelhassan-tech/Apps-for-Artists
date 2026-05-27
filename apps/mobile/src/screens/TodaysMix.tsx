@@ -10,20 +10,23 @@
  * previous day was also cleared or this is the first clear ever), then
  * navigates back to Home so the inline cleared card surfaces.
  *
- * NOTE: the Carder palette restriction the plan describes is not yet
- * enforced — ColorMatchScreen still renders its built-in 12-pigment
- * palette. Wiring it to read from the active-palette slot is a follow-up.
+ * The mix dock is the player's currently-active palette (per
+ * @afa/game-shell's activePalette slot). v2.0.3: swapping sets in
+ * SwapSet actually limits the dock the player sees here.
  */
 
+import { getActivePalette } from '@afa/game-shell';
 import {
   ColorMatchScreen,
   colorMatchStateForTarget,
   scoreColorMatchState,
   type ColorMatchState,
 } from '@afa/mode-color-match';
+import { PIGMENTS } from '@afa/paint-data';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { ScoreCard, type ScoreCardRecipePart } from '../components/ScoreCard';
 import { targetForDate } from '../data/dailyTargets';
 import { todayIso } from '../lib/date';
 import { type ClearedDay, loadJourneyState, patchJourneyState } from '../lib/journeyState';
@@ -31,6 +34,19 @@ import { colors, radius, space, type as typeTokens } from '../theme';
 
 const MAX_ATTEMPTS = 6;
 const AUTO_CLEAR_DELTAE = 4;
+
+function dollopsToRecipe(
+  dollops: ReadonlyArray<{ pigmentId: string; stamps: number }>,
+): ScoreCardRecipePart[] {
+  return dollops
+    .filter((d) => d.stamps > 0)
+    .map((d) => {
+      const p = PIGMENTS.find((x) => x.id === d.pigmentId);
+      if (p == null) return null;
+      return { name: p.name, stamps: d.stamps, hex: p.masstoneHex };
+    })
+    .filter((p): p is ScoreCardRecipePart => p != null);
+}
 
 interface TodaysMixProps {
   onOpenDrawer: () => void;
@@ -41,6 +57,7 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
   const iso = todayIso();
   const target = useMemo(() => targetForDate(iso), [iso]);
   const externalTarget = useMemo(() => ({ hex: target.hex, recipe: [] as never[] }), [target.hex]);
+  const activePaletteIds = useMemo(() => getActivePalette(), []);
 
   const journey = loadJourneyState();
   const existingCleared = journey.cleared[iso];
@@ -56,6 +73,7 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
     () => existingCleared?.bestDeltaE ?? null,
   );
   const [bestHex, setBestHex] = useState<string | null>(() => existingCleared?.bestHex ?? null);
+  const [bestRecipe, setBestRecipe] = useState<ScoreCardRecipePart[]>([]);
   const [cleared, setCleared] = useState<boolean>(() => existingCleared != null);
 
   const lastRevealedHexRef = useState<{ hex: string | null }>({ hex: null })[0];
@@ -80,6 +98,7 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
     if (isBest) {
       setBestDeltaE(nextBestDeltaE);
       setBestHex(nextBestHex);
+      setBestRecipe(dollopsToRecipe(state.dollops));
     }
 
     const shouldClear = score.deltaE <= AUTO_CLEAR_DELTAE || nextAttempts.length >= MAX_ATTEMPTS;
@@ -137,8 +156,24 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
             /* Lock-in clear is handled by the attempts-watcher effect. */
           }}
           externalTarget={externalTarget}
+          paletteSubsetIds={activePaletteIds}
+          allowNewTarget={false}
+          hideInternalScoreBadge
         />
       </View>
+      {bestHex != null && bestDeltaE != null && !cleared && (
+        <View style={styles.bestWrap}>
+          <ScoreCard
+            score={Math.max(0, 100 - bestDeltaE * 3)}
+            deltaLabel="ΔE"
+            deltaValue={bestDeltaE}
+            caption="your best"
+            mixHex={bestHex}
+            targetHex={target.hex}
+            recipe={bestRecipe}
+          />
+        </View>
+      )}
       {cleared && (
         <View style={styles.clearedBanner}>
           <Text style={styles.clearedText}>Nicely mixed.</Text>
@@ -209,6 +244,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   mixSurface: { flex: 1 },
+  bestWrap: {
+    position: 'absolute',
+    left: space.s4,
+    right: space.s4,
+    bottom: space.s4,
+  },
   clearedBanner: {
     position: 'absolute',
     left: space.s4,
