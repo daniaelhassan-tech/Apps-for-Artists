@@ -18,6 +18,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { DrawerContent } from './src/navigation/DrawerContent';
 import { DevPanel } from './src/screens/DevPanel';
 import { Home } from './src/screens/Home';
@@ -68,29 +69,31 @@ export default function App() {
     : 'Orientation';
 
   return (
-    <GestureHandlerRootView style={styles.root}>
-      <SafeAreaProvider>
-        <NavigationContainer>
-          <RootStack.Navigator
-            initialRouteName={initialRoute}
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.paper },
-            }}
-          >
-            <RootStack.Screen name="Orientation">
-              {({ navigation }) => (
-                <SafeAreaView style={styles.root}>
-                  <Orientation onBegin={() => navigation.replace('Main')} />
-                </SafeAreaView>
-              )}
-            </RootStack.Screen>
-            <RootStack.Screen name="Main" component={MainDrawer} />
-          </RootStack.Navigator>
-        </NavigationContainer>
-        <StatusBar style="auto" />
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <ErrorBoundary>
+      <GestureHandlerRootView style={styles.root}>
+        <SafeAreaProvider>
+          <NavigationContainer>
+            <RootStack.Navigator
+              initialRouteName={initialRoute}
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.paper },
+              }}
+            >
+              <RootStack.Screen name="Orientation">
+                {({ navigation }) => (
+                  <SafeAreaView style={styles.root}>
+                    <Orientation onBegin={() => navigation.replace('Main')} />
+                  </SafeAreaView>
+                )}
+              </RootStack.Screen>
+              <RootStack.Screen name="Main" component={MainDrawer} />
+            </RootStack.Navigator>
+          </NavigationContainer>
+          <StatusBar style="auto" />
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    </ErrorBoundary>
   );
 }
 

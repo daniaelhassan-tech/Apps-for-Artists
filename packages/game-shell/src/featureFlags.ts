@@ -31,7 +31,7 @@ export interface FeatureFlags {
 export const DEFAULT_FLAGS: FeatureFlags = {
   valueTuner: false,
   personalizedStudio: false,
-  photoMatch: true,
+  photoMatch: false,
   hueLesson: false,
   temperatureLesson: false,
   noBlackMode: false,
