@@ -22,6 +22,7 @@ import { DrawerContent } from './src/navigation/DrawerContent';
 import { DevPanel } from './src/screens/DevPanel';
 import { Home } from './src/screens/Home';
 import { Orientation } from './src/screens/Orientation';
+import { PhotoMatch } from './src/screens/PhotoMatch';
 import { Placeholder } from './src/screens/Placeholder';
 import { Practice } from './src/screens/Practice';
 import { Settings } from './src/screens/Settings';
@@ -140,11 +141,7 @@ function MainDrawer() {
       <Drawer.Screen name="PhotoMatch">
         {({ navigation }) => (
           <SafeAreaView style={styles.root}>
-            <Placeholder
-              title="Photo Match"
-              body="The Photo Paint mode lands in Phase 8 — registered in modes/index.ts and mounted via game-shell's ModeHost."
-              onOpenDrawer={() => navigation.openDrawer()}
-            />
+            <PhotoMatch onOpenDrawer={() => navigation.openDrawer()} />
           </SafeAreaView>
         )}
       </Drawer.Screen>
