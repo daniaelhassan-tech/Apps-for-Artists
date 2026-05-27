@@ -843,7 +843,7 @@
       <!-- =================== SCREEN: SWAP YOUR SET =================== -->
       <div class="screen" id="screen-swap">
         <div class="top-chrome">
-          <button class="x-button" onclick="back()">×</button>
+          <button class="x-button" onclick="finishSwap()">×</button>
           <div></div>
         </div>
         <h1 class="h-display">Swap your set</h1>
@@ -854,7 +854,7 @@
       <!-- =================== SCREEN: CUSTOM SET PICKER =================== -->
       <div class="screen" id="screen-custom">
         <div class="top-chrome">
-          <button class="back-arrow" onclick="show('screen-swap')">‹</button>
+          <button class="back-arrow" onclick="backToSwap()">‹</button>
           <div></div>
         </div>
         <h1 class="h-display">Studio Mix</h1>
@@ -1186,7 +1186,32 @@
 
       /* ============================================================
        * SWAP SET + CUSTOM PICKER
+       *
+       * Navigation rules:
+       * - openSwap(origin) records where the user came from (mix/studio/home)
+       *   and pushes the swap screen on the stack.
+       * - finishSwap() — called after selecting a set or "Use this mix" —
+       *   clears the stack and returns to the origin. Otherwise stack
+       *   accumulates (mix → swap → custom → swap → custom → …) and × on
+       *   swap pops you backwards instead of out.
+       * - backToSwap() — the back arrow from the custom picker. Replaces
+       *   the active screen without stacking, so subsequent navigation
+       *   stays clean.
        * ============================================================ */
+      let swapOrigin = 'screen-home';
+      function openSwap(origin) {
+        swapOrigin = origin || 'screen-home';
+        show('screen-swap');
+      }
+      function finishSwap() {
+        screenStack.length = 0;
+        show(swapOrigin);
+      }
+      function backToSwap() {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById('screen-swap').classList.add('active');
+        renderSwap();
+      }
       function renderSwap() {
         document.getElementById('swap-sub').textContent =
           state.hasPass ? 'Studio Pass active — every set unlocked' : 'sets unlock with Studio Pass · 30 days free';
@@ -1232,7 +1257,7 @@
             state.activeSetId = set.id;
             saveState();
             toast(`Switched to ${set.name}`);
-            renderSwap();
+            finishSwap();
           };
           list.appendChild(card);
         }
@@ -1280,7 +1305,7 @@
         state.activeSetId = 'studio-custom';
         saveState();
         toast('Studio Mix is now your set');
-        show('screen-swap');
+        finishSwap();
       }
       function back() {
         const prev = screenStack.pop();
@@ -1500,7 +1525,7 @@
         const plusBtn = document.createElement('button');
         plusBtn.className = 'dollop md outline';
         plusBtn.textContent = '+';
-        plusBtn.onclick = () => show('screen-swap');
+        plusBtn.onclick = () => openSwap('screen-mix');
         plusWrap.appendChild(plusBtn);
         dock.appendChild(plusWrap);
 
@@ -1826,7 +1851,7 @@
         const plus = document.createElement('button');
         plus.className = 'dollop sm outline';
         plus.textContent = '+';
-        plus.onclick = () => show('screen-swap');
+        plus.onclick = () => openSwap('screen-studio');
         pigEl.appendChild(plus);
       }
 
