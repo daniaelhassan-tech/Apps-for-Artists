@@ -3,6 +3,7 @@ export {
   COOL_PIGMENT_IDS,
   NEUTRAL_PIGMENT_IDS,
   PIGMENTS,
+  STARTER_DOCK_IDS,
   WARM_PIGMENT_IDS,
   getPigment,
   requirePigment,

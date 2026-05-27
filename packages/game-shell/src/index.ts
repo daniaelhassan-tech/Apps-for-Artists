@@ -6,3 +6,10 @@
 export type { GameMode, GameModeManifest, GameModeProps } from './GameMode';
 export { ModeHost } from './ModeHost';
 export { loadState, saveState, clearState } from './persistence';
+export type { PigmentId } from './activePalette';
+export {
+  addPigment,
+  clearActivePalette,
+  getActivePalette,
+  setActivePalette,
+} from './activePalette';

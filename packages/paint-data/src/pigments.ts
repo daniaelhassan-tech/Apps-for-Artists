@@ -151,3 +151,18 @@ export function requirePigment(id: string): Pigment {
 export const COOL_PIGMENT_IDS: readonly string[] = ['PY175', 'PG7', 'PB15:3', 'PR122'];
 export const WARM_PIGMENT_IDS: readonly string[] = ['PY154', 'PG36', 'PB15:0', 'PR112'];
 export const NEUTRAL_PIGMENT_IDS: readonly string[] = ['PBr7', 'PW6:1', 'PBk7', 'PW6'];
+
+/**
+ * The 12 pigments a new player starts with in their **active palette**. This
+ * is the canonical default — what every fresh install gets in the dock before
+ * any progression / IAP / photo-paint sessions have added more pigments.
+ *
+ * Order is the canonical reading order (cool → warm → neutral). Individual
+ * modes are free to re-sort for their own UI layouts (e.g. color-match-game
+ * arranges them as three rows with column-aligned hue families).
+ */
+export const STARTER_DOCK_IDS: readonly string[] = [
+  ...COOL_PIGMENT_IDS,
+  ...WARM_PIGMENT_IDS,
+  ...NEUTRAL_PIGMENT_IDS,
+];
