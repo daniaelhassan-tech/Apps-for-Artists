@@ -17,9 +17,39 @@ import {
   setFlagOverride,
 } from '@afa/game-shell';
 
+import { targetForDate } from '../data/dailyTargets';
 import { todayIso } from '../lib/date';
-import { clearJourneyState, loadJourneyState, patchJourneyState } from '../lib/journeyState';
+import {
+  type ClearedDay,
+  clearJourneyState,
+  loadJourneyState,
+  patchJourneyState,
+} from '../lib/journeyState';
 import { colors, radius, space, type } from '../theme';
+
+/** Build an iso string `n` days before `iso` (n > 0 → past). */
+function isoMinusDays(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00`);
+  d.setDate(d.getDate() - n);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Build a fake ClearedDay for `iso` using the curated daily target hex.
+ * The "best" mix is the target hex itself (perfect match) so the UI in
+ * Home / MyStudio renders a colored cell that looks like a real clear.
+ */
+function fakeClearedDay(iso: string): ClearedDay {
+  const target = targetForDate(iso);
+  return {
+    bestDeltaE: 0,
+    bestHex: target.hex,
+    attempts: [target.hex],
+  };
+}
 
 const FLAG_KEYS = Object.keys(DEFAULT_FLAGS) as (keyof FeatureFlags)[];
 
@@ -59,6 +89,41 @@ export function DevPanel({ onBack }: DevPanelProps) {
 
   const wipeAllJourneyState = () => {
     clearJourneyState();
+  };
+
+  /**
+   * Seed a 14-day streak ending TODAY. Fills journeyState.cleared with
+   * fake-perfect records for each of the 14 most-recent days (including
+   * today), then bumps streak to 14. Idempotent — calling twice yields
+   * the same state.
+   */
+  const seed14DayStreak = () => {
+    const today = todayIso();
+    const current = loadJourneyState();
+    const nextCleared = { ...current.cleared };
+    for (let i = 0; i < 14; i++) {
+      const day = isoMinusDays(today, i);
+      nextCleared[day] = fakeClearedDay(day);
+    }
+    patchJourneyState({ cleared: nextCleared, streak: 14 });
+  };
+
+  /**
+   * "Advance one day": add a fake-cleared record to the day after the
+   * latest cleared day already present. Used to test the streak / share
+   * artifact / cleared-card cycle without waiting for tomorrow. If no
+   * cleared days exist yet, this seeds today and sets streak to 1.
+   */
+  const advanceOneDay = () => {
+    const current = loadJourneyState();
+    const isos = Object.keys(current.cleared).sort();
+    const latest = isos[isos.length - 1] ?? isoMinusDays(todayIso(), 1);
+    const next = isoMinusDays(latest, -1);
+    const nextCleared = { ...current.cleared, [next]: fakeClearedDay(next) };
+    patchJourneyState({
+      cleared: nextCleared,
+      streak: current.streak + 1,
+    });
   };
 
   return (
@@ -122,6 +187,22 @@ export function DevPanel({ onBack }: DevPanelProps) {
           style={({ pressed }) => [styles.resetBtn, pressed && styles.pressed]}
         >
           <Text style={styles.resetBtnText}>Wipe all journey state</Text>
+        </Pressable>
+        <Pressable
+          onPress={seed14DayStreak}
+          accessibilityRole="button"
+          accessibilityLabel="Seed 14 day streak"
+          style={({ pressed }) => [styles.seedBtn, pressed && styles.pressed]}
+        >
+          <Text style={styles.seedBtnText}>Seed 14-day streak</Text>
+        </Pressable>
+        <Pressable
+          onPress={advanceOneDay}
+          accessibilityRole="button"
+          accessibilityLabel="Advance one day"
+          style={({ pressed }) => [styles.seedBtn, pressed && styles.pressed]}
+        >
+          <Text style={styles.seedBtnText}>Advance one day</Text>
         </Pressable>
       </ScrollView>
     </View>
@@ -213,5 +294,20 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     textTransform: 'uppercase',
     marginBottom: space.s2,
+  },
+  seedBtn: {
+    marginTop: space.s2,
+    padding: space.s3,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  seedBtnText: {
+    color: colors.accent,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+    fontSize: type.bodyM,
   },
 });

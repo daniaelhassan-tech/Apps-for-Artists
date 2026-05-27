@@ -25,6 +25,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { ScoreCard } from '../components/ScoreCard';
 import { targetForDate } from '../data/dailyTargets';
 import { todayIso } from '../lib/date';
 import { type ClearedDay, loadJourneyState, patchJourneyState } from '../lib/journeyState';
@@ -141,8 +142,21 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
           externalTarget={externalTarget}
           paletteSubsetIds={activePaletteIds}
           allowNewTarget={false}
+          hideInternalScoreBadge
         />
       </View>
+      {bestHex != null && bestDeltaE != null && !cleared && (
+        <View style={styles.bestWrap}>
+          <ScoreCard
+            score={Math.max(0, 100 - bestDeltaE * 5)}
+            deltaLabel="ΔE"
+            deltaValue={bestDeltaE}
+            caption="your best"
+            mixHex={bestHex}
+            targetHex={target.hex}
+          />
+        </View>
+      )}
       {cleared && (
         <View style={styles.clearedBanner}>
           <Text style={styles.clearedText}>Nicely mixed.</Text>
@@ -213,6 +227,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   mixSurface: { flex: 1 },
+  bestWrap: {
+    position: 'absolute',
+    left: space.s4,
+    right: space.s4,
+    bottom: space.s4,
+  },
   clearedBanner: {
     position: 'absolute',
     left: space.s4,

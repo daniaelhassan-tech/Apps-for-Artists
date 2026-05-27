@@ -181,6 +181,13 @@ export interface ColorMatchScreenProps extends GameModeProps<ColorMatchState, Co
    * be re-rollable) and ValueLesson (each round has a fixed curated target).
    */
   readonly allowNewTarget?: boolean;
+  /**
+   * When true, the floating score badge that appears over the canvas on
+   * reveal is suppressed. Wrappers that render their own ScoreCard
+   * (TodaysMix's running best, ValueLesson's value-only score) use this
+   * to avoid showing two scores at once.
+   */
+  readonly hideInternalScoreBadge?: boolean;
 }
 
 export function ColorMatchScreen({
@@ -189,6 +196,7 @@ export function ColorMatchScreen({
   externalTarget,
   paletteSubsetIds,
   allowNewTarget = true,
+  hideInternalScoreBadge = false,
 }: ColorMatchScreenProps) {
   const engineRef = useRef<FluidEngineHandle>(null);
   // Re-render trigger so <DebugConfigPanel> mounts with a non-null engine
@@ -642,14 +650,16 @@ export function ColorMatchScreen({
               />
             </Animated.View>
           </Animated.View>
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.scoreBadge, { opacity: scoreOpacity }]}
-          >
-            <Text style={styles.scoreNumber}>{Math.round(score.score)}</Text>
-            <Text style={styles.scoreLabel}>match · ΔE {score.deltaE.toFixed(1)}</Text>
-            {state.hint != null && <Text style={styles.hintText}>{state.hint}</Text>}
-          </Animated.View>
+          {!hideInternalScoreBadge && (
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.scoreBadge, { opacity: scoreOpacity }]}
+            >
+              <Text style={styles.scoreNumber}>{Math.round(score.score)}</Text>
+              <Text style={styles.scoreLabel}>match · ΔE {score.deltaE.toFixed(1)}</Text>
+              {state.hint != null && <Text style={styles.hintText}>{state.hint}</Text>}
+            </Animated.View>
+          )}
         </View>
 
         {/* Persistent top-bar buttons: new-color (top-left), reset (top-right).

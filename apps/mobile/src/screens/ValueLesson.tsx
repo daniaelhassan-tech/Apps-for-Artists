@@ -15,16 +15,37 @@
  * skill artifact, not a daily.
  */
 
+import { hexToLab } from '@afa/color-engine';
 import {
   ColorMatchScreen,
   colorMatchStateForTarget,
-  scoreColorMatchState,
   type ColorMatchState,
 } from '@afa/mode-color-match';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { ScoreCard } from '../components/ScoreCard';
 import { colors, radius, space, type } from '../theme';
+
+/**
+ * Value-only score: compares the L* channel of target vs mix and maps the
+ * absolute delta to a 0-100 score. Ignores hue and chroma deviation, which
+ * is what the lesson is teaching — even when Ultramarine is on the dock,
+ * the player is being graded on lightness alone.
+ *
+ *   |ΔL|=0  → 100
+ *   |ΔL|=2  → 90
+ *   |ΔL|=5  → 75
+ *   |ΔL|=10 → 50
+ *   |ΔL|=20 → 0
+ */
+function valueScore(targetHex: string, mixHex: string): { score: number; deltaL: number } {
+  const t = hexToLab(targetHex);
+  const m = hexToLab(mixHex);
+  const deltaL = Math.abs(t.L - m.L);
+  const score = Math.max(0, Math.min(100, 100 - deltaL * 5));
+  return { score, deltaL };
+}
 
 interface ValueLessonProps {
   onBack: () => void;
@@ -70,7 +91,8 @@ const ROUNDS: readonly Round[] = [
 
 interface RoundResult {
   score: number;
-  deltaE: number;
+  /** |ΔL*| in CIE Lab — value-only distance from target. */
+  deltaL: number;
   hex: string;
 }
 
@@ -102,14 +124,14 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
   // minimum-ΔE (== max-score) result they've achieved on this round.
   useEffect(() => {
     if (state.phase !== 'revealed' || state.swatchedHex == null) return;
-    const s = scoreColorMatchState(state);
+    const s = valueScore(round.targetHex, state.swatchedHex);
     setCurrentRoundBest((prev) => {
-      if (prev == null || s.deltaE < prev.deltaE) {
-        return { score: s.score, deltaE: s.deltaE, hex: state.swatchedHex! };
+      if (prev == null || s.deltaL < prev.deltaL) {
+        return { score: s.score, deltaL: s.deltaL, hex: state.swatchedHex! };
       }
       return prev;
     });
-  }, [state]);
+  }, [state, round.targetHex]);
 
   const advanceToRound = (next: number) => {
     // Lock the round's best into roundResults before advancing.
@@ -131,7 +153,10 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
   };
 
   const revealed = state.phase === 'revealed';
-  const score = revealed ? scoreColorMatchState(state) : null;
+  // The "live" score shown while the round is in progress should reflect
+  // the BEST mix this round, not the latest — otherwise re-mixing worse
+  // appears to penalize the player. currentRoundBest carries that.
+  const liveBest = revealed ? currentRoundBest : null;
 
   if (completed) {
     // Aggregate is the mean of completed rounds' scores. Rounds where the
@@ -186,7 +211,7 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
                     <Text style={styles.resultName}>{r.name.replace('Value · ', '')}</Text>
                     <Text style={styles.resultMeta}>
                       {result
-                        ? `${Math.round(result.score)} · ΔE ${result.deltaE.toFixed(1)}`
+                        ? `${Math.round(result.score)} · ΔL ${result.deltaL.toFixed(1)}`
                         : 'skipped'}
                     </Text>
                   </View>
@@ -237,15 +262,21 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
           externalTarget={externalTarget}
           paletteSubsetIds={round.paletteIds}
           allowNewTarget={false}
+          hideInternalScoreBadge
         />
       </View>
 
-      {revealed && score && (
+      {revealed && liveBest && (
         <View style={styles.scoreBar}>
-          <View>
-            <Text style={styles.scoreLabel}>match score</Text>
-            <Text style={styles.scoreNumber}>{Math.round(score.score)}</Text>
-            <Text style={styles.scoreSub}>ΔE {score.deltaE.toFixed(1)}</Text>
+          <View style={styles.scoreCardWrap}>
+            <ScoreCard
+              score={liveBest.score}
+              deltaLabel="ΔL"
+              deltaValue={liveBest.deltaL}
+              caption="your best"
+              mixHex={liveBest.hex}
+              targetHex={round.targetHex}
+            />
           </View>
           <Pressable
             onPress={() => advanceToRound(roundIdx + 1)}
@@ -306,13 +337,11 @@ const styles = StyleSheet.create({
   scoreBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
+    gap: space.s3,
     margin: space.s3,
-    padding: space.s3,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.line,
+  },
+  scoreCardWrap: {
+    flex: 1,
   },
   scoreLabel: {
     fontSize: type.caption,
