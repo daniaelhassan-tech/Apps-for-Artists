@@ -6,486 +6,505 @@
     <title>Project Manager — Apps for Artists</title>
     <style>
       :root {
-        --ink: #1a1a18;
-        --ink-soft: #4b4842;
-        --ink-quiet: #8a8479;
-        --paper: #f1ece0;
-        --paper-warm: #e5decf;
-        --accent: #1e2d8f;
-        --accent-deep: #13205f;
-        --warm: #e5311d;
-        --line: #d4cdb8;
-        --line-soft: #e2dbc8;
-        --ok: #4a7a4a;
-        --code-bg: #e8e2d2;
-        --feat: #1e2d8f;
-        --bug: #b04a4a;
-        --ux: #8a5aa0;
-        --engine: #4a7a4a;
-        --idea: #b46a3e;
+        --bg: #f5f6f8;
+        --surface: #ffffff;
+        --surface-2: #fbfcfd;
+        --border: #e6e8ec;
+        --border-soft: #eef0f3;
+        --text: #1f2328;
+        --muted: #687076;
+        --faint: #9aa0a6;
+        --accent: #3538cd;
+        --accent-soft: #eef0ff;
+        --ok: #1a7f47;
+        --ok-soft: #e7f5ec;
+        --warn: #b45309;
+        --warn-soft: #fdf3e3;
+        --feat: #3538cd;
+        --bug: #c2384a;
+        --ux: #8b3fb0;
+        --engine: #1a7f47;
+        --idea: #b45309;
       }
       * { box-sizing: border-box; }
+      html, body { margin: 0; }
       body {
-        font: 15px/1.5 "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-        margin: 0; background: var(--paper); color: var(--ink);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-size: 14px; line-height: 1.5; color: var(--text); background: var(--bg);
+        -webkit-font-smoothing: antialiased;
       }
-      header {
-        padding: 20px 28px 0; border-bottom: 1px solid var(--line); background: var(--paper-warm);
-      }
-      .titlerow { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
-      header h1 { font-size: 22px; margin: 0; font-weight: 700; }
-      header .ver { font-size: 13px; color: var(--ink-quiet); }
-      header .ver b { color: var(--accent); }
-      .snapshot { font-size: 12px; color: var(--ink-quiet); margin: 4px 0 14px; }
-      nav { display: flex; gap: 4px; margin-top: 8px; }
+      header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 18px 28px 0; }
+      .titlerow { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+      header h1 { font-size: 18px; font-weight: 650; letter-spacing: -0.01em; margin: 0; }
+      header .ver { font-size: 12px; color: var(--faint); }
+      header .ver b { color: var(--muted); font-weight: 600; }
+      nav { display: flex; gap: 2px; margin-top: 16px; }
       nav button {
-        font: inherit; font-size: 14px; font-weight: 600;
-        border: 1px solid var(--line); border-bottom: none;
-        background: var(--paper); color: var(--ink-soft);
-        padding: 9px 18px; border-radius: 8px 8px 0 0; cursor: pointer;
-        position: relative; top: 1px;
+        font: inherit; font-size: 13px; font-weight: 550; color: var(--muted);
+        background: none; border: none; border-bottom: 2px solid transparent;
+        padding: 10px 16px; cursor: pointer; display: flex; align-items: center; gap: 7px;
       }
-      nav button.active { background: var(--paper); color: var(--accent); border-color: var(--line); border-bottom: 2px solid var(--paper); font-weight: 700; }
-      nav button:hover:not(.active) { background: var(--line-soft); }
-      main { max-width: 1100px; margin: 0 auto; padding: 28px; }
+      nav button:hover { color: var(--text); }
+      nav button.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 650; }
+      nav .badge { font-size: 11px; font-weight: 600; background: var(--border-soft); color: var(--muted); padding: 0 6px; border-radius: 9px; min-width: 18px; text-align: center; }
+      nav button.active .badge { background: var(--accent-soft); color: var(--accent); }
+      main { max-width: 1080px; margin: 0 auto; padding: 28px; }
       .tab { display: none; }
       .tab.active { display: block; }
-      h2 { font-size: 18px; margin: 0 0 4px; }
-      h3 { font-size: 15px; margin: 22px 0 8px; color: var(--accent); }
-      .hint { color: var(--ink-quiet); font-size: 13px; margin: 0 0 18px; }
-      code, pre { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
-      code { background: var(--code-bg); padding: 1px 6px; border-radius: 3px; font-size: 13px; }
-      pre { background: var(--code-bg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
-      button.act {
-        font: inherit; font-weight: 600; border: 1px solid var(--accent); background: var(--accent); color: white;
-        padding: 7px 14px; border-radius: 6px; cursor: pointer;
-      }
-      button.act:hover { background: var(--accent-deep); }
-      button.ghost { background: var(--paper); color: var(--accent); }
-      button.ghost:hover { background: var(--line-soft); }
-      table { border-collapse: collapse; width: 100%; margin: 10px 0; background: white; border-radius: 8px; overflow: hidden; }
-      th, td { border: 1px solid var(--line); padding: 9px 12px; text-align: left; font-size: 13px; vertical-align: top; }
-      th { background: var(--code-bg); font-weight: 700; }
-      .chip { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; font-weight: 600; }
-      .chip.feat { background: #dde0f0; color: var(--feat); }
-      .chip.bug { background: #f0d9d9; color: var(--bug); }
-      .chip.ux { background: #e8def0; color: var(--ux); }
-      .chip.engine { background: #d9e8d9; color: var(--engine); }
-      .chip.idea { background: #f0e3d0; color: var(--idea); }
-      .chip.idle { background: var(--line-soft); color: var(--ink-quiet); }
-      .chip.active { background: #dde0f0; color: var(--accent); }
-      .chip.dirty { background: #f7e9c8; color: #8a6a1a; }
-      .path { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 12px; color: var(--ink-soft); }
+      h2 { font-size: 16px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+      h3 { font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--faint); margin: 26px 0 10px; }
+      .hint { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+      code, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+      code { background: var(--border-soft); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+      pre { background: #1f2328; color: #e6e8ec; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; }
+      button.act { font: inherit; font-weight: 600; font-size: 13px; border: 1px solid var(--accent); background: var(--accent); color: #fff; padding: 7px 14px; border-radius: 7px; cursor: pointer; }
+      button.act:hover { background: #2a2db0; }
+      button.ghost { font: inherit; font-weight: 600; font-size: 13px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 7px 14px; border-radius: 7px; cursor: pointer; }
+      button.ghost:hover { background: var(--surface-2); border-color: var(--faint); }
+      table { border-collapse: collapse; width: 100%; margin: 6px 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+      th, td { border-bottom: 1px solid var(--border-soft); padding: 9px 13px; text-align: left; font-size: 13px; vertical-align: top; }
+      tr:last-child td { border-bottom: none; }
+      th { background: var(--surface-2); font-weight: 600; color: var(--muted); font-size: 12px; }
+      .chip { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 20px; font-weight: 600; white-space: nowrap; }
+      .chip.feat { background: #eaeaff; color: var(--feat); }
+      .chip.bug { background: #fbe6e9; color: var(--bug); }
+      .chip.ux { background: #f4e8fa; color: var(--ux); }
+      .chip.engine { background: #e3f3ea; color: var(--engine); }
+      .chip.idea { background: #fbeed8; color: var(--idea); }
+      .chip.idle { background: var(--border-soft); color: var(--faint); }
+      .chip.active { background: var(--accent-soft); color: var(--accent); }
+      .chip.dirty { background: var(--warn-soft); color: var(--warn); }
+      .chip.live { background: var(--ok-soft); color: var(--ok); }
+      .chip.score { background: var(--surface-2); border: 1px solid var(--border); }
+      .chip.branch { background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); font-family: ui-monospace, Menlo, monospace; }
+      .path { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); }
+      /* status cards */
+      .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin: 4px 0 8px; }
+      .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+      .stat .n { font-size: 26px; font-weight: 680; letter-spacing: -0.02em; }
+      .stat .l { font-size: 12px; color: var(--muted); margin-top: 2px; }
+      .stat .sub { font-size: 11.5px; color: var(--faint); margin-top: 8px; line-height: 1.5; }
       /* kanban */
-      .board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
-      .col { background: white; border: 1px solid var(--line); border-radius: 8px; padding: 10px; min-height: 160px; }
-      .col h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-quiet); margin: 0 0 8px; display: flex; justify-content: space-between; }
-      .col.drop { background: #eef0fa; outline: 2px dashed var(--accent); outline-offset: -6px; }
-      .ticket { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-bottom: 7px; cursor: grab; font-size: 13px; }
-      .ticket:hover { background: white; }
-      .ticket.dragging { opacity: .5; }
-      .ticket .t { font-weight: 600; margin-bottom: 4px; }
-      .ticket .m { display: flex; gap: 5px; flex-wrap: wrap; }
-      .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
-      input[type=text], textarea, select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; }
-      input[type=text] { min-width: 280px; }
-      .card { background: white; border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 12px 0; }
-      .flag { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+      .board { display: grid; gap: 12px; margin-top: 12px; }
+      .board.b4 { grid-template-columns: repeat(4, 1fr); }
+      .board.b5 { grid-template-columns: repeat(5, 1fr); }
+      .col { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px; min-height: 150px; }
+      .col h4 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); font-weight: 650; margin: 2px 4px 10px; display: flex; justify-content: space-between; }
+      .col.drop { background: var(--accent-soft); outline: 2px dashed var(--accent); outline-offset: -5px; }
+      .ticket { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; margin-bottom: 8px; cursor: grab; }
+      .ticket:hover { border-color: var(--faint); }
+      .ticket.dragging { opacity: .45; }
+      .ticket .t { font-weight: 550; font-size: 13px; margin-bottom: 6px; line-height: 1.35; }
+      .ticket .m { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+      .ticket .actions { display: none; gap: 4px; margin-top: 8px; }
+      .ticket.open .actions { display: flex; }
+      .ticket .actions button { font-size: 11px; padding: 2px 8px; }
+      .ticket .desc { display: none; font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+      .ticket.open .desc { display: block; }
+      .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+      input[type=text], textarea, select { font: inherit; font-size: 13px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); }
+      input[type=text]:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+      input.wide { min-width: 320px; flex: 1; }
+      .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin: 14px 0; }
+      .flag { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--border-soft); }
       .flag:last-child { border-bottom: none; }
-      .flag .meta .k { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 13px; font-weight: 700; }
-      .flag .meta .d { font-size: 12px; color: var(--ink-quiet); margin-top: 2px; max-width: 620px; }
-      .toggle { display: inline-flex; align-items: center; cursor: pointer; }
+      .flag .k { font-family: ui-monospace, Menlo, monospace; font-size: 13px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+      .flag .d { font-size: 12.5px; color: var(--muted); margin-top: 3px; max-width: 640px; }
+      .toggle { display: inline-flex; cursor: pointer; }
       .toggle input { display: none; }
-      .switch { width: 44px; height: 25px; background: var(--ink-quiet); border-radius: 13px; position: relative; transition: background .15s; flex: none; }
-      .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 21px; height: 21px; background: white; border-radius: 50%; transition: left .15s; }
+      .switch { width: 42px; height: 24px; background: #cfd4da; border-radius: 12px; position: relative; transition: background .15s; flex: none; }
+      .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; background: #fff; border-radius: 50%; transition: left .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
       .toggle input:checked + .switch { background: var(--ok); }
-      .toggle input:checked + .switch::after { left: 21px; }
-      .pill { font-size: 11px; padding: 1px 7px; border-radius: 9px; background: var(--code-bg); color: var(--ink-quiet); }
-      .pill.changed { background: #f7e9c8; color: #8a6a1a; }
+      .toggle input:checked + .switch::after { left: 20px; }
+      .pill { font-size: 10.5px; padding: 1px 7px; border-radius: 10px; background: var(--border-soft); color: var(--faint); font-weight: 600; }
+      .pill.changed { background: var(--warn-soft); color: var(--warn); }
+      .pill.on { background: var(--ok-soft); color: var(--ok); }
       .qrwrap { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
-      .qrwrap img { border: 1px solid var(--line); border-radius: 8px; background: white; padding: 8px; }
-      .note { background: #fef6e8; border-left: 3px solid var(--warm); padding: 10px 14px; border-radius: 4px; font-size: 13px; margin: 12px 0; }
-      .ok-note { background: #eef4ea; border-left: 3px solid var(--ok); padding: 10px 14px; border-radius: 4px; font-size: 13px; margin: 12px 0; }
-      a { color: var(--accent); }
-      .checklist { list-style: none; padding: 0; }
-      .checklist li { padding: 5px 0; font-size: 14px; }
+      .qrwrap img { border: 1px solid var(--border); border-radius: 10px; background: #fff; padding: 8px; }
+      .note { background: var(--warn-soft); border: 1px solid #f1dcb8; padding: 11px 14px; border-radius: 8px; font-size: 12.5px; margin: 12px 0; color: #7a4a08; }
+      .ok-note { background: var(--ok-soft); border: 1px solid #c5e6d2; padding: 11px 14px; border-radius: 8px; font-size: 12.5px; margin: 12px 0; color: #14613a; }
+      .checklist { list-style: none; padding: 0; margin: 8px 0; }
+      .checklist li { padding: 5px 0; font-size: 13px; }
       .checklist input { margin-right: 8px; }
-      .small { font-size: 12px; color: var(--ink-quiet); }
+      .filters { display: flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); margin-left: auto; }
+      .filters label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; padding: 3px 7px; border-radius: 6px; }
+      .filters label:hover { background: var(--border-soft); }
+      .small { font-size: 12px; color: var(--faint); }
+      dialog { border: none; border-radius: 12px; padding: 22px; max-width: 460px; width: 90%; box-shadow: 0 12px 40px rgba(0,0,0,.18); }
+      dialog::backdrop { background: rgba(20,22,26,.35); }
+      dialog h3 { margin: 0 0 12px; text-transform: none; letter-spacing: 0; font-size: 16px; color: var(--text); }
+      dialog label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+      dialog input, dialog textarea, dialog select { width: 100%; }
+      dialog textarea { min-height: 70px; resize: vertical; }
+      .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+      a { color: var(--accent); }
     </style>
   </head>
   <body>
     <header>
       <div class="titlerow">
         <h1>Project Manager</h1>
-        <span class="ver">Apps for Artists · current version <b id="hver">2.0.9</b> · last release tag <b id="htag">release/2.0.9</b></span>
+        <span class="ver">Apps for Artists · v<b id="hver">2.0.9</b> · <b id="htag">release/2.0.9</b> · snapshot <span id="hsnap"></span></span>
       </div>
-      <div class="snapshot" id="snapshot"></div>
       <nav id="nav"></nav>
     </header>
     <main>
-      <!-- ───────── STATUS / WORKTREES ───────── -->
+      <!-- STATUS -->
       <section class="tab" data-tab="status">
-        <h2>Where things are</h2>
-        <p class="hint">A snapshot of your active area worktrees. State is from the last refresh (see footer of this tab) — ask Claude "refresh my dashboard" to regenerate.</p>
+        <h2>At a glance</h2>
+        <p class="hint">Live from this browser's data — add a bug or move an idea and these numbers update. Worktree/version data is a snapshot; say "refresh my dashboard" to regenerate it.</p>
+        <div class="stat-grid" id="stat-grid"></div>
 
-        <h3>Active worktrees — navigate here to see a specific build</h3>
-        <table id="wt-table">
-          <thead><tr><th>Area</th><th>Branch</th><th>State</th><th>Owns</th><th>Folder to open</th></tr></thead>
-          <tbody></tbody>
-        </table>
-
-        <h3>The other dashboards</h3>
-        <table>
-          <tr><th>Open</th><th>For</th></tr>
-          <tr><td><a href="morning-loop.html">morning-loop.html</a></td><td>How to start working — the daily loop.</td></tr>
-          <tr><td><a href="ideas-board.html">ideas-board.html</a></td><td>Full drag-and-drop idea Kanban (this PM site has a lighter copy).</td></tr>
-          <tr><td><a href="feature-flags.html">feature-flags.html</a></td><td>Sandbox flag preview (this PM site's Flags tab generates real code).</td></tr>
-          <tr><td><a href="../architecture.html">../architecture.html</a></td><td>Full visual architecture overview.</td></tr>
-        </table>
+        <h3>Active worktrees — open one of these to see that build</h3>
+        <table id="wt-table"><thead><tr><th>Area</th><th>Branch</th><th>State</th><th>Owns</th><th>Folder</th></tr></thead><tbody></tbody></table>
         <p class="small" id="status-stamp"></p>
       </section>
 
-      <!-- ───────── BUGS ───────── -->
+      <!-- BUGS -->
       <section class="tab" data-tab="bugs">
-        <h2>Bug tracking</h2>
-        <p class="hint">Drag tickets across columns. Saved to this browser only (localStorage). For engine-math bugs, also tell Claude "log this engine bug" so it lands in <code>docs/testing/engine-bugs.md</code>.</p>
-        <div class="row">
-          <button class="act" onclick="openTicket()">+ New bug</button>
-          <button class="ghost" onclick="exportBugs()">Export JSON</button>
-        </div>
-        <div class="board" id="bug-board"></div>
+        <h2>Bugs</h2>
+        <p class="hint">Drag tickets across columns; click one to expand/edit. Saved to this browser. For engine-math bugs, also tell Claude "log this engine bug" → <code>docs/testing/engine-bugs.md</code>.</p>
+        <div class="row"><button class="act" onclick="openBug()">+ New bug</button><button class="ghost" onclick="exportJSON('bugs')">Export JSON</button></div>
+        <div class="board b4" id="bug-board"></div>
       </section>
 
-      <!-- ───────── IDEAS ───────── -->
+      <!-- IDEAS -->
       <section class="tab" data-tab="ideas">
         <h2>Ideas & roadmap</h2>
-        <p class="hint">Lighter copy of the ideas board, seeded from <code>docs/ideas.md</code>. The full drag board with all columns is <a href="ideas-board.html">ideas-board.html</a>.</p>
-        <table id="ideas-table">
-          <thead><tr><th>Idea</th><th>Type</th><th>Score</th><th>Status</th></tr></thead>
-          <tbody></tbody>
-        </table>
+        <p class="hint">Drag to prioritize. Seeded from <code>docs/ideas.md</code>; saved to this browser. Type chips: feat / bug / ux / engine / idea.</p>
+        <div class="row">
+          <button class="act" onclick="openIdea()">+ Add idea</button>
+          <button class="ghost" onclick="exportJSON('ideas')">Export JSON</button>
+          <button class="ghost" onclick="resetIdeas()">Reset to seed</button>
+          <div class="filters" id="idea-filters"></div>
+        </div>
+        <div class="board b5" id="idea-board"></div>
       </section>
 
-      <!-- ───────── RELEASES ───────── -->
+      <!-- RELEASES -->
       <section class="tab" data-tab="releases">
         <h2>Release planning</h2>
-        <p class="hint">Ship state across tracks, the preview links, and the 9-stage checklist. Links you paste are saved to this browser.</p>
-
+        <p class="hint">Ship state by track, preview links, and the 9-stage <code>pnpm staging</code> checklist. Links you paste are saved to this browser.</p>
         <h3>Build status by track</h3>
-        <table id="track-table">
-          <thead><tr><th>Track</th><th>Status</th><th>Version</th><th>Notes</th></tr></thead>
-          <tbody>
-            <tr><td>Play — internal</td><td><span class="chip active">live</span></td><td id="tk-internal">2.0.9</td><td>First stop for every <code>pnpm staging</code> build.</td></tr>
-            <tr><td>Play — closed (alpha)</td><td><span class="chip active">live</span></td><td id="tk-alpha">2.0.9</td><td>Promoted automatically (Stage 6) to keep the 14-day clock running.</td></tr>
-            <tr><td>Play — production</td><td><span class="chip idle">not yet</span></td><td>—</td><td>Manual promotion when ready.</td></tr>
-            <tr><td>iOS — TestFlight</td><td><span class="chip dirty">in prep</span></td><td>—</td><td>Branch <code>feat/ios-testflight-prep</code> in shell-mobile. Android-first; iOS later.</td></tr>
-          </tbody>
-        </table>
-
-        <h3>Preview links</h3>
+        <table><thead><tr><th>Track</th><th>Status</th><th>Version</th><th>Notes</th></tr></thead><tbody>
+          <tr><td>Play — internal</td><td><span class="chip live">live</span></td><td id="tk-i">2.0.9</td><td>First stop for every <code>pnpm staging</code> build.</td></tr>
+          <tr><td>Play — closed (alpha)</td><td><span class="chip live">live</span></td><td id="tk-a">2.0.9</td><td>Auto-promoted (Stage 6) to keep the 14-day clock running.</td></tr>
+          <tr><td>Play — production</td><td><span class="chip idle">not yet</span></td><td>—</td><td>Manual promotion when ready.</td></tr>
+          <tr><td>iOS — TestFlight</td><td><span class="chip dirty">in prep</span></td><td>—</td><td>Branch <code>feat/ios-testflight-prep</code>. Android-first; iOS later.</td></tr>
+        </tbody></table>
+        <h3>Preview</h3>
         <div class="card">
-          <div class="row">
-            <label>Latest HTML preview path:&nbsp;</label>
-            <input type="text" id="prev-html" placeholder="apps/staging/website.html (open after pnpm demo)" />
-          </div>
-          <div class="row">
-            <label>Expo dev URL (from <code>pnpm demo</code> / <code>expo start</code>):&nbsp;</label>
-            <input type="text" id="expo-url" placeholder="exp://192.168.x.x:8081  or  exp://u.expo.dev/..." oninput="renderQR()" />
-            <button class="ghost" onclick="renderQR()">Make QR</button>
-          </div>
-          <div class="qrwrap">
-            <div id="qr-slot"><p class="small">Paste an Expo URL above to generate a scannable QR for your phone.</p></div>
-          </div>
-          <p class="note">The Expo URL changes every time you start a dev server. Expo Go only finds it when <code>eas whoami</code> matches the account on your phone and both are on the same network (or you used <code>--tunnel</code>). QR uses an online generator, so you need a connection (you do, if Expo's running).</p>
+          <div class="row"><label>HTML preview path&nbsp;</label><input type="text" class="wide" id="prev-html" placeholder="apps/staging/website.html (after pnpm demo)" /></div>
+          <div class="row"><label>Expo dev URL&nbsp;</label><input type="text" class="wide" id="expo-url" placeholder="exp://… (from pnpm demo)" oninput="renderQR()" /><button class="ghost" onclick="renderQR()">Make QR</button></div>
+          <div class="qrwrap" id="qr-slot"></div>
+          <p class="note">The Expo URL changes each dev-server start. Expo Go finds it only when <code>eas whoami</code> matches the phone's account and both share a network (or you used <code>--tunnel</code>). QR uses an online generator.</p>
         </div>
-
-        <h3>The 9-stage release checklist (<code>pnpm staging</code>)</h3>
-        <ul class="checklist" id="release-checklist"></ul>
-        <p class="small">Full detail: <a href="../release/runbook.md">docs/release/runbook.md</a>. This is a memory aid, not a substitute. <code>pnpm staging:resume</code> after a mid-pipeline failure.</p>
+        <h3>9-stage checklist (<code>pnpm staging</code>)</h3>
+        <ul class="checklist" id="rel-checklist"></ul>
+        <p class="small">Detail: <a href="../release/runbook.md">runbook.md</a>. <code>pnpm staging:resume</code> after a failure.</p>
       </section>
 
-      <!-- ───────── FEATURE FLAGS ───────── -->
+      <!-- FLAGS -->
       <section class="tab" data-tab="flags">
-        <h2>Feature flags — change the real defaults</h2>
-        <p class="hint">These mirror <code>DEFAULT_FLAGS</code> in <code>packages/game-shell/src/featureFlags.ts</code>. Toggle what you want, then generate the code and apply it.</p>
-        <div class="note">
-          A web page opened from disk <b>cannot write to your source file</b>. So this tab does the next best thing: you set the flags you want, it generates the exact <code>DEFAULT_FLAGS</code> block, and you either copy it in or tell Claude <b>"apply these flag defaults"</b> and it edits the file for you (on a <code>chore/flags-…</code> branch, since a default flip ships to everyone).
+        <h2>Feature flags</h2>
+        <p class="hint">Mirrors <code>DEFAULT_FLAGS</code> in <code>packages/game-shell/src/featureFlags.ts</code>. Toggle, then generate code to change the real defaults.</p>
+        <div class="row">
+          <button class="ghost" onclick="flagsAll(true)">Enable all</button>
+          <button class="ghost" onclick="flagsAll(false)">Disable all</button>
+          <button class="ghost" onclick="resetFlags()">Reset to defaults</button>
         </div>
         <div class="card" id="flag-list"></div>
-        <div class="row">
-          <button class="act" onclick="genFlagCode()">Generate code + copy</button>
-          <button class="ghost" onclick="resetFlags()">Reset to current defaults</button>
-        </div>
+        <div class="row"><button class="act" onclick="genFlagCode()">Generate code to apply</button></div>
         <div id="flag-output"></div>
+        <div class="note">A page opened from disk can't write your source file. Set the flags, generate the code, then paste it into <code>featureFlags.ts</code> — or hit "ask Claude" and it edits the file on a <code>chore/flags-…</code> branch (default flips ship to everyone → PR).</div>
       </section>
     </main>
 
+    <!-- shared dialog -->
+    <dialog id="dlg">
+      <h3 id="dlg-title">Add</h3>
+      <label>Title</label>
+      <input type="text" id="dlg-title-in" placeholder="One-line summary" />
+      <label>Type</label>
+      <select id="dlg-type">
+        <option value="feat">feat — new feature</option>
+        <option value="bug">bug — broken</option>
+        <option value="ux">ux — design / wording</option>
+        <option value="engine">engine — math / physics / data</option>
+        <option value="idea">idea — unscored capture</option>
+      </select>
+      <div id="dlg-idea-fields">
+        <label>Column</label>
+        <select id="dlg-col"></select>
+        <label>Score</label>
+        <select id="dlg-score">
+          <option value="">(unscored)</option>
+          <option value="🟢">🟢 build next</option>
+          <option value="🟡">🟡 build later</option>
+          <option value="🔵">🔵 deprioritize</option>
+          <option value="🔴">🔴 cut</option>
+        </select>
+        <label>Branch (optional)</label>
+        <input type="text" id="dlg-branch" placeholder="feat/example-slug" />
+      </div>
+      <div id="dlg-bug-fields">
+        <label>Column</label>
+        <select id="dlg-bcol"></select>
+        <label>Area (optional)</label>
+        <input type="text" id="dlg-area" placeholder="color-match-game" />
+      </div>
+      <label>Notes (optional)</label>
+      <textarea id="dlg-desc"></textarea>
+      <div class="dialog-actions">
+        <button class="ghost" onclick="document.getElementById('dlg').close()">Cancel</button>
+        <button class="act" onclick="saveDlg()">Save</button>
+      </div>
+    </dialog>
+
     <script>
-      // ─────────────────────────── DATA (snapshot — regenerate via "refresh my dashboard") ───────────────────────────
-      const SNAPSHOT_DATE = "2026-05-28";
-      const VERSION = "2.0.9";
-      const LAST_TAG = "release/2.0.9";
-
-      // Active area worktrees. "owns" from CLAUDE.md Areas table.
+      // ───────── snapshot data (regenerate via "refresh my dashboard") ─────────
+      const SNAPSHOT = "2026-05-28", VERSION = "2.0.9", LAST_TAG = "release/2.0.9";
       const WORKTREES = [
-        { area: "color-engine", branch: "docs/color-engine-vocab", dirty: 0, owns: "packages/color-engine/, packages/paint-data/", path: "worktrees/color-engine" },
-        { area: "color-match-game", branch: "feat/external-target-prop", dirty: 0, owns: "modes/color-match/", path: "worktrees/color-match-game" },
-        { area: "design", branch: "(idle)", dirty: 0, owns: "docs/design/, docs/onboarding-flow.md", path: "worktrees/design" },
-        { area: "fluid-engine", branch: "feat/fluid-mix-with-recipe-pull", dirty: 0, owns: "packages/fluid-engine/", path: "worktrees/fluid-engine" },
-        { area: "game-progression-goal", branch: "experiment/game-progression-goal", dirty: 0, owns: "(goal worktree) progression layer exploration", path: "worktrees/game-progression-goal" },
-        { area: "journey-rn-port", branch: "fix/journey-bugs-roundup", dirty: 1, owns: "(goal worktree) RN journey port + bug roundup", path: "worktrees/journey-rn-port" },
-        { area: "photo-paint-game", branch: "fix/photo-paint-image-picker-17-port", dirty: 0, owns: "modes/photo-paint/", path: "worktrees/photo-paint-game" },
-        { area: "planning", branch: "chore/worktree-discipline-hooks", dirty: 0, owns: "CLAUDE.md, CONTEXT.md, docs/adr/, docs/plans/, docs/dashboard/", path: "worktrees/planning" },
-        { area: "release-eng", branch: "chore/remove-brand-name-scan", dirty: 0, owns: "scripts/, docs/store/, .github/workflows/", path: "worktrees/release-eng" },
-        { area: "shell-mobile", branch: "feat/ios-testflight-prep", dirty: 0, owns: "apps/mobile/ (eas.json, app.json), packages/game-shell/", path: "worktrees/shell-mobile" },
+        ["color-engine","docs/color-engine-vocab",0,"packages/color-engine/, packages/paint-data/","worktrees/color-engine"],
+        ["color-match-game","feat/external-target-prop",0,"modes/color-match/","worktrees/color-match-game"],
+        ["design","(idle)",0,"docs/design/, docs/onboarding-flow.md","worktrees/design"],
+        ["fluid-engine","feat/fluid-mix-with-recipe-pull",0,"packages/fluid-engine/","worktrees/fluid-engine"],
+        ["game-progression-goal","experiment/game-progression-goal",0,"goal: progression layer","worktrees/game-progression-goal"],
+        ["journey-rn-port","fix/journey-bugs-roundup",1,"goal: RN journey port","worktrees/journey-rn-port"],
+        ["photo-paint-game","fix/photo-paint-image-picker-17-port",0,"modes/photo-paint/","worktrees/photo-paint-game"],
+        ["planning","chore/worktree-discipline-hooks",0,"CLAUDE.md, CONTEXT.md, docs/adr|plans|dashboard","worktrees/planning"],
+        ["release-eng","chore/remove-brand-name-scan",0,"scripts/, docs/store/, .github/workflows/","worktrees/release-eng"],
+        ["shell-mobile","feat/ios-testflight-prep",0,"apps/mobile/, packages/game-shell/","worktrees/shell-mobile"],
       ];
-
-      // Flag defaults — mirror packages/game-shell/src/featureFlags.ts DEFAULT_FLAGS
       const FLAGS = [
         { key: "valueTuner", def: false, desc: "Per-axis tuner UI in the Value lesson (feat/value-tuner)." },
-        { key: "personalizedStudio", def: false, desc: "Cozy My Studio variant — plants, tea, brushes. Studio Pass candidate (feat/personalized-studio)." },
-        { key: "photoMatch", def: true, desc: "Photo Match game mode — k-means palette + card stack. Ships in journey-rn-port." },
+        { key: "personalizedStudio", def: false, desc: "Cozy My Studio — plants, tea, brushes. Studio Pass candidate." },
+        { key: "photoMatch", def: true, desc: "Photo Match mode — k-means palette + card stack. Ships in journey-rn-port." },
         { key: "hueLesson", def: false, desc: "Hue practice lesson (needs color-wheel UI)." },
-        { key: "temperatureLesson", def: false, desc: "Temperature practice lesson (needs continuous-temperature engine work)." },
+        { key: "temperatureLesson", def: false, desc: "Temperature lesson (needs continuous-temperature engine work)." },
         { key: "noBlackMode", def: false, desc: "Constraint hard-mode on Today's Mix — mix without black." },
       ];
-
-      // Ideas — seeded from docs/ideas.md
-      const IDEAS = [
-        ["Color Tuner (Ultramarine + White, scale up)", "feat", "🟢", "Up next"],
-        ["Brightness Meter — value-only on-ramp", "feat", "🟢", "Up next"],
-        ["Chroma Meter — saturation-only", "feat", "🟢", "Up next"],
-        ["Progression / mode tree (as a layer)", "feat", "🟢", "In progress"],
-        ["Constraint hard mode — mix without black", "feat", "🟢", "Up next"],
-        ["Photo Match mode (photoMatch flag)", "feat", "🟢", "In progress"],
-        ["Paint Chip card stack", "feat", "🟢", "Up next"],
-        ["Warmth/Coolness Tuner", "feat", "🟡", "Backlog"],
-        ["Personalized Studio (Studio Pass)", "feat", "🟡", "Backlog"],
-        ["Hue of the Day — Wordle for color", "feat", "🟡", "Backlog"],
-        ["Multi-color palette mix", "feat", "🟡", "Backlog"],
-        ["Flashcards — warm/cool, dark/light", "feat", "🔵", "Parked"],
-        ['"War" card game — warmer wins', "feat", "🔵", "Parked"],
+      const STAGES = [["bump","version bump per semver"],["notes","release notes → RELEASE_NOTES.md"],["preview","HTML + Expo + OTA, single y/N gate"],["build","eas build production AAB (~10–20 min)"],["submit","eas submit to Play internal"],["promote","promote to Play closed/alpha"],["notes-push","push notes to both tracks"],["tag","git tag release/<version>"],["screenshot","archive website.html"]];
+      const IDEA_COLS = [["backlog","Backlog"],["next","Up next"],["wip","In progress"],["shipped","Shipped"],["parked","Parked"]];
+      const BUG_COLS = [["new","New"],["triage","Triaging"],["fixing","Fixing"],["done","Done"]];
+      const IDEA_SEED = [
+        { id:"i01", col:"next", type:"feat", score:"🟢", title:"Color Tuner (Ultramarine + White, scale up)", branch:"", desc:"Strongest idea. Teaches you to SEE color like a tuner teaches pitch. Duolingo-style 1→4 pigment tree." },
+        { id:"i02", col:"next", type:"feat", score:"🟢", title:"Brightness Meter — value-only on-ramp", branch:"", desc:"Prereq to the Tuner. Single-axis (L*), simpler HUD." },
+        { id:"i03", col:"next", type:"feat", score:"🟢", title:"Chroma Meter — saturation-only", branch:"", desc:"After Brightness + Hue. Single-axis chroma instrument." },
+        { id:"i04", col:"backlog", type:"feat", score:"🟡", title:"Warmth/Coolness Tuner", branch:"", desc:"Needs continuous-temperature engine work (currently discrete bias)." },
+        { id:"i05", col:"wip", type:"feat", score:"🟢", title:"Progression / mode tree (as a layer)", branch:"experiment/game-progression-goal", desc:"Build as a layer over modes. Goal-tracked." },
+        { id:"i06", col:"next", type:"feat", score:"🟢", title:"Constraint hard mode — mix without black", branch:"", desc:"Top tier of the learning spine. noBlackMode flag." },
+        { id:"i07", col:"wip", type:"feat", score:"🟢", title:"Photo Match mode", branch:"fix/photo-paint-image-picker-17-port", desc:"Behind photoMatch flag (on). Shipping in journey-rn-port." },
+        { id:"i08", col:"backlog", type:"feat", score:"🟡", title:"Personalized Studio (Studio Pass)", branch:"", desc:"personalizedStudio flag. Cozy variant when items designed." },
+        { id:"i09", col:"backlog", type:"feat", score:"🟡", title:"Multi-color palette mix (3 colors)", branch:"", desc:"Strong as a variant, weak as a mode." },
+        { id:"i10", col:"parked", type:"feat", score:"🔵", title:"Flashcards — warm/cool, dark/light", branch:"", desc:"Down-ranked 2026-05-20. Parked." },
+        { id:"i11", col:"parked", type:"feat", score:"🔵", title:'"War" card game — warmer wins', branch:"", desc:"Keep but deprioritize." },
+        { id:"i12", col:"next", type:"feat", score:"🟢", title:"Paint Chip card stack", branch:"", desc:"Build after tuner." },
+        { id:"i13", col:"backlog", type:"feat", score:"🟡", title:"Photo → color blocks + top 5–8 colors", branch:"", desc:"Premium feature, not v1." },
+        { id:"i14", col:"backlog", type:"feat", score:"🟡", title:"Hue of the Day — Wordle for color", branch:"", desc:"Viral 5-min share moment. Ships once core loop + design locked." },
+        { id:"i15", col:"backlog", type:"idea", score:"", title:"Recipe Memory — mix from memory then check", branch:"", desc:"Unscored capture." },
+        { id:"i16", col:"backlog", type:"idea", score:"", title:"Color Surgery — fix the muddy mix", branch:"", desc:"Repair a degraded target mix." },
+        { id:"i17", col:"backlog", type:"idea", score:"", title:"Glaze Stack — layered transparent painting", branch:"", desc:"Layered transparent paint variant." },
+        { id:"i18", col:"backlog", type:"idea", score:"", title:"Palette Curator — 5-color set for an image", branch:"", desc:"Build a palette to match a target image." },
       ];
+      const BUG_SEED = [{ id:"b1", col:"new", type:"ux", title:"Example: score-hint wording feels clinical", area:"color-match-game", desc:"Replace placeholder — your real bugs go here." }];
 
-      const STAGES = [
-        ["bump", "Bumps app.json version per semver."],
-        ["notes", "Generates release notes → RELEASE_NOTES.md (AI-summarized if key set)."],
-        ["preview", "Launches HTML side-by-side + Expo Go + OTA. Single y/N gate."],
-        ["build", "eas build --profile production (cloud, ~10–20 min, AAB)."],
-        ["submit", "eas submit to Play internal track."],
-        ["promote", "Promotes same versionCode to Play closed/alpha track."],
-        ["notes-push", "Pushes release notes to both tracks."],
-        ["tag", "git tag release/<version> and pushes it."],
-        ["screenshot", "Archives website.html under docs/release/screenshots/."],
-      ];
+      // ───────── state ─────────
+      const LS = { bugs:"afa.pm.bugs.v2", ideas:"afa.pm.ideas.v2", flags:"afa.pm.flags.v2", prev:"afa.pm.prev.v2" };
+      function load(k, seed){ try{ const r=JSON.parse(localStorage.getItem(k)); if(r!=null) return r; }catch{} return JSON.parse(JSON.stringify(seed)); }
+      function save(k, v){ localStorage.setItem(k, JSON.stringify(v)); }
+      let bugs = load(LS.bugs, BUG_SEED);
+      let ideas = load(LS.ideas, IDEA_SEED);
+      let flagOverrides = load(LS.flags, {});
+      const ideaFilter = new Set(["feat","bug","ux","engine","idea"]);
 
-      // ─────────────────────────── TABS ───────────────────────────
-      const TABS = [
-        ["status", "Status & Worktrees"],
-        ["bugs", "Bugs"],
-        ["ideas", "Ideas"],
-        ["releases", "Releases"],
-        ["flags", "Feature Flags"],
-      ];
-      function buildNav() {
-        const nav = document.getElementById("nav");
-        nav.innerHTML = "";
-        TABS.forEach(([id, label], i) => {
-          const b = document.createElement("button");
-          b.textContent = label;
-          b.onclick = () => showTab(id);
-          b.dataset.for = id;
-          if (i === 0) b.classList.add("active");
+      const esc = (s)=>String(s).replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+      function effFlag(k){ const f=FLAGS.find(x=>x.key===k); return k in flagOverrides ? flagOverrides[k] : f.def; }
+
+      // ───────── nav / tabs ─────────
+      const TABS=[["status","Status"],["bugs","Bugs"],["ideas","Ideas"],["releases","Releases"],["flags","Flags"]];
+      function buildNav(){
+        const nav=document.getElementById("nav"); nav.innerHTML="";
+        TABS.forEach(([id,label],i)=>{
+          const b=document.createElement("button"); b.dataset.for=id; b.onclick=()=>showTab(id);
+          b.innerHTML=`${label} <span class="badge" data-badge="${id}"></span>`;
+          if(i===0) b.classList.add("active");
           nav.appendChild(b);
         });
       }
-      function showTab(id) {
-        document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === id));
-        document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("active", b.dataset.for === id));
-        location.hash = id;
+      function showTab(id){
+        document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.tab===id));
+        document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.for===id));
+        location.hash=id;
+      }
+      function updateBadges(){
+        const openBugs=bugs.filter(b=>b.col!=="done").length;
+        const liveIdeas=ideas.filter(i=>i.col==="next"||i.col==="wip").length;
+        const onFlags=FLAGS.filter(f=>effFlag(f.key)).length;
+        const map={status:WORKTREES.length, bugs:openBugs, ideas:liveIdeas, releases:"", flags:onFlags};
+        document.querySelectorAll("[data-badge]").forEach(el=>{ const v=map[el.dataset.badge]; el.textContent=v===""?"":v; el.style.display=v===""?"none":""; });
       }
 
-      // ─────────────────────────── STATUS ───────────────────────────
-      function renderStatus() {
-        document.getElementById("hver").textContent = VERSION;
-        document.getElementById("htag").textContent = LAST_TAG;
-        document.getElementById("snapshot").textContent = `Snapshot: ${SNAPSHOT_DATE} · ${WORKTREES.length} active worktrees · no open PRs at snapshot time`;
-        const tb = document.querySelector("#wt-table tbody");
-        tb.innerHTML = "";
-        WORKTREES.forEach((w) => {
-          const idle = w.branch === "(idle)";
-          const tr = document.createElement("tr");
-          tr.innerHTML = `
-            <td><b>${w.area}</b></td>
-            <td><span class="chip ${idle ? "idle" : "active"}">${w.branch}</span></td>
-            <td>${w.dirty > 0 ? `<span class="chip dirty">${w.dirty} uncommitted</span>` : '<span class="small">clean</span>'}</td>
-            <td class="small">${w.owns}</td>
-            <td class="path">${w.path}</td>`;
+      // ───────── status ─────────
+      function renderStatus(){
+        document.getElementById("hver").textContent=VERSION;
+        document.getElementById("htag").textContent=LAST_TAG;
+        document.getElementById("hsnap").textContent=SNAPSHOT;
+        const openBugs=bugs.filter(b=>b.col!=="done").length;
+        const fixing=bugs.filter(b=>b.col==="fixing").length;
+        const next=ideas.filter(i=>i.col==="next").length;
+        const wip=ideas.filter(i=>i.col==="wip").length;
+        const onFlags=FLAGS.filter(f=>effFlag(f.key)).length;
+        const dirty=WORKTREES.filter(w=>w[2]>0).length;
+        const g=document.getElementById("stat-grid");
+        g.innerHTML=`
+          ${stat(openBugs, "open bugs", `${fixing} in fixing · ${bugs.length-openBugs} done`)}
+          ${stat(next+wip, "ideas in motion", `${next} up next · ${wip} in progress`)}
+          ${stat(onFlags+"/"+FLAGS.length, "flags on", FLAGS.filter(f=>effFlag(f.key)).map(f=>f.key).join(", ")||"none")}
+          ${stat(WORKTREES.length, "active worktrees", `${dirty} with uncommitted work`)}
+          ${stat("v"+VERSION, "shipping", "Play internal + alpha · iOS in prep")}
+        `;
+        const tb=document.querySelector("#wt-table tbody"); tb.innerHTML="";
+        WORKTREES.forEach(([area,br,d,owns,path])=>{
+          const idle=br==="(idle)";
+          const tr=document.createElement("tr");
+          tr.innerHTML=`<td><b>${area}</b></td><td><span class="chip ${idle?"idle":"active"}">${br}</span></td><td>${d>0?`<span class="chip dirty">${d} uncommitted</span>`:'<span class="small">clean</span>'}</td><td class="small">${owns}</td><td class="path">${path}</td>`;
           tb.appendChild(tr);
         });
-        document.getElementById("status-stamp").textContent = `Worktree state captured ${SNAPSHOT_DATE}. Ask Claude "refresh my dashboard" to update these values.`;
+        document.getElementById("status-stamp").textContent=`Worktree/version data captured ${SNAPSHOT}. Ask Claude "refresh my dashboard" to update.`;
+        updateBadges();
       }
+      const stat=(n,l,sub)=>`<div class="stat"><div class="n">${n}</div><div class="l">${l}</div><div class="sub">${esc(sub)}</div></div>`;
 
-      // ─────────────────────────── BUGS ───────────────────────────
-      const BUG_COLS = [["new", "New"], ["triage", "Triaging"], ["fixing", "Fixing"], ["done", "Done"]];
-      const BUG_KEY = "afa.pm.bugs.v1";
-      const BUG_SEED = [
-        { id: "b1", col: "new", type: "ux", t: "Example: score hint wording feels clinical", area: "color-match-game" },
-      ];
-      let bugs = loadLS(BUG_KEY, BUG_SEED);
-      function loadLS(k, seed) { try { const r = JSON.parse(localStorage.getItem(k)); if (Array.isArray(r)) return r; } catch {} return JSON.parse(JSON.stringify(seed)); }
-      function saveBugs() { localStorage.setItem(BUG_KEY, JSON.stringify(bugs)); }
-      function renderBugs() {
-        const board = document.getElementById("bug-board");
-        board.innerHTML = "";
-        BUG_COLS.forEach(([id, label]) => {
-          const col = document.createElement("div");
-          col.className = "col"; col.dataset.col = id;
-          const items = bugs.filter((b) => b.col === id);
-          col.innerHTML = `<h4>${label} <span>${items.length}</span></h4>`;
-          items.forEach((b) => {
-            const t = document.createElement("div");
-            t.className = "ticket"; t.draggable = true; t.dataset.id = b.id;
-            t.innerHTML = `<div class="t">${esc(b.t)}</div><div class="m"><span class="chip ${b.type}">${b.type}</span>${b.area ? `<span class="pill">${esc(b.area)}</span>` : ""}</div>`;
-            t.ondblclick = () => { if (confirm("Delete this bug?")) { bugs = bugs.filter((x) => x.id !== b.id); saveBugs(); renderBugs(); } };
-            t.addEventListener("dragstart", (e) => { e.dataTransfer.setData("id", b.id); t.classList.add("dragging"); });
-            t.addEventListener("dragend", () => t.classList.remove("dragging"));
-            col.appendChild(t);
-          });
-          col.addEventListener("dragover", (e) => { e.preventDefault(); col.classList.add("drop"); });
-          col.addEventListener("dragleave", () => col.classList.remove("drop"));
-          col.addEventListener("drop", (e) => {
+      // ───────── bugs ─────────
+      function renderBugs(){ renderBoard("bug-board", BUG_COLS, bugs, ()=>save(LS.bugs,bugs), "bug"); }
+      // ───────── ideas ─────────
+      function renderIdeaFilters(){
+        const el=document.getElementById("idea-filters");
+        el.innerHTML="<span>show:</span>"+["feat","bug","ux","engine","idea"].map(t=>`<label><input type="checkbox" ${ideaFilter.has(t)?"checked":""} onchange="toggleIdeaFilter('${t}',this.checked)"><span class="chip ${t}">${t}</span></label>`).join("");
+      }
+      function toggleIdeaFilter(t,on){ on?ideaFilter.add(t):ideaFilter.delete(t); renderIdeas(); }
+      function renderIdeas(){ renderIdeaFilters(); renderBoard("idea-board", IDEA_COLS, ideas.filter(i=>ideaFilter.has(i.type)), ()=>save(LS.ideas,ideas), "idea"); }
+
+      function renderBoard(elId, cols, items, persist, kind){
+        const board=document.getElementById(elId); board.innerHTML="";
+        cols.forEach(([cid,label])=>{
+          const col=document.createElement("div"); col.className="col"; col.dataset.col=cid;
+          const list=items.filter(x=>x.col===cid);
+          col.innerHTML=`<h4>${label} <span>${list.length}</span></h4>`;
+          list.forEach(x=>col.appendChild(renderCard(x,kind)));
+          col.addEventListener("dragover",e=>{e.preventDefault();col.classList.add("drop");});
+          col.addEventListener("dragleave",()=>col.classList.remove("drop"));
+          col.addEventListener("drop",e=>{
             e.preventDefault(); col.classList.remove("drop");
-            const id = e.dataTransfer.getData("id");
-            const b = bugs.find((x) => x.id === id);
-            if (b) { b.col = id ? col.dataset.col : b.col; b.col = col.dataset.col; saveBugs(); renderBugs(); }
+            const id=e.dataTransfer.getData("id");
+            const arr=kind==="bug"?bugs:ideas;
+            const x=arr.find(o=>o.id===id);
+            if(x){ x.col=cid; persist(); rerender(); }
           });
           board.appendChild(col);
         });
       }
-      function openTicket() {
-        const t = prompt("Bug summary (one line):");
-        if (!t) return;
-        const type = (prompt("Type — bug / ux / engine / feat:", "bug") || "bug").toLowerCase();
-        const area = prompt("Area (optional, e.g. color-match-game):", "") || "";
-        bugs.push({ id: "b" + Date.now().toString(36), col: "new", type: ["bug","ux","engine","feat"].includes(type) ? type : "bug", t, area });
-        saveBugs(); renderBugs();
-      }
-      function exportBugs() {
-        const txt = JSON.stringify(bugs, null, 2);
-        navigator.clipboard.writeText(txt).then(() => alert("Copied " + bugs.length + " bugs to clipboard."), () => prompt("Copy:", txt));
-      }
-
-      // ─────────────────────────── IDEAS ───────────────────────────
-      function renderIdeas() {
-        const tb = document.querySelector("#ideas-table tbody");
-        tb.innerHTML = "";
-        IDEAS.forEach(([t, type, score, status]) => {
-          const tr = document.createElement("tr");
-          tr.innerHTML = `<td>${esc(t)}</td><td><span class="chip ${type}">${type}</span></td><td>${score}</td><td class="small">${status}</td>`;
-          tb.appendChild(tr);
-        });
+      function renderCard(x,kind){
+        const el=document.createElement("div"); el.className="ticket"; el.draggable=true; el.dataset.id=x.id;
+        const meta=kind==="idea"
+          ? `<span class="chip ${x.type}">${x.type}</span>${x.score?`<span class="chip score">${x.score}</span>`:""}${x.branch?`<span class="chip branch">${esc(x.branch)}</span>`:""}`
+          : `<span class="chip ${x.type}">${x.type}</span>${x.area?`<span class="chip branch">${esc(x.area)}</span>`:""}`;
+        el.innerHTML=`<div class="t">${esc(x.title)}</div><div class="m">${meta}</div>${x.desc?`<div class="desc">${esc(x.desc)}</div>`:""}<div class="actions"><button class="ghost" onclick="editItem('${kind}','${x.id}',event)">edit</button><button class="ghost" onclick="delItem('${kind}','${x.id}',event)">delete</button></div>`;
+        el.addEventListener("click",()=>el.classList.toggle("open"));
+        el.addEventListener("dragstart",e=>{e.dataTransfer.setData("id",x.id);el.classList.add("dragging");});
+        el.addEventListener("dragend",()=>el.classList.remove("dragging"));
+        return el;
       }
 
-      // ─────────────────────────── RELEASES ───────────────────────────
-      const PREV_KEY = "afa.pm.preview.v1";
-      function renderReleases() {
-        document.getElementById("tk-internal").textContent = VERSION;
-        document.getElementById("tk-alpha").textContent = VERSION;
-        const saved = loadLS(PREV_KEY, {});
-        if (!Array.isArray(saved)) {
-          if (saved.html) document.getElementById("prev-html").value = saved.html;
-          if (saved.expo) { document.getElementById("expo-url").value = saved.expo; }
+      // ───────── dialog (shared add/edit) ─────────
+      let dlgKind="idea", dlgEditId=null;
+      function fillColSelect(sel,cols){ sel.innerHTML=cols.map(([id,l])=>`<option value="${id}">${l}</option>`).join(""); }
+      function openIdea(){ openDlg("idea",null); }
+      function openBug(){ openDlg("bug",null); }
+      function openDlg(kind,id){
+        dlgKind=kind; dlgEditId=id;
+        document.getElementById("dlg-idea-fields").style.display=kind==="idea"?"":"none";
+        document.getElementById("dlg-bug-fields").style.display=kind==="bug"?"":"none";
+        fillColSelect(document.getElementById("dlg-col"),IDEA_COLS);
+        fillColSelect(document.getElementById("dlg-bcol"),BUG_COLS);
+        document.getElementById("dlg-title").textContent=(id?"Edit ":"Add ")+kind;
+        const x = id ? (kind==="bug"?bugs:ideas).find(o=>o.id===id) : null;
+        document.getElementById("dlg-title-in").value=x?x.title:"";
+        document.getElementById("dlg-type").value=x?x.type:(kind==="bug"?"bug":"idea");
+        document.getElementById("dlg-desc").value=x?(x.desc||""):"";
+        if(kind==="idea"){ document.getElementById("dlg-col").value=x?x.col:"backlog"; document.getElementById("dlg-score").value=x?(x.score||""):""; document.getElementById("dlg-branch").value=x?(x.branch||""):""; }
+        else { document.getElementById("dlg-bcol").value=x?x.col:"new"; document.getElementById("dlg-area").value=x?(x.area||""):""; }
+        document.getElementById("dlg").showModal();
+      }
+      function saveDlg(){
+        const title=document.getElementById("dlg-title-in").value.trim();
+        if(!title){ alert("Title required."); return; }
+        const type=document.getElementById("dlg-type").value;
+        const desc=document.getElementById("dlg-desc").value.trim();
+        if(dlgKind==="idea"){
+          const o={ id:dlgEditId||"u"+Date.now().toString(36), title, type, desc, col:document.getElementById("dlg-col").value, score:document.getElementById("dlg-score").value, branch:document.getElementById("dlg-branch").value.trim() };
+          if(dlgEditId){ ideas[ideas.findIndex(i=>i.id===dlgEditId)]=o; } else ideas.push(o);
+          save(LS.ideas,ideas);
+        } else {
+          const o={ id:dlgEditId||"u"+Date.now().toString(36), title, type, desc, col:document.getElementById("dlg-bcol").value, area:document.getElementById("dlg-area").value.trim() };
+          if(dlgEditId){ bugs[bugs.findIndex(b=>b.id===dlgEditId)]=o; } else bugs.push(o);
+          save(LS.bugs,bugs);
         }
-        renderQR();
-        const cl = document.getElementById("release-checklist");
-        cl.innerHTML = "";
-        STAGES.forEach(([s, d], i) => {
-          const li = document.createElement("li");
-          li.innerHTML = `<label><input type="checkbox"> <b>${i + 1}. ${s}</b> — <span class="small">${d}</span></label>`;
-          cl.appendChild(li);
-        });
-        ["prev-html", "expo-url"].forEach((id) =>
-          document.getElementById(id).addEventListener("input", () => {
-            localStorage.setItem(PREV_KEY, JSON.stringify({ html: document.getElementById("prev-html").value, expo: document.getElementById("expo-url").value }));
-          })
-        );
+        document.getElementById("dlg").close(); rerender();
       }
-      function renderQR() {
-        const url = document.getElementById("expo-url").value.trim();
-        const slot = document.getElementById("qr-slot");
-        if (!url) { slot.innerHTML = '<p class="small">Paste an Expo URL above to generate a scannable QR for your phone.</p>'; return; }
-        const src = "https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=" + encodeURIComponent(url);
-        slot.innerHTML = `<img src="${src}" alt="Expo QR" width="220" height="220" /><div><p class="small">Scan with your phone camera or the Expo Go app.</p><p class="small path">${esc(url)}</p></div>`;
+      function editItem(kind,id,e){ e?.stopPropagation(); openDlg(kind,id); }
+      function delItem(kind,id,e){ e?.stopPropagation(); if(!confirm("Delete?")) return; if(kind==="bug"){bugs=bugs.filter(b=>b.id!==id);save(LS.bugs,bugs);}else{ideas=ideas.filter(i=>i.id!==id);save(LS.ideas,ideas);} rerender(); }
+      function resetIdeas(){ if(!confirm("Restore ideas from docs/ideas.md seed?")) return; ideas=JSON.parse(JSON.stringify(IDEA_SEED)); save(LS.ideas,ideas); rerender(); }
+      function exportJSON(which){ const data=which==="bugs"?bugs:ideas; const t=JSON.stringify(data,null,2); navigator.clipboard.writeText(t).then(()=>alert("Copied "+data.length+" "+which+"."),()=>prompt("Copy:",t)); }
+
+      // ───────── releases ─────────
+      function renderReleases(){
+        document.getElementById("tk-i").textContent=VERSION; document.getElementById("tk-a").textContent=VERSION;
+        const saved=load(LS.prev,{});
+        if(saved.html) document.getElementById("prev-html").value=saved.html;
+        if(saved.expo) document.getElementById("expo-url").value=saved.expo;
+        renderQR();
+        const cl=document.getElementById("rel-checklist"); cl.innerHTML="";
+        STAGES.forEach(([s,d],i)=>{ const li=document.createElement("li"); li.innerHTML=`<label><input type="checkbox"> <b>${i+1}. ${s}</b> — <span class="small">${d}</span></label>`; cl.appendChild(li); });
+        ["prev-html","expo-url"].forEach(id=>document.getElementById(id).addEventListener("input",()=>save(LS.prev,{html:document.getElementById("prev-html").value,expo:document.getElementById("expo-url").value})));
+      }
+      function renderQR(){
+        const url=document.getElementById("expo-url").value.trim(); const slot=document.getElementById("qr-slot");
+        if(!url){ slot.innerHTML='<p class="small">Paste an Expo URL above to generate a scannable QR.</p>'; return; }
+        slot.innerHTML=`<img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}" width="200" height="200" alt="Expo QR"/><div><p class="small">Scan with your phone / Expo Go.</p><p class="small path">${esc(url)}</p></div>`;
       }
 
-      // ─────────────────────────── FLAGS ───────────────────────────
-      const FLAG_KEY = "afa.pm.flags.v1";
-      let flagState = loadFlagState();
-      function loadFlagState() {
-        const o = {};
-        FLAGS.forEach((f) => (o[f.key] = f.def));
-        try { const r = JSON.parse(localStorage.getItem(FLAG_KEY)); if (r && typeof r === "object") Object.assign(o, r); } catch {}
-        return o;
-      }
-      function renderFlags() {
-        const el = document.getElementById("flag-list");
-        el.innerHTML = "";
-        FLAGS.forEach((f) => {
-          const changed = flagState[f.key] !== f.def;
-          const div = document.createElement("div");
-          div.className = "flag";
-          div.innerHTML = `
-            <div class="meta">
-              <div class="k">${f.key} ${changed ? '<span class="pill changed">changed</span>' : `<span class="pill">default ${f.def ? "on" : "off"}</span>`}</div>
-              <div class="d">${f.desc}</div>
-            </div>
-            <label class="toggle"><input type="checkbox" ${flagState[f.key] ? "checked" : ""} onchange="setFlag('${f.key}', this.checked)"><span class="switch"></span></label>`;
+      // ───────── flags ─────────
+      function renderFlags(){
+        const el=document.getElementById("flag-list"); el.innerHTML="";
+        FLAGS.forEach(f=>{
+          const eff=effFlag(f.key), changed=eff!==f.def;
+          const div=document.createElement("div"); div.className="flag";
+          div.innerHTML=`<div><div class="k">${f.key} ${changed?'<span class="pill changed">changed</span>':(eff?'<span class="pill on">on</span>':`<span class="pill">default off</span>`)}</div><div class="d">${f.desc}</div></div><label class="toggle"><input type="checkbox" ${eff?"checked":""} onchange="setFlag('${f.key}',this.checked)"><span class="switch"></span></label>`;
           el.appendChild(div);
         });
       }
-      function setFlag(k, v) { flagState[k] = v; localStorage.setItem(FLAG_KEY, JSON.stringify(flagState)); renderFlags(); }
-      function resetFlags() { FLAGS.forEach((f) => (flagState[f.key] = f.def)); localStorage.setItem(FLAG_KEY, JSON.stringify(flagState)); renderFlags(); document.getElementById("flag-output").innerHTML = ""; }
-      function genFlagCode() {
-        const lines = FLAGS.map((f) => `  ${f.key}: ${flagState[f.key]},`).join("\n");
-        const code = `export const DEFAULT_FLAGS: FeatureFlags = {\n${lines}\n};`;
-        const changes = FLAGS.filter((f) => flagState[f.key] !== f.def).map((f) => `${f.key}: ${f.def} → ${flagState[f.key]}`);
-        const out = document.getElementById("flag-output");
-        out.innerHTML = `
-          <div class="card">
-            <h3 style="margin-top:0">New DEFAULT_FLAGS block</h3>
-            ${changes.length ? `<p class="small">Changes: ${changes.join(" · ")}</p>` : '<p class="small">No changes from current defaults.</p>'}
-            <pre id="flag-code">${esc(code)}</pre>
-            <div class="row">
-              <button class="act" onclick="copyFlagCode()">Copy code</button>
-              <button class="ghost" onclick="copyClaudeCmd()">Copy "ask Claude" instruction</button>
-            </div>
-            <div class="ok-note">Paste the code into <code>packages/game-shell/src/featureFlags.ts</code>, or paste the instruction to Claude and it edits the file on a <code>chore/flags-…</code> branch. A default flip ships to <b>everyone</b>, so it goes through a PR.</div>
-          </div>`;
+      function setFlag(k,v){ const f=FLAGS.find(x=>x.key===k); if(v===f.def) delete flagOverrides[k]; else flagOverrides[k]=v; save(LS.flags,flagOverrides); rerender(); }
+      function flagsAll(v){ FLAGS.forEach(f=>{ if(v===f.def) delete flagOverrides[f.key]; else flagOverrides[f.key]=v; }); save(LS.flags,flagOverrides); rerender(); }
+      function resetFlags(){ flagOverrides={}; save(LS.flags,flagOverrides); document.getElementById("flag-output").innerHTML=""; rerender(); }
+      function genFlagCode(){
+        const lines=FLAGS.map(f=>`  ${f.key}: ${effFlag(f.key)},`).join("\n");
+        const code=`export const DEFAULT_FLAGS: FeatureFlags = {\n${lines}\n};`;
+        const changes=FLAGS.filter(f=>effFlag(f.key)!==f.def).map(f=>`${f.key}: ${f.def} → ${effFlag(f.key)}`);
+        document.getElementById("flag-output").innerHTML=`<div class="card"><h3 style="margin-top:0;text-transform:none;letter-spacing:0;color:var(--text)">New DEFAULT_FLAGS</h3>${changes.length?`<p class="small">Changes: ${esc(changes.join(" · "))}</p>`:'<p class="small">No changes from defaults.</p>'}<pre id="flag-code">${esc(code)}</pre><div class="row"><button class="act" onclick="copyText(document.getElementById('flag-code').textContent,'Code copied.')">Copy code</button><button class="ghost" onclick="copyClaude()">Copy "ask Claude" instruction</button></div></div>`;
       }
-      function copyFlagCode() {
-        const t = document.getElementById("flag-code").textContent;
-        navigator.clipboard.writeText(t).then(() => alert("Code copied."), () => prompt("Copy:", t));
-      }
-      function copyClaudeCmd() {
-        const changes = FLAGS.filter((f) => flagState[f.key] !== f.def).map((f) => `${f.key}=${flagState[f.key]}`);
-        const cmd = changes.length
-          ? `Apply these feature-flag defaults in packages/game-shell/src/featureFlags.ts on a chore/flags branch, then PR: ${changes.join(", ")}`
-          : `No flag changes to apply.`;
-        navigator.clipboard.writeText(cmd).then(() => alert("Instruction copied — paste it to Claude."), () => prompt("Copy:", cmd));
+      function copyText(t,msg){ navigator.clipboard.writeText(t).then(()=>alert(msg),()=>prompt("Copy:",t)); }
+      function copyClaude(){
+        const changes=FLAGS.filter(f=>effFlag(f.key)!==f.def).map(f=>`${f.key}=${effFlag(f.key)}`);
+        const cmd=changes.length?`Apply these feature-flag defaults in packages/game-shell/src/featureFlags.ts on a chore/flags branch, then PR: ${changes.join(", ")}`:"No flag changes to apply.";
+        copyText(cmd,"Instruction copied — paste it to Claude.");
       }
 
-      // ─────────────────────────── UTIL ───────────────────────────
-      function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-
-      // ─────────────────────────── INIT ───────────────────────────
-      buildNav();
-      renderStatus();
-      renderBugs();
-      renderIdeas();
-      renderReleases();
-      renderFlags();
-      if (location.hash) showTab(location.hash.slice(1));
+      // ───────── orchestration ─────────
+      function rerender(){ renderStatus(); renderBugs(); renderIdeas(); renderFlags(); updateBadges(); }
+      buildNav(); rerender(); renderReleases();
+      if(location.hash) showTab(location.hash.slice(1));
     </script>
   </body>
 </html>
