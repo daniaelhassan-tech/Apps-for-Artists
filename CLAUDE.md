@@ -1,13 +1,24 @@
 # Apps for Artists — Project Conventions
 
-You are working in a pnpm monorepo that ships a calm, ASMR-style modular color-mixing game for mobile (Android-first via Expo / EAS, iOS later). This file is the source of truth for how to work in this repo. Read it on every session.
+You are working in a pnpm monorepo that ships a calm, ASMR-style modular color-mixing game for mobile (Android-first via Expo / EAS, iOS later). This file is the source of truth for **how to work** in this repo. The glossary of **what things mean** lives in [CONTEXT.md](./CONTEXT.md) — read it on every session along with this file.
 
-## What this repo is
+## Read these first
 
-- An **umbrella monorepo** for current and future artist-focused mobile apps.
-- First app: a color-match mode where users mix a target color from a palette of real pigments (named generically, e.g., "Phthalo Blue (PB15)") and get a perceptual-distance score.
-- Future modes (clay/nerikomi, candy extrusion, photo colorblocking) plug into the same `GameMode` contract — see "Architecture" below.
-- Owned by Forebuilder LLC. Public app name is TBD; the **repo and umbrella name is "Apps for Artists" / `apps-for-artists`**.
+| File                                                                     | Owns                              | When to open                                                                                                                     |
+| ------------------------------------------------------------------------ | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| [CLAUDE.md](./CLAUDE.md)                                                 | **Conventions** — how to work     | Every session. The rules of behavior (pnpm, verify, worktrees, branch naming, what to ask).                                      |
+| [CONTEXT.md](./CONTEXT.md)                                               | **Glossary** — what things mean   | Every session. Defines every project-specific term (mode, area, shell, staging vs. demo, painting palette, snap-near-mix, etc.). |
+| [docs/release/runbook.md](./docs/release/runbook.md)                     | **Release pipeline manual**       | When shipping. Documents the 9-stage `pnpm staging` pipeline, recovery from failures, preview gate.                              |
+| [docs/feature-flags.md](./docs/feature-flags.md)                         | **Flag conventions**              | When gating a feature, killing one off, or retiring a flag.                                                                      |
+| [docs/ideas.md](./docs/ideas.md)                                         | **Scored idea board**             | When capturing or graduating ideas into plans.                                                                                   |
+| [docs/plans/](./docs/plans/)                                             | **Per-goal implementation plans** | When starting a multi-session goal (one `*.md` file per goal).                                                                   |
+| [docs/adr/](./docs/adr/)                                                 | **Architecture Decision Records** | When recording _why_ a decision was made. Frozen once merged.                                                                    |
+| [docs/testing/engine-bugs.md](./docs/testing/engine-bugs.md)             | **Color-engine bug log**          | When logging engine math/recipe bugs.                                                                                            |
+| [docs/dashboard/morning-loop.html](./docs/dashboard/morning-loop.html)   | **Visual workflow guide**         | When you forget where to start.                                                                                                  |
+| [docs/dashboard/feature-flags.html](./docs/dashboard/feature-flags.html) | **Live flag toggle preview**      | When QA'ing what's gated by which flag.                                                                                          |
+| [docs/dashboard/ideas-board.html](./docs/dashboard/ideas-board.html)     | **Kanban view of ideas**          | When prioritizing or capturing on the fly.                                                                                       |
+
+These docs are **orthogonal**, not duplicates: CLAUDE.md = verbs, CONTEXT.md = nouns, ADRs = frozen past decisions, plans = in-flight work, ideas = unbuilt thoughts, runbook = operations.
 
 ## Hard rules (do not violate)
 
@@ -16,11 +27,17 @@ You are working in a pnpm monorepo that ships a calm, ASMR-style modular color-m
 3. **Never commit secrets or credentials.** Keystores, `.env`, Google service files are gitignored. If you generate one, do not stage it.
 4. **Don't modify `apps/mobile` or `packages/game-shell` when adding a new game mode.** Modes register themselves — see Architecture.
 5. **Conventional Commits.** Format: `feat:`, `fix:`, `chore:`, `refactor:`, `test:`, `docs:`, `ci:`. Optional scope: `feat(color-engine): ...`.
+6. **Never delete `apps/staging/website.html`.** It's gitignored anyway, but Dania keeps it on disk as her ongoing test surface. If a build step regenerates it, that's fine; deleting it manually is not.
 
-(Brand-name trademark hygiene is enforced by the `forbidden-strings` CI
-job at `.github/workflows/ci.yml` against `docs/forbidden-brand-strings.txt`.
-You don't need to police this in prose — the build fails closed if a
-forbidden term lands in shipped code.)
+(Brand-name trademark hygiene is enforced by the `forbidden-strings` CI job at `.github/workflows/ci.yml` against `docs/forbidden-brand-strings.txt`. You don't need to police this in prose — the build fails closed if a forbidden term lands in shipped code.)
+
+## HTML preview is Dania's real testing ground
+
+`pnpm demo` builds `apps/staging/website.html` and serves it. That HTML is the **primary feedback loop** — use it for ~90% of UI work. It renders through `react-native-web`.
+
+**What's invisible in HTML preview:** camera, photo picker, MMKV persistence, IAP, haptics, the real-GPU fluid engine, anything inside `*.native.tsx` / `*.android.tsx` / `*.ios.tsx` files. The web bundler picks `.web.tsx` first, then `.tsx` — never the platform-specific siblings. If a component looks wrong in HTML but the code looks right, check for a `.native.tsx` sibling — that's where the divergence is.
+
+**When HTML isn't enough**, use Expo Go via Metro tunnel (Stage 3 of `pnpm staging`) or an installed preview APK (`eas update --channel preview`). Both require `eas whoami` to match the Expo Go account on the phone. If Expo Go isn't showing the project under "Development servers," that's a phone↔CLI account mismatch or a network mismatch (try `--tunnel`).
 
 ## Architecture — the one decision that matters
 
@@ -37,24 +54,49 @@ export const ALL_MODES: GameMode<unknown, unknown>[] = [colorMatch];
 import { ALL_MODES } from '@afa/modes';
 ```
 
-Every mode implements `GameMode<TState, TScore>` from `@afa/game-shell`. If you find yourself wanting to `import` a specific mode anywhere outside `modes/index.ts`, you are doing it wrong.
+Every mode implements `GameMode<TState, TScore>` from `@afa/game-shell`. If you find yourself wanting to `import` a specific mode anywhere outside `modes/index.ts`, you are doing it wrong. **One sanctioned exception:** photo-paint imports `ColorMatchScreen` from color-match (see ADR-0005). No others.
 
 ## Repo layout
 
 ```
-apps/mobile/             # The Expo app shell (Expo Router, navigation, IAP, analytics wiring)
+apps/
+  mobile/                # The Expo app shell (Expo Router, navigation, IAP, analytics wiring)
+  staging/               # Build output for `pnpm demo` (website.html lives here — gitignored)
 packages/
-  color-engine/          # Pigment mixing math (ColorMixer interface, SpectralJSMixer, KubelkaMunkMixer). Pure, no React.
+  color-engine/          # Pigment mixing math (ColorMixer, SpectralJSMixer, KubelkaMunkMixer). Pure, no React.
   paint-data/            # Curated pigment palette as JSON (generic names, Color Index codes, reflectance curves)
   fluid-engine/          # WebGL hybrid particle-pigment renderer (the visual surface)
-  game-shell/            # GameMode contract, ModeHost, MMKV persistence — mode-agnostic shell only
-  UI-assets/             # Shared image assets (palette knife PNG, future icons)
+  game-shell/            # GameMode contract, ModeHost, MMKV persistence, featureFlags — mode-agnostic shell only
+  UI-assets/             # Shared image assets (palette knife PNG, paint tubes, palette.jpg)
 modes/
   index.ts               # ALL_MODES registry — the only file that changes when adding a mode
-  color-match/           # First GameMode — UI (ColorMatchScreen.tsx), engine (state/reducer/scoring/feedback), palette
+  color-match/           # First GameMode — UI, engine, palette
+  photo-paint/           # (planned) Second GameMode — see ADR-0005
+worktrees/               # Per-area working copies. Gitignored. One folder per active area.
+  color-engine/          # Persistent worktree for the color-engine area
+  color-match-game/      # Persistent worktree for the color-match game UI
+  fluid-engine/          # Persistent worktree for the WebGL renderer
+  shell-mobile/          # Persistent worktree for apps/mobile + packages/game-shell
+  release-eng/           # Persistent worktree for scripts/, .github/workflows/, docs/store/
+  planning/              # Persistent worktree for CLAUDE.md, CONTEXT.md, docs/adr/, docs/plans/, docs/dashboard/
+  photo-paint-game/      # Persistent worktree for the photo-paint mode
+  <feat-slug>/           # Ad-hoc worktrees for short-lived feature branches
+  <goal-slug>/           # Long-lived goal worktrees on experiment/* branches
 .claude/                 # Project-scoped Claude config (subagents, hooks, slash commands)
 .github/workflows/       # CI
-docs/                    # ADRs, mode contract spec, store-listing copy, privacy policy source, onboarding-flow.md
+docs/
+  adr/                   # Architecture Decision Records (0001…000N, frozen once merged)
+  plans/                 # Per-goal implementation plans (one *.md per multi-session goal)
+  release/               # Release runbook, CI contract, privacy policy source, screenshots/
+  store/                 # Play Store listing copy, feature graphic assets
+  testing/               # engine-bugs.md, fluid-engine-test-plan.md, tester onboarding
+  design/                # Journey + design-system HTML mocks
+  dashboard/             # HTML dashboards (morning-loop, feature-flags, ideas-board)
+  ideas.md               # Scored idea board
+  feature-flags.md       # Flag conventions
+  forbidden-brand-strings.txt  # CI-enforced trademark blocklist
+scripts/                 # Top-level build/release scripts
+  release/               # Per-stage scripts for `pnpm staging` (bump, notes, preview, etc.)
 ```
 
 ## Where things live (the findability section)
@@ -67,6 +109,7 @@ Frequent searches and where to land first:
 | Color-match state, reducer, scoring, feedback copy     | `modes/color-match/src/engine/`              |
 | Pigment palette + caption rendering                    | `modes/color-match/src/palette.ts`           |
 | `GameMode<TState, TScore>` contract                    | `packages/game-shell/src/GameMode.ts`        |
+| Feature flag definitions + defaults                    | `packages/game-shell/src/featureFlags.ts`    |
 | Mode registry (`ALL_MODES`)                            | `modes/index.ts`                             |
 | Persistence (MMKV) + `<ModeHost>`                      | `packages/game-shell/src/`                   |
 | Fluid simulation + particle system + paint physics     | `packages/fluid-engine/src/`                 |
@@ -75,167 +118,184 @@ Frequent searches and where to land first:
 | Palette-knife asset (transparent-bg PNG)               | `packages/UI-assets/PaletteKnife.png`        |
 | Onboarding flow design (stubbed; build-out pending)    | `docs/onboarding-flow.md`                    |
 | App shell entry (mounts `<ModeHost>`)                  | `apps/mobile/App.tsx`                        |
+| Scored idea board                                      | `docs/ideas.md`                              |
+| Per-goal plans                                         | `docs/plans/`                                |
+| ADRs (frozen decisions)                                | `docs/adr/`                                  |
+| Release pipeline manual                                | `docs/release/runbook.md`                    |
+| Engine bug log                                         | `docs/testing/engine-bugs.md`                |
+| Visual workflow / morning loop                         | `docs/dashboard/morning-loop.html`           |
+| Feature flag live preview                              | `docs/dashboard/feature-flags.html`          |
+| Drag-and-drop ideas Kanban                             | `docs/dashboard/ideas-board.html`            |
 
 ## Package naming
 
-All workspace packages use the `@afa/` scope (Apps for Artists). Example: `@afa/color-engine`, `@afa/mode-color-match`. The scope is unpublished — `"private": true` on every package — but the scoping prevents accidental npm publish.
+All workspace packages use the `@afa/` scope (Apps for Artists). The scope is unpublished — `"private": true` on every package — but the scoping prevents accidental npm publish.
 
-## Subagents available (in `.claude/agents/`)
+## Workflow loop
 
-- `mode-builder` — scaffolds a new game mode against the `GameMode` contract. Use when adding clay, candy, colorblocking, etc.
-- `pigment-engine` — owns `packages/color-engine`. Knows K–M math, ΔE2000, spectral data. Use for any color-math change.
-- `store-readiness` — pre-launch audit (privacy policy, data safety, content rating, target API level, screenshots). Use before Play Console submission.
-- `test-fixer` — given failing test output, reads source, proposes minimal fix.
-- `reviewer` — reviews PR diffs before requesting your approval. Catches obvious issues.
+This is the day-to-day in plain English. The visual version is [docs/dashboard/morning-loop.html](./docs/dashboard/morning-loop.html).
 
-Use them via the Agent tool with `subagent_type: <name>`.
+### Morning: three questions
+
+1. **What do I want to do?**
+   - Look at main → `pnpm demo`, open the HTML.
+   - Build a specific thing → start a new feature (next section).
+   - Ship what's on main → `pnpm demo` to sanity-check, then `pnpm staging`.
+   - No idea / brain fog → open [docs/dashboard/ideas-board.html](./docs/dashboard/ideas-board.html), pick from "Up next."
+
+2. **Which folder do I work in?** Each _area_ of code has its own persistent worktree. Pick the one that owns the files you'll touch (see Areas table below).
+
+3. **Am I starting fresh or continuing?**
+   ```bash
+   cd worktrees/<area>
+   git branch --show-current
+   ```
+   Empty output = idle, start fresh. Non-empty = in-flight; continue, or `git checkout --detach origin/main` to start a new branch.
+
+### The loop, once you're working
+
+1. Edit code. A `PostToolUse` hook runs `tsc --noEmit` + `eslint` on every save. Fix errors as they appear.
+2. `pnpm verify` before saying "done." (~30s. Typecheck + tests across all packages.)
+3. `git commit -m "feat(area): short description"` — Conventional Commits.
+4. `git push -u origin feat/<slug>` then `gh pr create`.
+5. After merge, return the worktree to idle:
+   ```bash
+   git fetch origin main
+   git checkout --detach origin/main
+   git branch -d feat/<slug>
+   ```
+
+### Starting a new feature — examples
+
+| You say…                                 | What happens                                                                                                                                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| "Add a new game mode (e.g., watercolor)" | Invoke `mode-builder` subagent. Scaffolds `modes/watercolor/` against the `GameMode` contract + adds one line to `modes/index.ts`. Branch: `feat/watercolor-mode-scaffold`.    |
+| "Fix the score-hint wording"             | `cd worktrees/color-match-game`, edit `modes/color-match/src/engine/feedback.ts`, branch `fix/score-hint-wording`. Pure text, no math.                                         |
+| "Add a pigment (e.g., Cerulean Blue)"    | `cd worktrees/color-engine`, invoke `pigment-engine` subagent — it knows the reflectance data format. Branch: `feat/add-cerulean`.                                             |
+| "Record a decision"                      | `cd worktrees/planning`. Next ADR number under `docs/adr/`. Frozen once merged — write ADR-0007 to supersede ADR-0006 if you change your mind.                                 |
+| "Flip a flag for myself to QA"           | Tap version label 5× in Settings → toggle in dev panel. Persists to MMKV per device, no PR. For _everyone_: edit `DEFAULT_FLAGS` in `packages/game-shell/src/featureFlags.ts`. |
+| "Ship what's on main"                    | From anywhere: `pnpm demo` to verify HTML, then `pnpm staging`. Resume after failure with `pnpm staging:resume`.                                                               |
+
+### Logging a bug (practical)
+
+- **Engine bug** (math, ΔE, recipes): say _"log this engine bug: …"_ mid-session. The assistant appends a dated row to `docs/testing/engine-bugs.md` without leaving your current branch. No chat switch needed.
+- **UX/gameplay bug you'll fix today:** skip the log. Open `worktrees/color-match-game` (or wherever it lives), branch `fix/<short>`, fix, PR. Time-to-PR < 30 min.
+- **Bug you spotted but won't fix soon:** open [docs/dashboard/ideas-board.html](./docs/dashboard/ideas-board.html), add a card with type=`bug` to Backlog.
+
+One chat per branch is the cleanest pattern. Don't keep a single chat alive across many days — context loses fidelity through compaction.
+
+### Capturing an idea mid-session
+
+Don't context-switch. Just say _"capture idea: <one-line>"_. The assistant will:
+
+1. Append a row to `docs/ideas.md`.
+2. Score conservatively against the four-axis rubric (value / addictive / ASMR / cost).
+3. Continue your actual task immediately.
+
+The ideas board can be reordered visually without commits — state persists in browser `localStorage`. Ideas graduate from the board into `docs/plans/<slug>.md` only when committing build cycles.
+
+### Branch management — default rules
+
+- **One branch = one PR = one area.** Default.
+- **Cross-area PRs allowed** when changes are tightly coupled (e.g., a `ColorMixer` interface change + its consumer). Acknowledge in the PR description.
+- **Don't keep a branch >5 days.** Rebases get painful. Land partial work behind a feature flag (default off) if you need to ship in slices.
+- **Branch prefixes:** `feat/` `fix/` `chore/` `docs/` `refactor/` `test/` `ci/` for work that intends to merge. `experiment/<slug>` for long-lived exploration that may not merge.
+- **Never** `claude/<anything>`. Never adjective-noun-hex (e.g., `recursing-bell-f38b78`). A `PreToolUse` hook blocks these.
+
+### Shipping
+
+- `pnpm demo` — preview main locally before any release. Builds `apps/staging/website.html` and starts Expo Go dev server. Re-invoking kills the prior dev server.
+- `pnpm staging` — the 9-stage Play release pipeline. See [docs/release/runbook.md](./docs/release/runbook.md) — never re-derive. Use `pnpm staging --minor` / `--major` for non-patch bumps, `pnpm staging:resume` after a mid-pipeline failure, `pnpm staging:<stage>` to re-run one stage.
+
+Always run `pnpm demo` first and confirm the preview looks right before `pnpm staging`.
 
 ## Quality gates (autonomous loop)
 
 - **On every Edit/Write** to a `.ts`/`.tsx` file: a `PostToolUse` hook runs `tsc --noEmit` and `eslint` on changed files. Fix errors immediately.
 - **On every `git commit`**: a `pre-commit` hook (husky) runs `lint-staged` (prettier + eslint on staged files).
 - **Before declaring a task done**: run `pnpm verify`. Don't say "done" until it passes.
-- **On every PR**: CI runs full verify + EAS preview build. PRs cannot merge with failing CI.
+- **On every PR**: CI runs full verify + a staging HTML smoke test + forbidden-brand-string scan. See [docs/release/ci-contract.md](./docs/release/ci-contract.md). PRs cannot merge with failing CI.
 
 If a check fails, fix it. Don't disable the hook. Don't `--no-verify`. The user has explicitly asked for these gates to be strict.
 
-## Worktrees
+## Subagents available (in `.claude/agents/`)
 
-**All worktrees live at `/Users/dania/Code/apps-for-artists/worktrees/<sensible-name>/`** — that is, inside this repo's root, in a top-level `worktrees/` directory (gitignored), named for the work. The directory name is the human-readable slug of the work (the area, the goal, or the feature). The branch inside it changes with each task.
+Project-scoped specialists. Use them via the Agent tool with `subagent_type: <name>`.
 
-### Path conventions — what is allowed and what is banned
+- `mode-builder` — scaffolds a new game mode against the `GameMode` contract. Use when adding a new mode.
+- `pigment-engine` — owns `packages/color-engine`. Knows K–M math, ΔE2000, spectral data. Use for any color-math change.
+- `store-readiness` — pre-launch audit (privacy policy, data safety, content rating, target API level, screenshots). Use before Play Console submission.
+- `test-fixer` — given failing test output, reads source, proposes minimal fix.
+- `reviewer` — reviews PR diffs before requesting your approval. Catches obvious issues.
 
-**Allowed:**
+**General orchestration agents** (`chief`, `julia`, `priya`, `pax`) live globally at `~/.claude/agents/`. They aren't actively used in this project. If you feel overwhelmed and want orientation, dispatch `chief` ("what's in flight?", "morning queue"); otherwise the project-scoped agents above cover the common cases.
 
-- Area worktrees: `worktrees/<area>/` — e.g. `worktrees/color-engine/`, `worktrees/fluid-engine/`. Persistent; one per active area.
-- Goal worktrees (multi-session exploration): `worktrees/<goal-slug>/` — e.g. `worktrees/game-progression-goal/`. Tied to a long-lived `experiment/<slug>` branch.
-- Ad-hoc feature worktrees: `worktrees/<feat-slug>/` — e.g. `worktrees/per-axis-delta-api/`. Removed after merge.
+## Areas & Worktrees
+
+This repo is organized into **areas** — logical work units that map to one or more package directories. Each currently-active area has a **persistent worktree** at `worktrees/<area>/`. The canonical vocabulary lives in [CONTEXT.md](./CONTEXT.md); this section maps area → worktree → owned files.
+
+| Area                 | Persistent worktree          | Owns                                                                                     |
+| -------------------- | ---------------------------- | ---------------------------------------------------------------------------------------- |
+| **color-engine**     | `worktrees/color-engine`     | `packages/color-engine/`, `packages/paint-data/`                                         |
+| **color-match-game** | `worktrees/color-match-game` | `modes/color-match/`                                                                     |
+| **fluid-engine**     | `worktrees/fluid-engine`     | `packages/fluid-engine/`                                                                 |
+| **shell-mobile**     | `worktrees/shell-mobile`     | `apps/mobile/` (incl. `eas.json`, `app.json`, `metro.config.js`), `packages/game-shell/` |
+| **release-eng**      | `worktrees/release-eng`      | `scripts/`, `docs/store/`, `docs/forbidden-brand-strings.txt`, `.github/workflows/`      |
+| **planning**         | `worktrees/planning`         | `CLAUDE.md`, `CONTEXT.md`, `docs/adr/`, `docs/plans/`, `docs/dashboard/`                 |
+| **photo-paint-game** | `worktrees/photo-paint-game` | `modes/photo-paint/` (active iteration)                                                  |
+| _ad-hoc feature_     | `worktrees/<feat-slug>`      | Shell-only changes, new-mode scaffolding, isolated fixes. Removed at merge.              |
+| _goal (long-lived)_  | `worktrees/<goal-slug>`      | Multi-session exploration on an `experiment/<slug>` branch.                              |
+
+### Ownership rules
+
+- **By-location** — a file is owned by the area whose directory contains it. `eas.json` is shell-mobile, not release-eng, even though it's release-relevant. Worktree boundaries follow the filesystem.
+- **Planning is shared, not parallel** — `CLAUDE.md`, `CONTEXT.md`, `docs/adr/`, `docs/plans/`, and `docs/dashboard/` belong to the **planning** area. Any other worktree that needs the latest planning state pulls main; no worktree edits these files locally. There is **never** more than one in-flight branch modifying these files. If a planning-doc change becomes necessary mid-feature in another worktree, finish the feature first, then open a planning PR — do not duplicate the change across two branches.
+- **Cross-area PRs** — default is one PR per area. Cross-area PRs are allowed when changes are tightly coupled. Pick the worktree where the _origin_ of the change lives; acknowledge the cross-area touch in the PR description. A `PreToolUse` hook (`.claude/scripts/check-area-ownership.sh`) warns when an Edit/Write touches files outside the current worktree's owned paths.
+- **Mode worktree lifecycle** — a mode worktree exists while the mode is in active iteration. When the mode ships and stabilizes, `git worktree remove` it. Spin up an ad-hoc worktree for occasional follow-up edits.
+- **Registry edits** — a mode is added to `modes/index.ts` only when it has at least an empty rendering screen and one passing smoke test. Half-built modes never appear in `ALL_MODES`.
+
+### Worktree path rules
+
+**Allowed paths:**
+
+- Area worktrees: `worktrees/<area>/` — persistent; one per active area.
+- Goal worktrees: `worktrees/<goal-slug>/` — long-lived exploration on `experiment/<slug>` branches.
+- Ad-hoc feature worktrees: `worktrees/<feat-slug>/` — removed after merge.
 
 **Permanently banned:**
 
-- Any path under `.claude/worktrees/` — never. Claude cannot audit what it cannot find, and Dania has been unable to locate her own in-flight work because of this.
-- Any sibling directory like `~/Code/apps-for-artists-worktrees/` — replaced by the in-repo `worktrees/` directory.
-- Auto-generated random names: `claude/<random>`, `eloquent-germain-<hex>`, `mystifying-euclid-<hex>`, any adjective-noun-hex slug. These pre-2026-05-20 accumulated to 25+ random-name branches and 13+ random-name worktrees and made the repo impossible to audit. **Never again.**
+- `.claude/worktrees/*` — Claude's harness-spawned isolation worktrees. Banned because Dania can't audit her own work when it lives there.
+- Sibling-of-repo paths like `~/Code/apps-for-artists-worktrees/` — replaced by the in-repo `worktrees/` directory.
+- Auto-generated random names: `claude/<random>`, adjective-noun-hex slugs.
 
-### Branch naming
+**Never use `isolation: "worktree"` on Agent calls.** Sub-agents work in the same area worktree as the parent. If isolation is needed for safety, create a named ad-hoc worktree at `worktrees/<sensible-slug>/` first.
 
-- `feat/<slug>`, `fix/<slug>`, `chore/<slug>`, `docs/<slug>`, `refactor/<slug>`, `test/<slug>`, `ci/<slug>` — standard work branches that intend to merge.
-- `experiment/<slug>` — **live branches** for long-lived exploratory work that may or may not merge. Distinct from the `experiment/<name>` _tag_ convention used for archived dead branches (see CONTEXT.md): live branches with the `experiment/` prefix are distinguished by being branches, not tags.
-- Never `claude/<anything>`. Never a random adjective-noun-hex slug.
+### Enforcement
 
-### How Claude maps a task to a worktree
-
-1. Read the user's request. Identify which area owns the relevant files (see the Areas table below), or whether the work is a goal (multi-session exploration) or a one-off ad-hoc feature.
-2. Locate the worktree: `git worktree list | grep <slug>`. If missing, create it at the correct path from the repo root:
-   - `git worktree add worktrees/<slug> -b <branch-prefix>/<slug> origin/main`
-3. Check the worktree's current branch: `git -C worktrees/<slug> branch --show-current`. Empty output means idle (detached HEAD).
-4. If **idle**: propose a branch name (`feat/<short>`, `fix/<short>`, etc.) and confirm before creating it.
-5. If **on a named branch**: ask whether to continue that work or start a fresh branch.
-6. Do all work from that worktree. Commit, push, open PR with a human-readable name.
-
-### Never use `isolation: "worktree"` on Agent calls
-
-The `Agent` tool accepts an `isolation: "worktree"` parameter that auto-spawns
-`.claude/worktrees/<random>/` for the sub-agent. **Never pass this in this
-project.** Sub-agents should work in the same area worktree as the parent
-session. If a sub-agent needs an isolated copy for safety, create a named
-ad-hoc worktree at `worktrees/<sensible-slug>/` first and `cd` into it from
-within the agent.
-
-If the harness or FleetView UI defaults to isolation, that default needs to be
-turned off at the harness level — the project hooks can only block usage after
-the fact, not prevent the spawn.
-
-### Enforcement (automatic)
-
-The ban is mechanically enforced by `.claude/scripts/check-worktree-location.sh`,
-a `PreToolUse` hook on Bash / Edit / Write / MultiEdit. Any tool call from a
-banned worktree path (`.claude/worktrees/*` or `apps-for-artists-worktrees/*`)
-is blocked with an error explaining how to migrate. Any tool call from an
-in-repo worktree on a banned branch name (`claude/*` or adjective-noun-hex) is
-also blocked. The user no longer has to audit by hand.
-
-If the Claude Code harness auto-spawns an isolation worktree under
-`.claude/worktrees/<random>/`, the first tool call there will fail. Recover by
-either pushing the work to a `feat/<slug>` branch in the appropriate area
-worktree, or removing the throwaway worktree.
-
-Manual audit, when needed:
-
-```bash
-git worktree list
-```
-
-`main` is always green and always shippable.
-
-### Triage queue for the 9 random-named worktrees with real work
-
-As of 2026-05-27 there are nine random-named worktrees under `.claude/worktrees/`
-that still hold real uncommitted or unpushed work (e.g., `feat/fluid-color-match`
-is 10 commits ahead of main). Walking through these requires you in the loop —
-no auto-decisions are safe. Run when ready:
+`.claude/scripts/check-worktree-location.sh` (a `PreToolUse` hook on Bash / Edit / Write / MultiEdit) blocks tool calls from banned worktree paths and from banned branch names. If accumulated random-named worktrees need cleanup, run:
 
 ```bash
 .claude/scripts/triage-worktrees.sh
 ```
 
-The script shows each worktree's dirty files and unpushed commits, then prompts:
-recover (push branch to origin), discard (reset + remove), or skip.
+The script walks each non-conforming worktree, shows dirty files + unpushed commits, and prompts: recover, discard, or skip. Use it whenever the random-name worktrees pile up.
 
-## Areas & Worktrees
+### Branch naming
 
-This repo is organized into **areas** — logical work units that map to one or more package directories. Each currently-active area has a **persistent worktree** at `worktrees/<area>/`. The canonical vocabulary lives in [CONTEXT.md](./CONTEXT.md) (single source of truth for terms); this section lists where each area's worktree lives and what it owns.
-
-| Area                 | Persistent worktree          | Owns                                                                                                                                |
-| -------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **color-engine**     | `worktrees/color-engine`     | `packages/color-engine/`, `packages/paint-data/`                                                                                    |
-| **color-match-game** | `worktrees/color-match-game` | `modes/color-match/`                                                                                                                |
-| **fluid-engine**     | `worktrees/fluid-engine`     | `packages/fluid-engine/`                                                                                                            |
-| **shell-mobile**     | `worktrees/shell-mobile`     | `apps/mobile/` (incl. `eas.json`, `app.json`, `metro.config.js`), `packages/game-shell/`                                            |
-| **release-eng**      | `worktrees/release-eng`      | `scripts/`, `docs/store/`, `docs/forbidden-brand-strings.txt`, `.github/workflows/`                                                 |
-| **planning**         | `worktrees/planning`         | `CLAUDE.md`, `CONTEXT.md`, `docs/adr/`, `docs/plans/` — the cross-cutting planning and convention surface that any area may consult |
-| _ad-hoc feature_     | `worktrees/<feat-slug>`      | Shell-only changes, new-mode scaffolding, isolated fixes. Removed at merge.                                                         |
-| _goal (long-lived)_  | `worktrees/<goal-slug>`      | Multi-session exploration on an `experiment/<slug>` branch. e.g. `worktrees/game-progression-goal/`.                                |
-| _future_ shell-web   | `worktrees/shell-web`        | `apps/web/` + `packages/game-shell/` — when web actually ships                                                                      |
-
-### Ownership rules
-
-- **By-location** — a file is owned by the area whose directory contains it. `eas.json` is shell-mobile, not release-eng, even though it's release-relevant. Worktree boundaries follow the filesystem.
-- **Planning is shared, not parallel** — `CLAUDE.md`, `CONTEXT.md`, and `docs/adr/` belong to the **planning** area. Any other worktree that needs the latest planning state pulls main; no worktree edits these files locally. There is **never** more than one in-flight branch modifying these files. If a planning-doc change becomes necessary mid-feature in another worktree, finish the feature first, then open a planning PR from the planning worktree — do not duplicate the change across two branches.
-- **Cross-area PRs** — default is one PR per area. Cross-area PRs are allowed when changes are tightly coupled (e.g., a `ColorMixer` interface change that must ship with its consumer update). Pick the worktree where the _origin_ of the change lives; acknowledge the cross-area touch in the PR description. A `PreToolUse` hook (`.claude/scripts/check-area-ownership.sh`) emits a warning whenever an Edit / Write / MultiEdit touches a file outside the current worktree's owned paths — the warning is a prompt to either justify the cross-area touch in the PR or split it into a separate PR from the owning worktree.
-- **Mode worktree lifecycle** — a mode worktree exists while the mode is in active iteration. When the mode ships and stabilizes, `git worktree remove` it. Spin up an ad-hoc worktree for occasional follow-up edits.
-- **Registry edits** — a mode is added to `modes/index.ts` only when it has at least an empty rendering screen and one passing smoke test. Half-built modes never appear in `ALL_MODES`.
-
-### Area worktree states
-
-**Idle** — detached HEAD, pointing at latest main. No branch = nothing to clean up. This is the resting state between tasks.
-
-**Active** — on a named `feat/*`, `fix/*`, `chore/*`, or `docs/*` branch. One branch = one PR in progress.
-
-**How Claude works across sessions:**
-
-Claude identifies the area from the task description — _not_ from which directory was opened. Mapping examples: "tune the fluid engine" → `fluid-engine`, "fix the score hint" → `color-match-game`, "update the release notes script" → `release-eng`. Claude then locates the worktree, checks its state, and proposes a branch name before touching any files.
-
-Claude determines state by running `git -C worktrees/<area> branch --show-current` from the repo root at the start of any session. Empty = idle, propose a branch name and confirm. Non-empty = active, ask whether to continue or start fresh.
-
-**Finishing a task:**
-After the PR merges, return the worktree to idle:
-
-```bash
-cd /Users/dania/Code/apps-for-artists/worktrees/<area>
-git fetch origin main
-git checkout --detach origin/main
-git branch -d feat/<finished-task>
-```
+- `feat/<slug>` `fix/<slug>` `chore/<slug>` `docs/<slug>` `refactor/<slug>` `test/<slug>` `ci/<slug>` — standard work branches that intend to merge.
+- `experiment/<slug>` — **live branches** for long-lived exploratory work that may or may not merge. Distinct from the `experiment/<name>` **tag** convention used for archived dead branches (see CONTEXT.md).
+- Never `claude/<anything>`. Never a random adjective-noun-hex slug.
 
 ### Platform divergence
 
-When a mode's UX needs to differ between platforms, the divergence lives **in the mode dir**, not in a platform shell. Two axes:
+When a mode's UX needs to differ between platforms, the divergence lives **in the mode dir**, not in a platform shell.
 
-- **Mobile vs. web:** start with `react-native-web` so the same `ColorMatchScreen.tsx` renders everywhere; when a wall is hit, add a sibling `.web.tsx`. The web bundler picks `.web.tsx`; Metro picks anything else.
-- **iOS vs. Android (within mobile):** Metro resolves `.ios.tsx` → `.native.tsx` → `.tsx` on iOS and `.android.tsx` → `.native.tsx` → `.tsx` on Android. Add an `.ios.tsx` or `.android.tsx` sibling only when a real platform wall is hit; most modes never need either. The `shell-mobile` area stays **one Expo app** that builds for both — never split into `shell-ios` / `shell-android`. iOS- and Android-specific configuration (bundle IDs, permissions, build profiles) lives side by side in `apps/mobile/app.json` and `apps/mobile/eas.json`.
+- **Mobile vs. web:** start with `react-native-web` so the same `ColorMatchScreen.tsx` renders everywhere. When a wall is hit, add a sibling `.web.tsx`. The web bundler picks `.web.tsx`; Metro picks anything else.
+- **iOS vs. Android:** Metro resolves `.ios.tsx` → `.native.tsx` → `.tsx` on iOS and `.android.tsx` → `.native.tsx` → `.tsx` on Android. Add `.ios.tsx` / `.android.tsx` siblings only when a real wall is hit. The `shell-mobile` area stays **one Expo app** that builds for both — never split into `shell-ios` / `shell-android`.
 
-The shell never owns gameplay UI. See `docs/adr/0001-platform-divergence-in-mode-dir.md`.
+See `docs/adr/0001-platform-divergence-in-mode-dir.md`. The shell never owns gameplay UI.
+
+`main` is always green and always shippable. Manual worktree audit when needed: `git worktree list`.
 
 ## Things you do NOT need to ask before doing
 
@@ -243,6 +303,8 @@ The shell never owns gameplay UI. See `docs/adr/0001-platform-divergence-in-mode
 - Adding tests for code you wrote.
 - Bumping a dev dependency to fix a known issue.
 - Refactoring within a single package as long as the public exports don't change.
+- Capturing an idea into `docs/ideas.md` mid-session.
+- Logging an engine bug into `docs/testing/engine-bugs.md` mid-session.
 
 ## Things you DO need to ask before doing
 
@@ -251,6 +313,8 @@ The shell never owns gameplay UI. See `docs/adr/0001-platform-divergence-in-mode
 - Touching anything in `apps/mobile/App.tsx` (the shell mount) or the mode registry beyond adding modes.
 - Modifying store-listing copy, privacy policy, or anything that ships to users.
 - Changing CI gates or pre-commit hooks.
+- Editing `DEFAULT_FLAGS` (a flag flip ships to everyone — discuss the rollout first).
+- Retiring a feature flag (verify the 30-days-on-no-issues condition first).
 
 ## Useful commands
 
@@ -262,31 +326,11 @@ pnpm -F mobile start                  # Start Expo dev server
 pnpm -F mobile android                # Build + run on connected Android device
 ```
 
-## Build scripts (use these — don't re-derive)
+## Build scripts — trigger phrases
 
-- **`pnpm demo`** (`scripts/build-demo.mjs`) — "build a demo off main." Produces `apps/staging/website.html` and starts the Expo Go dev server tagged to `forebuilder/ultramarine`. Re-invoking `pnpm demo` kills the prior dev server and replaces it. Trigger when the user says any of: "build a demo," "build a preview off main," "run the staging demo," "show me main," "what does main look like right now," "rebuild the demo."
-- **`pnpm staging`** (`scripts/build-staging.mjs`) — "build the app and ship it." Runs the full release cycle end-to-end: EAS cloud build (production profile, AAB) → `eas submit` to Play **internal** testing track → promote the same AAB to Play **closed** testing (alpha) track → push auto-generated release notes to both tracks. Trigger when the user says any of: "build to staging," "build the APK," "build the updated APK and push to store," "build for Play Store internal," "ship to internal track," "build the production candidate." Closed testing also gets the build so the 14-day / 12-tester pre-production clock keeps running automatically.
+Two top-level scripts. **Never re-derive what they do — delegate to the runbook.**
 
-Always run `pnpm demo` first and confirm the verification checklist passes before running `pnpm staging`.
+- **`pnpm demo`** (`scripts/build-demo.mjs`) — builds `apps/staging/website.html` and starts the Expo Go dev server. Re-invoking kills the prior dev server. **Trigger when the user says:** "build a demo," "build a preview off main," "run the staging demo," "show me main," "what does main look like right now," "rebuild the demo."
+- **`pnpm staging`** (`scripts/build-staging.mjs` → `scripts/release/*`) — the **9-stage Play release pipeline**: `bump → notes → preview (y/N gate) → build → submit → promote → notes-push → tag → screenshot`. State is checkpointed in `.release-state.json` so failures resume cleanly. Full detail in [docs/release/runbook.md](./docs/release/runbook.md). **Trigger when the user says:** "build to staging," "build the APK," "ship to internal track," "build the production candidate," "build for Play Store."
 
-### Prerequisites for `pnpm staging`
-
-- `eas` CLI logged into an account with access to `forebuilder/ultramarine`.
-- `gh` CLI authenticated (release notes are drafted from PR titles merged to main).
-- `GOOGLE_SERVICE_ACCOUNT_KEY_PATH` env var pointing to a Google Play API service account JSON (Release Manager role on the app). Add to your shell config:
-  ```
-  export GOOGLE_SERVICE_ACCOUNT_KEY_PATH=~/.config/eas/play-ultramarine.json
-  ```
-
-### Release notes source for `pnpm staging`
-
-- Default: `scripts/generate-release-notes.mjs` drafts notes from the last 15 merged PRs to main (filtered to feat/fix/perf/refactor titles, capped at 500 chars per Play's per-locale limit).
-- Override: create `RELEASE_NOTES.md` at repo root with the exact text you want. The script uses it verbatim if present.
-
-### Helper scripts in `scripts/`
-
-- `scripts/update-play-release-notes.mjs` — pushes release notes to a Play track release (used post-submit to attach notes to the internal-track release that `eas submit` creates).
-- `scripts/promote-to-track.mjs` — copies a versionCode (same AAB) onto a different Play track. Used to promote internal→alpha.
-- `scripts/generate-release-notes.mjs` — drafts release notes from merged PR titles.
-
-All three are pure Node (no npm deps); each authenticates against the Android Publisher API via a JWT signed with the service account's RSA key. Safe to invoke standalone if you ever need to re-push notes or re-promote without rebuilding.
+Variants: `pnpm staging --minor`, `pnpm staging --major`, `pnpm staging:resume`, `pnpm staging:<stage>`, `pnpm staging:status -- --version-code <vc>`. Prerequisites and credentials live in the runbook.

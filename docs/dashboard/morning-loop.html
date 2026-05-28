@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Morning loop — Apps for Artists</title>
+    <style>
+      :root {
+        --ink: #1a1a1a;
+        --ink-soft: #555;
+        --paper: #fbf9f4;
+        --line: #d8d2c4;
+        --accent: #3a5a82;
+        --warn: #b46a3e;
+        --ok: #4a7a4a;
+        --code-bg: #efeae0;
+      }
+      * { box-sizing: border-box; }
+      body {
+        font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+      }
+      .wrap { max-width: 880px; margin: 0 auto; padding: 48px 32px 80px; }
+      h1 { font-size: 28px; margin: 0 0 8px; font-weight: 600; }
+      h2 { font-size: 22px; margin: 56px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+      h3 { font-size: 17px; margin: 28px 0 8px; color: var(--accent); }
+      .sub { color: var(--ink-soft); margin: 0 0 32px; }
+      code, pre {
+        font-family: "SF Mono", ui-monospace, Menlo, monospace;
+        font-size: 14px;
+      }
+      code { background: var(--code-bg); padding: 2px 6px; border-radius: 4px; }
+      pre {
+        background: var(--code-bg);
+        padding: 14px 16px;
+        border-radius: 6px;
+        border-left: 3px solid var(--accent);
+        overflow-x: auto;
+        line-height: 1.5;
+      }
+      pre code { background: none; padding: 0; }
+      .step {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 18px 22px;
+        margin: 18px 0;
+        background: white;
+      }
+      .step h3 { margin-top: 0; display: flex; align-items: baseline; gap: 12px; }
+      .step h3 .num {
+        display: inline-block;
+        background: var(--accent);
+        color: white;
+        width: 28px; height: 28px;
+        text-align: center; line-height: 28px;
+        border-radius: 50%;
+        font-size: 14px;
+      }
+      .branchgrid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin: 14px 0;
+      }
+      .branchgrid > div {
+        background: white;
+        padding: 10px 14px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+      }
+      .branchgrid b { color: var(--accent); }
+      .callout {
+        background: #fef6e8;
+        border-left: 3px solid var(--warn);
+        padding: 12px 16px;
+        border-radius: 4px;
+        margin: 14px 0;
+        font-size: 15px;
+      }
+      .callout.ok {
+        background: #f0f6ec;
+        border-left-color: var(--ok);
+      }
+      .callout b { color: var(--warn); }
+      .callout.ok b { color: var(--ok); }
+      table { border-collapse: collapse; width: 100%; margin: 14px 0; background: white; border-radius: 6px; overflow: hidden; }
+      th, td { border: 1px solid var(--line); padding: 10px 14px; text-align: left; font-size: 15px; vertical-align: top; }
+      th { background: var(--code-bg); font-weight: 600; }
+      td code { font-size: 13px; }
+      .flow {
+        display: flex;
+        gap: 12px;
+        margin: 16px 0;
+        flex-wrap: wrap;
+      }
+      .flow .box {
+        flex: 1 1 180px;
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 12px 14px;
+        font-size: 14px;
+      }
+      .flow .box b { color: var(--accent); display: block; margin-bottom: 4px; }
+      .flow .arrow { align-self: center; color: var(--ink-soft); font-size: 18px; }
+      .small { font-size: 14px; color: var(--ink-soft); }
+      a { color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>The morning loop</h1>
+      <p class="sub">Open this when you wake up and want to work. Three questions, then a loop. Source of truth lives in <code>CLAUDE.md</code> — this is the visual version.</p>
+
+      <h2>The three questions you ask</h2>
+
+      <div class="step">
+        <h3><span class="num">1</span> What do I want to do?</h3>
+        <div class="flow">
+          <div class="box"><b>Look at main</b><code>pnpm demo</code> → open HTML</div>
+          <div class="box"><b>Build a thing</b>Start a new feature (step 2)</div>
+          <div class="box"><b>Ship main</b><code>pnpm demo</code> first, then <code>pnpm staging</code></div>
+          <div class="box"><b>No idea</b>Open <a href="ideas-board.html">ideas-board.html</a></div>
+        </div>
+      </div>
+
+      <div class="step">
+        <h3><span class="num">2</span> Which folder do I work in?</h3>
+        <p>Each <b>area</b> of code has its own folder under <code>worktrees/</code>. You can have one in-flight branch per folder, all simultaneously. No collisions.</p>
+        <table>
+          <tr><th>Working on…</th><th>Open this folder</th></tr>
+          <tr><td>Pigment math, ΔE, recipes</td><td><code>worktrees/color-engine/</code></td></tr>
+          <tr><td>Color-match game UI / scoring / hints</td><td><code>worktrees/color-match-game/</code></td></tr>
+          <tr><td>Paint physics / WebGL</td><td><code>worktrees/fluid-engine/</code></td></tr>
+          <tr><td>App shell, navigation, EAS config</td><td><code>worktrees/shell-mobile/</code></td></tr>
+          <tr><td>Release scripts, store assets, CI</td><td><code>worktrees/release-eng/</code></td></tr>
+          <tr><td>CLAUDE.md, CONTEXT.md, ADRs, plans</td><td><code>worktrees/planning/</code></td></tr>
+          <tr><td>Photo-paint mode</td><td><code>worktrees/photo-paint-game/</code></td></tr>
+        </table>
+      </div>
+
+      <div class="step">
+        <h3><span class="num">3</span> Am I starting fresh or continuing?</h3>
+        <pre><code>cd worktrees/&lt;area&gt;
+git branch --show-current</code></pre>
+        <div class="branchgrid">
+          <div><b>Empty output</b> → idle. You're starting fresh. Create a new branch.<br/><code>git checkout -b feat/&lt;slug&gt;</code></div>
+          <div><b>Something printed</b> → in-flight. Continue it, or detach and start over.<br/><code>git checkout --detach origin/main</code></div>
+        </div>
+        <div class="callout">
+          <b>Branch prefix cheatsheet:</b> <code>feat/</code> new thing · <code>fix/</code> bug · <code>chore/</code> infra/deps · <code>docs/</code> docs only · <code>refactor/</code> no behavior change · <code>test/</code> tests only · <code>ci/</code> CI config. Never <code>claude/&lt;random&gt;</code> — those are blocked.
+        </div>
+      </div>
+
+      <h2>The loop, once you're working</h2>
+      <ol>
+        <li><b>Edit code.</b> A hook runs <code>tsc</code> + <code>eslint</code> on every save. Fix errors as they appear.</li>
+        <li><b><code>pnpm verify</code></b> before declaring anything done. (~30s. Typecheck + tests across all packages.)</li>
+        <li><b>Commit:</b> <code>git commit -m "feat(color-engine): support N-pigment mixing"</code> — Conventional Commits format.</li>
+        <li><b>Push + PR:</b> <code>git push -u origin feat/&lt;slug&gt;</code> then <code>gh pr create</code>.</li>
+        <li><b>After merge, return the folder to idle:</b>
+          <pre><code>git fetch origin main
+git checkout --detach origin/main
+git branch -d feat/&lt;slug&gt;</code></pre>
+        </li>
+      </ol>
+
+      <h2>HTML preview is your real testing ground</h2>
+      <div class="callout ok">
+        <b>Use HTML preview</b> (<code>pnpm demo</code>) for 90% of work. It's the fast feedback loop. Renders through <code>react-native-web</code>.
+      </div>
+      <div class="callout">
+        <b>What's invisible in HTML:</b> camera, photo picker, MMKV persistence, IAP, haptics, real-GPU fluid engine, anything inside <code>*.native.tsx</code> / <code>*.android.tsx</code> / <code>*.ios.tsx</code> files (web bundler picks <code>.web.tsx</code> first, then <code>.tsx</code> — never platform-specific). For those, use Expo Go or an installed preview APK.
+      </div>
+
+      <h2>Shipping</h2>
+      <p>Two scripts, never re-derive them:</p>
+      <ul>
+        <li><code>pnpm demo</code> — builds <code>apps/staging/website.html</code> and starts Expo Go dev server. Use to preview main locally. <b>Never delete the resulting <code>website.html</code></b> — Dania's ongoing test surface.</li>
+        <li><code>pnpm staging</code> — 9-stage Play release pipeline (bump → notes → preview gate → build → submit → promote → notes-push → tag → screenshot). See <a href="../release/runbook.md">docs/release/runbook.md</a>. If it fails: <code>pnpm staging:resume</code>.</li>
+      </ul>
+
+      <h2>Quick reference: mid-session capture</h2>
+      <p>Without breaking flow, you can say to the assistant:</p>
+      <table>
+        <tr><th>You say…</th><th>What happens</th></tr>
+        <tr><td><code>capture idea: &lt;one-line&gt;</code></td><td>Added to <code>docs/ideas.md</code> + ideas-board.html. Scored conservatively. No branch change.</td></tr>
+        <tr><td><code>log this engine bug: &lt;...&gt;</code></td><td>Dated row appended to <code>docs/testing/engine-bugs.md</code>. No branch change.</td></tr>
+        <tr><td><code>what's in flight?</code></td><td>Lists open PRs (<code>gh pr list</code>) + worktree branches + uncommitted changes.</td></tr>
+      </table>
+
+      <p class="small" style="margin-top: 48px; text-align: center;">
+        Open this file directly in a browser: <code>open docs/dashboard/morning-loop.html</code>
+      </p>
+    </div>
+  </body>
+</html>
