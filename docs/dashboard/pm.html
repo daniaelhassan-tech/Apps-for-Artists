@@ -322,13 +322,14 @@
       function effFlag(k){ const f=FLAGS.find(x=>x.key===k); return k in flagOverrides ? flagOverrides[k] : f.def; }
 
       // ───────── nav / tabs ─────────
-      const TABS=[["status","Status"],["bugs","Bugs"],["ideas","Ideas"],["releases","Releases"],["flags","Flags"]];
+      const TABS=[["ideas","Ideas"],["bugs","Bugs"],["releases","Releases"],["flags","Feature flags"],["status","Status & worktrees"]];
+      const DEFAULT_TAB="releases";
       function buildNav(){
         const nav=document.getElementById("nav"); nav.innerHTML="";
-        TABS.forEach(([id,label],i)=>{
+        TABS.forEach(([id,label])=>{
           const b=document.createElement("button"); b.dataset.for=id; b.onclick=()=>showTab(id);
           b.innerHTML=`${label} <span class="badge" data-badge="${id}"></span>`;
-          if(i===0) b.classList.add("active");
+          if(id===DEFAULT_TAB) b.classList.add("active");
           nav.appendChild(b);
         });
       }
@@ -504,7 +505,7 @@
       // ───────── orchestration ─────────
       function rerender(){ renderStatus(); renderBugs(); renderIdeas(); renderFlags(); updateBadges(); }
       buildNav(); rerender(); renderReleases();
-      if(location.hash) showTab(location.hash.slice(1));
+      showTab(location.hash ? location.hash.slice(1) : DEFAULT_TAB);
     </script>
   </body>
 </html>
