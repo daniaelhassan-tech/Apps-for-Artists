@@ -11,10 +11,12 @@
  *   6. Master Palettes — dimmed grid, "coming soon."
  */
 
-import { getActivePalette } from '@afa/game-shell';
+import { getActivePalette, loadState } from '@afa/game-shell';
+import type { PhotoPaintState, SavedPainting } from '@afa/mode-photo-paint';
 import { PIGMENTS } from '@afa/paint-data';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Calendar } from '../components/Calendar';
 import { StreakSmear } from '../components/StreakSmear';
@@ -22,15 +24,35 @@ import { todayIso } from '../lib/date';
 import { loadJourneyState, type JourneyState } from '../lib/journeyState';
 import { colors, radius, space, type } from '../theme';
 
+const PHOTO_PAINT_ID = 'photo-paint';
+
+function loadSavedPaintings(): readonly SavedPainting[] {
+  const s = loadState<PhotoPaintState>(PHOTO_PAINT_ID);
+  return s?.savedPaintings ?? [];
+}
+
 interface MyStudioProps {
   onOpenDrawer: () => void;
   onOpenSwapSet: () => void;
 }
 
 export function MyStudio({ onOpenDrawer, onOpenSwapSet }: MyStudioProps) {
-  const [state] = useState<JourneyState>(() => loadJourneyState());
+  // Drawer Navigator keeps MyStudio mounted after first visit, so plain
+  // useState(() => load…) captures stale data after the player edits a
+  // set in SwapSet or finishes a painting in PhotoMatch. Re-read on focus.
+  const [state, setState] = useState<JourneyState>(() => loadJourneyState());
+  const [palette, setPalette] = useState<readonly string[]>(() => getActivePalette());
+  const [paintings, setPaintings] = useState<readonly SavedPainting[]>(() => loadSavedPaintings());
+
+  useFocusEffect(
+    useCallback(() => {
+      setState(loadJourneyState());
+      setPalette(getActivePalette());
+      setPaintings(loadSavedPaintings());
+    }, []),
+  );
+
   const iso = todayIso();
-  const palette = getActivePalette();
   const pigmentDetails = palette
     .map((id) => PIGMENTS.find((p) => p.id === id))
     .filter((p): p is NonNullable<typeof p> => p != null);
@@ -61,12 +83,20 @@ export function MyStudio({ onOpenDrawer, onOpenSwapSet }: MyStudioProps) {
         </View>
 
         <SectionLabel>my paintings</SectionLabel>
-        <View style={styles.paintingsEmpty}>
-          <Text style={styles.emptyCopy}>
-            Your Photo Match outputs will land here. Take a photo from the Photo Match entry to
-            start the gallery.
-          </Text>
-        </View>
+        {paintings.length === 0 ? (
+          <View style={styles.paintingsEmpty}>
+            <Text style={styles.emptyCopy}>
+              Your Photo Match outputs will land here. Take a photo from the Photo Match entry to
+              start the gallery.
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.paintingsGrid}>
+            {paintings.map((p) => (
+              <PaintingTile key={p.id} painting={p} />
+            ))}
+          </View>
+        )}
 
         <SectionLabel>my pigments</SectionLabel>
         <View style={styles.pigmentsRow}>
@@ -112,6 +142,27 @@ export function MyStudio({ onOpenDrawer, onOpenSwapSet }: MyStudioProps) {
 
 function SectionLabel({ children }: { children: string }) {
   return <Text style={styles.sectionLabel}>{children}</Text>;
+}
+
+function PaintingTile({ painting }: { painting: SavedPainting }) {
+  const achieved = painting.cards.map((c) => c.achievedHex).filter((h): h is string => h != null);
+  return (
+    <View style={styles.paintingTile}>
+      {painting.photo.displayUri != null ? (
+        <Image source={{ uri: painting.photo.displayUri }} style={styles.paintingThumb} />
+      ) : (
+        <View style={[styles.paintingThumb, { backgroundColor: colors.paperWarm }]} />
+      )}
+      <Text style={styles.paintingTitle} numberOfLines={1}>
+        {painting.title}
+      </Text>
+      <View style={styles.paintingChips}>
+        {achieved.slice(0, 6).map((hex, i) => (
+          <View key={i} style={[styles.paintingChip, { backgroundColor: hex }]} />
+        ))}
+      </View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -161,6 +212,41 @@ const styles = StyleSheet.create({
     padding: space.s4,
     backgroundColor: colors.paperWarm,
     borderRadius: radius.card,
+  },
+  paintingsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.s3,
+  },
+  paintingTile: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    padding: space.s3,
+    borderRadius: radius.card,
+    backgroundColor: colors.paperWarm,
+  },
+  paintingThumb: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: radius.card,
+    marginBottom: space.s2,
+  },
+  paintingTitle: {
+    fontSize: type.bodyS,
+    fontWeight: '600',
+    color: colors.ink,
+    marginBottom: space.s1,
+  },
+  paintingChips: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  paintingChip: {
+    width: 14,
+    height: 14,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.08)',
   },
   emptyCopy: {
     fontSize: type.bodyS,
