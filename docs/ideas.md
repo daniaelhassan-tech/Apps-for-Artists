@@ -388,3 +388,42 @@ Everything else (Multi-color palette mix, Flashcards, War / "Call It," Recipe Me
 This is an ideation doc — no code to verify. Dania reviews, picks the 1–2 ideas she wants to move on, and we write a separate implementation plan (e.g., a "Tuner mode + per-axis distance API" plan) before any engine or UI work begins.
 
 If she also wants this captured into the Chief inbox so it surfaces in tomorrow's morning queue, the right move is to dispatch Chief to file it.
+
+---
+
+## Deferred from `journey-rn-port-and-ship` (added 2026-05-28)
+
+These shipped to closed-testing as the v2.0.9 build deliberately _without_ the items below. They were either explicitly out-of-scope in the goal definition, or surfaced as user feedback during testing and parked for a follow-up.
+
+### Engine / mixing surface
+
+- **Streak smear masked PaletteKnife PNG.** v2.0.9 ships a plain colored-fill bar in `StreakSmear`. The prototype masked `PaletteKnifesmeartexture.png` with a colored fill underneath. RN has no direct CSS `mask` equivalent; needs `react-native-svg` `<Mask>` or platform-split tinted-image (iOS `tintColor` / Android colored overlay). Validate cross-platform before adopting.
+- **Mix-controls radial menu.** The cleared-state ⌂ home button (v2.0.9) is a stand-in. Long-press on the canvas should open a radial menu carrying: home, try-again, share, undo. Lives on its own `feat/mix-controls-radial` branch.
+- **PB29 in `@afa/paint-data`.** Carder's Ultramarine currently uses PB15:0 as a stand-in. PB29 is the historically correct pigment and reads cooler/more granulating. Add the spectral data + masstone hex.
+- **Value Tuner UI.** Per-axis distance + tuning dial; sibling to the Free-Practice approach in v2.0.9. Designed in `feat/value-tuner`. Behind the `valueTuner` flag.
+
+### Curriculum / lessons
+
+- **5-round value progression with two-color-same-value exercises.** "Get this grey from white + ultramarine only" style. Teaches the value-vs-temperature decoupling. Includes a Carder-no-black round. Value-specific coaching tips ("you went too cool — pull back UM and add a touch of yellow"). Parallels the tuner work — both are about teaching one axis at a time. Currently v2.0.9 has 3 rounds: W+Bk grey, +UM cool grey, +UM deep slate.
+- **Hue practice lesson.** Color-wheel UI. Behind `hueLesson`; the entry card in Practice already renders dimmed with "coming soon."
+- **Temperature practice lesson.** Continuous warm/cool axis (related to wave-3 Warmth Tuner). Behind `temperatureLesson`.
+- **"No-white" / constraint hard mode on Today's Mix.** Surfaces after enough dailies cleared. Behind `noBlackMode`.
+
+### Studio / personalization
+
+- **Personalized Studio variant.** The cozy My Studio with plants, tea, brushes-in-water motifs. Behind `personalizedStudio`. Designed in `feat/personalized-studio`.
+- **Master Palettes section in My Studio.** Currently four placeholder tiles labelled "coming soon." Each unlocks an authored historical palette (Old Masters, Carder, Daniel Smith, Golden) with curated lessons keyed to that set.
+
+### Monetization
+
+- **Real Studio Pass purchase via RevenueCat or Play Billing.** v2.0.9 mocks the purchase — tapping any tier sets `journeyState.hasPass = true`. Replace with real entitlement check + restore-purchase + receipt-validation. Document integration points already exist in `StudioPass.tsx`.
+- **Real-world paint-set licensing.** Daniel Smith / Golden / Old Masters require licensing agreements before their authored sets and lessons can ship to users. Until then, the sets in `pigmentSets.ts` use generic ID-coded approximations.
+
+### Sequencing note
+
+None of these are blockers for the next two waves of new modes (Tuner, Brightness/Chroma Meter, Paint Chip Stack, Hue of the Day). They're polish + monetization + curriculum extensions that compound the existing journey shell without changing its shape. Most likely sequencing:
+
+1. PB29 + the value 5-round expansion ride together as a "Value depth" PR; cheap, high impact on the teaching loop.
+2. Mix-controls radial menu + streak smear PNG variant ride together as a "Visual polish v2" PR.
+3. Master Palettes + paint-set licensing is gated on real partner conversations; it doesn't ship from engineering alone.
+4. RevenueCat wiring waits until either (a) the first paying-user signal in closed-testing is strong enough to justify the work, or (b) Studio Pass becomes the user-visible reason a closed-tester churns.
