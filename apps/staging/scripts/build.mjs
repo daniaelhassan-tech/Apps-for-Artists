@@ -12,6 +12,8 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { TUNE_INJECT } from './tune-overlay.mjs';
+
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const STAGING_DIR = resolve(__dirname, '..');
 const MOBILE_DIR = resolve(STAGING_DIR, '../mobile');
@@ -78,6 +80,9 @@ async function inlineToWebsiteHtml() {
   const safeJs = js.replace(/<\/script/gi, (m) => `<\\/${m.slice(2)}`);
   const inlineScript = `<script>\n${safeJs}\n</script>`;
   html = html.replace(scriptTagRe, () => inlineScript);
+
+  // Inject the tuning overlay so file:// opens with `?tune=1` work too.
+  html = html.replace(/<\/body>/i, `${TUNE_INJECT}</body>`);
 
   await writeFile(HTML_OUT, html, 'utf8');
   const outSizeMb = ((await readFile(HTML_OUT)).byteLength / 1024 / 1024).toFixed(2);

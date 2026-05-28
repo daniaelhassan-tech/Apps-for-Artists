@@ -120,6 +120,10 @@ export const FluidCanvas = forwardRef(function FluidCanvas(
       diagnostics() {
         return simRef.current?.diagnostics() ?? DEFAULT_DIAG;
       },
+      setConfig(partial) {
+        simRef.current?.setConfig(partial);
+        Object.assign(configRef.current, partial);
+      },
     }),
     [],
   );

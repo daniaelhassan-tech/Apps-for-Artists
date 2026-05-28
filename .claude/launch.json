@@ -12,6 +12,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["-F", "@afa/staging", "dev"],
       "port": 4173
+    },
+    {
+      "name": "web-demo",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["-y", "http-server", "apps/web-demo", "-p", "4174", "-c-1", "--silent"],
+      "port": 4174
     }
   ]
 }

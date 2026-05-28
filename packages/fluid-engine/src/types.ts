@@ -111,4 +111,13 @@ export interface FluidEngineHandle {
 
   /** Snapshot of WebGL caps + framebuffer sizes for diagnostics overlays. */
   diagnostics(): DiagnosticReport;
+
+  /**
+   * Mutate the live config in-place. Only draw-time knobs (SPLAT_RADIUS,
+   * SPLAT_INTENSITY, SEGMENT_PARTICLES_PER_SUBSAMPLE, VELOCITY_DISSIPATION,
+   * SPRITE_PX, MASS_DECAY, etc.) take effect immediately. Init-time knobs
+   * (SIM_RESOLUTION, DYE_RESOLUTION, MAX_PARTICLES) are baked into FBOs at
+   * mount — pass those via the `<FluidCanvas config={...}>` prop.
+   */
+  setConfig(partial: Partial<import('./config').FluidConfig>): void;
 }

@@ -136,16 +136,16 @@
   </div>
   <div class="controls-body">
     <div class="control-row">
-      <label>splat intensity (opacity) <span class="val" id="v-intensity">1.00</span></label>
-      <input type="range" id="r-intensity" min="0.1" max="2.5" step="0.05" value="1.0" />
+      <label>splat intensity (opacity) <span class="val" id="v-intensity">2.00</span></label>
+      <input type="range" id="r-intensity" min="0.1" max="2.5" step="0.05" value="2.0" />
     </div>
     <div class="control-row">
-      <label>mix strength (1 = layer · 0.5 = wet mix) <span class="val" id="v-mix">0.15</span></label>
-      <input type="range" id="r-mix" min="0.05" max="1.0" step="0.05" value="0.15" />
+      <label>mix strength (1 = layer · 0.5 = wet mix) <span class="val" id="v-mix">0.50</span></label>
+      <input type="range" id="r-mix" min="0.05" max="1.0" step="0.05" value="0.5" />
     </div>
     <div class="control-row">
-      <label>splat radius (stroke width) <span class="val" id="v-radius">0.18</span></label>
-      <input type="range" id="r-radius" min="0.03" max="0.4" step="0.01" value="0.18" />
+      <label>splat radius (stroke width) <span class="val" id="v-radius">0.36</span></label>
+      <input type="range" id="r-radius" min="0.03" max="0.4" step="0.01" value="0.36" />
     </div>
     <div class="control-row">
       <label>diffusion (pigment homogenization) <span class="val" id="v-diffusion">0.04</span></label>
@@ -160,8 +160,8 @@
       <input type="range" id="r-force" min="0" max="10000" step="100" value="2300" />
     </div>
     <div class="control-row">
-      <label>velocity dissipation (stickiness) <span class="val" id="v-veldiss">2.5</span></label>
-      <input type="range" id="r-veldiss" min="0" max="12" step="0.1" value="2.5" />
+      <label>velocity dissipation (stickiness) <span class="val" id="v-veldiss">4.5</span></label>
+      <input type="range" id="r-veldiss" min="0" max="12" step="0.1" value="4.5" />
     </div>
     <div class="control-row">
       <label>shading (sunlight) <span class="val" id="v-shading">1.00</span></label>
@@ -225,21 +225,24 @@
 'use strict';
 
 // ─── Paint tuning. MIRRORS PAINT_CONFIG in apps/mobile/app/ultramarine/simulation.ts ───
+// Defaults below are the "feel-pass" GAME_CONFIG from
+// apps/mobile/app/fluid-shell/FluidShell.tsx — louder, "loaded brush"
+// values intended for the color-match gameplay. Reset button restores them.
 const CONFIG = {
   SIM_RESOLUTION: 512,
   DYE_RESOLUTION: 1024,
   DENSITY_DISSIPATION: 0,
-  VELOCITY_DISSIPATION: 2.5,
+  VELOCITY_DISSIPATION: 4.5,
   PRESSURE: 0.8,
   PRESSURE_ITERATIONS: 20,
   CURL: 0,
-  SPLAT_RADIUS: 0.18,
+  SPLAT_RADIUS: 0.36,
   SPLAT_FORCE: 2300,
 };
-let SPLAT_INTENSITY = 1.0;
+let SPLAT_INTENSITY = 2.0;
 const SPLAT_SPACING = 0.005;
 let SHADING_STRENGTH = 1.0;
-let MIX_STRENGTH = 0.15;
+let MIX_STRENGTH = 0.5;
 let DIFFUSION_RATE = 0.04; // per-frame heat-step on dye; 0 disables
 
 let SHEAR_THIN = 0;
@@ -1226,8 +1229,11 @@ document.getElementById('controls-toggle').addEventListener('click', () => {
   chevronEl.textContent = controlsEl.classList.contains('collapsed') ? '▸' : '▾';
 });
 
+// Reset → "feel-pass" defaults from GAME_CONFIG in
+// apps/mobile/app/fluid-shell/FluidShell.tsx. The original engine defaults
+// were quieter (intensity 1.0 / mix 0.15 / radius 0.18 / veldiss 2.5).
 const DEFAULTS = {
-  intensity: 1.0, mix: 0.15, radius: 0.18, diffusion: 0.04, brush: 1.0, force: 2300, veldiss: 2.5,
+  intensity: 2.0, mix: 0.5, radius: 0.36, diffusion: 0.04, brush: 1.0, force: 2300, veldiss: 4.5,
   shading: 1.0, clarity: 1.0, sheen: 0.2, freeze: 200,
 };
 

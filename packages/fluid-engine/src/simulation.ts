@@ -262,6 +262,17 @@ export class FluidSimulation {
   // ---- Public API -------------------------------------------------------
 
   /**
+   * Mutate the live config in-place. Only knobs read at draw-time take effect
+   * immediately (SPLAT_RADIUS, SPLAT_INTENSITY, SEGMENT_PARTICLES_PER_SUBSAMPLE,
+   * VELOCITY_DISSIPATION, SPRITE_PX, MASS_DECAY, etc.). Init-time knobs
+   * (SIM_RESOLUTION, DYE_RESOLUTION, MAX_PARTICLES) are baked into FBOs at
+   * mount — pass those via the FluidCanvas `config` prop instead.
+   */
+  setConfig(partial: Partial<FluidConfig>): void {
+    Object.assign(this.config, partial);
+  }
+
+  /**
    * Register a pigment by its linear-RGB color. Returns a stable integer ID
    * used by splatPigment / splatPigmentSegment. Idempotent on color (same
    * RGB triple to 4 decimal places returns the same ID).

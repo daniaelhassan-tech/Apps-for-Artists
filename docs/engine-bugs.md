@@ -20,58 +20,47 @@ Add new bugs at the top. Move fixed bugs to the bottom under "Fixed".
 
 ## Open
 
+### B1 — `add` mode spreads the top color instead of integrating
+
+- **Status:** open
+- **Found in:** web-test.html (and presumably on-device once the APK is in hand)
+- **Repro:** Select PR112 (red), paint a stroke across the mix zone. Select PB15:0 (blue), paint a stroke over the red. Result reads as mostly blue with a thin purple seam, not as a region of mixed purple.
+- **Root cause (hypothesis):** the paint-splat shader does a 50–50 geometric-mean wet-mix per splat, but `splatSegment` lays ~32 sub-splats per pointer segment. Each sub-splat re-mixes the previous result with the new color, so over a stroke the value asymptotes toward the new color exponentially: `(red ^ 0.5 * blue ^ 0.5)` becomes `((purple ^ 0.5 * blue ^ 0.5) ^ 0.5 * blue ^ 0.5) ...` → blue. The math at any single sub-splat is correct; the iteration is what kills integration.
+- **Fix sketch:** options, ranked by intrusiveness —
+  1. Reduce sub-splat density (e.g., one stamp per 1.5–2% of screen distance instead of 0.5%) so iteration count drops to 4–8 along a typical stroke. Cheapest fix; may pearl on very fast strokes.
+  2. Lower `MIX_STRENGTH` (the per-splat blend factor) inversely with sub-splat count so the net blend over a segment matches the intent. Better feel but harder to calibrate.
+  3. Add a true diffusion pass to the dye field (Gaussian blur each frame; tunable rate). Solves both this bug and B2 in one mechanism. Most work.
+- **Belongs to:** `packages/fluid-engine`
+
+### B2 — No true diffusion in the dye field
+
+- **Status:** open
+- **Found in:** web-test.html (user feedback: "I think we need true diffusion")
+- **Repro:** Paint two distinct color regions adjacent to each other. Switch to `mix` and drag through their boundary. The colors swirl mechanically (advection moves dye via velocity) but never homogenize chemically the way real paint does when stirred.
+- **Root cause:** the simulation is pure stable-fluids — advection + pressure projection. Dye is just transported by the velocity field with `DENSITY_DISSIPATION = 0`. There is no diffusion term, so two pigments at adjacent pixels never blend toward a single mixed color regardless of how long you stir.
+- **Fix sketch:** add a per-step diffusion pass on the dye field — small-kernel Gaussian (5- or 9-tap) applied at low strength every frame, or a Laplacian-like operator (Jos Stam's "diffuse" step from the classic stable-fluids paper). Should be gated by a new config knob (`DIFFUSION_RATE`) so the rest of the app can opt in. Calibrate so the dye visibly settles after a few hundred ms of stirring without bleeding edges during a single stroke.
+- **Belongs to:** `packages/fluid-engine` (new `diffusionShader` + step in `simulation.ts`)
+
 ### B3 — Full-mix dollop replaces the swirl, doesn't emerge from it
 
-- **Status:** unblocked by B2 (now ready to implement), but the "full mix"
-  feature itself isn't in this worktree's `apps/web-demo` — the testbed only
-  has brush / knife / clear. Tracked for the gameplay layer to consume once
-  the full-mix UI returns.
-- **Found in:** web-test.html (earlier iteration)
+- **Status:** mitigated (visually OK, but not physically truthful)
+- **Found in:** web-test.html
 - **Repro:** Paint several pigments, tap `full mix`. The 1.4s stir animation runs (palette knife circles in the center), and at the end a uniform JS-computed mix color is dropped as a clean dollop. The stir is theater — the dollop is mathematically correct but isn't actually produced _by_ the stirring.
-- **Root cause:** without true diffusion, no amount of stirring can produce a uniform mixed color through fluid mechanics alone. The earlier full-mix path papered over this by computing the mix in JS (SubtractiveMixer) and depositing it as a single splat.
-- **Fix:** B2 now lands diffusion. When the full-mix feature is reintroduced, it should:
-  1. Drive the stir with the velocity field (a circular swirl in the mix area) for ~1.4s.
-  2. Let `DIFFUSION_RATE` (default 0.04) homogenize the dye during and after the stir — roughly 0.5–1s converges.
-  3. **Not** deposit a JS-computed dollop on top. The swirled-then-diffused dye IS the mixed result.
-  4. Use `SubtractiveMixer` only for the scoring path (ΔE to target), not for the on-canvas color.
-- **Belongs to:** the gameplay layer that owns the full-mix UI (consumes `@afa/fluid-engine`).
+- **Root cause:** without B2 (diffusion), no amount of stirring can produce a uniform mixed color through fluid mechanics alone. We paper over this by computing the mix in JS (SubtractiveMixer) and depositing it as a single splat.
+- **Fix sketch:** once B2 lands, increase stir duration and let the diffusion actually do the homogenization. Drop the final paint-deposit step so the swirled-then-diffused dye field IS the mixed result. JS math becomes a score-only path, not a render path.
+- **Belongs to:** `packages/fluid-engine` (depends on B2)
 
 ### B4 — Display shader's max-channel cap may desaturate over-saturated mixes
 
-- **Status:** fixed (sleepy-wozniak-7bad51, 2026-05-13)
+- **Status:** investigating
 - **Found in:** code review
 - **Repro:** None confirmed. Look at the wet-mix output for extreme high-intensity inputs where `wetMix` exceeds 1.0 on a channel.
-- **Root cause:** in `paintSplatShader`, `wetMix = wetMix / max(mw, 1.0)` divided all three channels by the max channel when over 1.0. This preserved hue ratios but, if `SPLAT_INTENSITY` were ever raised >1, would silently desaturate the whole pixel when only one channel saturated. With the current `K=1.0` config and geometric-mean wet-mix the cap never fired, so this was a defensive change rather than a visible-bug fix.
-- **Fix landed:** replaced the vector-scale cap with `wetMix = clamp(wetMix, vec3(0.0), vec3(1.0))`. For inputs in [0,1] with `uMixStrength` in [0,1] this is a no-op (geometric mean stays ≤ 1); only kicks in if future tuning pushes a channel past 1.
+- **Root cause (hypothesis):** in `paintSplatShader`, `wetMix = wetMix / max(mw, 1.0)` divides all three channels by the max channel when over 1.0. This preserves hue ratios but only attenuates when SOMETHING is over 1.0. If `SPLAT_INTENSITY` ever pushes a pigment over 1.0 in linear-RGB, the result gets capped and other channels effectively pulled down proportionally. Probably fine in the current `K=1.0` config; flag for inspection if we raise it.
+- **Fix sketch:** verify with a sanity test that for `SPLAT_INTENSITY <= 1`, the cap never fires (max channel for any pigment masstone in linear-RGB is ≤ 1). If we ever raise `K`, replace the divide with a clamped max(1, mw) per channel rather than scaling the whole vector.
 - **Belongs to:** `packages/fluid-engine` (`shaders.ts: paintSplatShader`)
 
 ---
 
 ## Fixed
 
-### B1 — `add` mode spreads the top color instead of integrating
-
-- **Status:** fixed (sleepy-wozniak-7bad51, 2026-05-13)
-- **Found in:** web-test.html (and presumably on-device once the APK is in hand)
-- **Repro:** Select PR112 (red), paint a stroke across the mix zone. Select PB15:0 (blue), paint a stroke over the red. Result reads as mostly blue with a thin purple seam, not as a region of mixed purple.
-- **Root cause:** the paint-splat shader did a geometric-mean wet-mix per splat, but `splatSegment` lays up to 32 sub-splats per pointer segment, and at the brush center the shader's `updateStrength` was 1 — fully replacing the pixel with `wetMix` every splat. Each splat decayed the base exponentially (`base ^ (1-m)`) and added new color, so over a stroke the base channel converged to 0 and the pixel asymptoted toward pure new color regardless of `MIX_STRENGTH`. The math at any single sub-splat was correct; the per-frame iteration is what killed integration.
-- **Fix landed:**
-  - Split the shader's `updateStrength` into a `spatialMask` (where the splat lives) and a `perFrameRate` (how strongly it mixes per splat).
-  - On bare canvas (`wetness=0`) `perFrameRate=1.0` so first paint deposits at full strength.
-  - On already-painted pixels (`wetness=1`) `perFrameRate=0.06`, so repeated splats ASYMPTOTE to `wetMix` instead of overshooting toward pure new color.
-  - Bumped `MIX_STRENGTH` from 0.15 → 0.5 so `wetMix` is now a true geometric-mean 50/50 target.
-  - Alpha still ramps to 1 via `spatialMask` so subsequent strokes see a wet pixel.
-- **Belongs to:** `packages/fluid-engine` (`shaders.ts: paintSplatShader`, `config.ts`)
-
-### B2 — No true diffusion in the dye field
-
-- **Status:** fixed (sleepy-wozniak-7bad51, 2026-05-13)
-- **Found in:** web-test.html (user feedback: "I think we need true diffusion")
-- **Repro:** Paint two distinct color regions adjacent to each other. Switch to `mix` and drag through their boundary. The colors swirl mechanically (advection moves dye via velocity) but never homogenize chemically the way real paint does when stirred.
-- **Root cause:** the simulation was pure stable-fluids — advection + pressure projection. Dye was just transported by the velocity field with `DENSITY_DISSIPATION = 0`. There was no diffusion term, so two pigments at adjacent pixels never blended toward a single mixed color regardless of how long you stirred.
-- **Fix landed:**
-  - New `diffusionShader` in `packages/fluid-engine/src/shaders.ts` — 5-tap (center + 4 neighbors) forward-Euler heat step.
-  - New `DIFFUSION_RATE` config knob (default 0.04) in `config.ts`. `0` disables the pass entirely; ~0.04 homogenizes a stirred region in roughly 0.5–1s at 60fps without visibly bleeding edges during normal painting.
-  - New pass in `step()` after dye advection — `curl → vorticity → divergence → pressure → grad-subtract → advect velocity → advect dye → diffuse dye`.
-  - Diffuses RGB AND alpha together so the "paint presence" signal stays consistent with the color it represents.
-- **Belongs to:** `packages/fluid-engine` (`shaders.ts: diffusionShader`, `simulation.ts: step()`, `config.ts: DIFFUSION_RATE`)
+_(none yet)_

@@ -23,6 +23,7 @@ const PORT = Number(process.env.STAGING_PORT ?? 4173);
 const WATCH_DIRS = [
   join(REPO_ROOT, 'apps/mobile/App.tsx'),
   join(REPO_ROOT, 'apps/mobile/app'),
+  join(REPO_ROOT, 'apps/staging/scripts/tune-overlay.mjs'),
   join(REPO_ROOT, 'packages/fluid-engine/src'),
   join(REPO_ROOT, 'packages/color-engine/src'),
   join(REPO_ROOT, 'packages/paint-data/src'),
@@ -104,6 +105,11 @@ const INJECT = `
 </script>
 `;
 
+// The tuning overlay (?tune=1) is now baked into website.html by
+// build.mjs (via apps/staging/scripts/tune-overlay.mjs) so the static
+// file works at file:///...?tune=1 too. dev.mjs only adds the
+// auto-reload poller on top of whatever build.mjs produced.
+
 const server = createServer(async (req, res) => {
   if (req.url === '/__staging/ping') {
     res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
@@ -116,6 +122,8 @@ const server = createServer(async (req, res) => {
     return;
   }
   const html = await readFile(HTML_OUT, 'utf8');
+  // TUNE_INJECT is baked into website.html by build.mjs already.
+  // dev.mjs only adds the auto-reload poller on top.
   const withReload = html.replace(/<\/body>/i, `${INJECT}</body>`);
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
   res.end(withReload);
