@@ -8,8 +8,14 @@ export const colors = {
   ink: '#1A1A18',
   inkSoft: '#4B4842',
   inkQuiet: '#8A8479',
-  paper: '#F1ECE0',
-  paperWarm: '#E5DECF',
+  // App canvas — unified with photo-paint's `T.bg` so the shell, the
+  // drawer scrim, the canvas inside every mode, and the photo-paint
+  // surface all read as the same paper. Previously #F1ECE0 — left a
+  // visible seam at every mode transition. See docs/plans/journey-bugs-roundup.md §7.
+  paper: '#FAF7F2',
+  // Recessed surfaces (calendar wells, picker tiles, "coming soon" tiles).
+  // Stays cooler-warm than `paper` so cards still recede.
+  paperWarm: '#F1ECE3',
   accent: '#1E2D8F',
   accentDeep: '#13205F',
   warm: '#E5311D',

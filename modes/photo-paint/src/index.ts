@@ -1,2 +1,2 @@
 export { photoPaint } from './photoPaint';
-export type { PhotoPaintScore, PhotoPaintState } from './engine';
+export type { PhotoPaintScore, PhotoPaintState, SavedPainting } from './engine';

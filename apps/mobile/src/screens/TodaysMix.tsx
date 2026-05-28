@@ -174,7 +174,9 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
         />
       </View>
       {bestHex != null && bestDeltaE != null && !cleared && (
-        <View style={styles.bestWrap}>
+        // pointerEvents="none" so the bottom-anchored ScoreCard doesn't
+        // intercept taps on the underlying palette dock.
+        <View style={styles.bestWrap} pointerEvents="none">
           <ScoreCard
             score={Math.max(0, 100 - bestDeltaE * 3)}
             deltaLabel="ΔE"

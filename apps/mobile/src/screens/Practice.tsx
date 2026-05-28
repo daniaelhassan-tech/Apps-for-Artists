@@ -12,9 +12,10 @@ import { colors, radius, space, type } from '../theme';
 interface PracticeProps {
   onOpenDrawer: () => void;
   onOpenValueLesson: () => void;
+  onOpenFreePractice: () => void;
 }
 
-export function Practice({ onOpenDrawer, onOpenValueLesson }: PracticeProps) {
+export function Practice({ onOpenDrawer, onOpenValueLesson, onOpenFreePractice }: PracticeProps) {
   const flags = getFlags();
 
   return (
@@ -36,6 +37,12 @@ export function Practice({ onOpenDrawer, onOpenValueLesson }: PracticeProps) {
           body="White, Black, and Ultramarine. Learn what value means before color."
           live
           onPress={onOpenValueLesson}
+        />
+        <LessonCard
+          title="Free practice"
+          body="Generate a new card and mix it with your active palette. Roll as many as you like."
+          live
+          onPress={onOpenFreePractice}
         />
         <LessonCard
           title="Hue"
