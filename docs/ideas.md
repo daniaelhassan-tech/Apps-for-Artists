@@ -427,3 +427,13 @@ None of these are blockers for the next two waves of new modes (Tuner, Brightnes
 2. Mix-controls radial menu + streak smear PNG variant ride together as a "Visual polish v2" PR.
 3. Master Palettes + paint-set licensing is gated on real partner conversations; it doesn't ship from engineering alone.
 4. RevenueCat wiring waits until either (a) the first paying-user signal in closed-testing is strong enough to justify the work, or (b) Studio Pass becomes the user-visible reason a closed-tester churns.
+
+---
+
+## Known bugs (captured 2026-05-28, rescued from the `claude/create-bug-tracking` branch)
+
+Three bugs were logged on a stray `docs/bug-tracker.md` that lived only on a banned-name local branch. The branch was deleted during worktree cleanup; the bugs are preserved here so they aren't lost. Engine/math bugs also belong in [`docs/testing/engine-bugs.md`](testing/engine-bugs.md) once reproduced; these are parked here as triage candidates first.
+
+- **BUG: Color labels don't match the swatches.** Some pigment/swatch labels in color-match don't describe the rendered color — e.g. a dusty-rose swatch labelled "cool brown," and "pale cool" (a temperature, not a color name). Suspected mislabeled entries in `packages/paint-data`, or a display-name ↔ Color Index mix-up. Acceptance: every palette entry's name accurately describes its swatch and follows the generic-pigment + CI-code convention (no adjective/temperature-only labels). Likely needs a full audit pass, not just the two cited examples. _Type: bug · Area: paint-data / color-match UI._
+- **BUG: Color-mixing hints are mostly wrong.** In-game tips ("add more X", "too warm") usually don't move the mix closer to target — following them literally doesn't decrease ΔE2000. Suspected wrong color space (sRGB vs Lab/LCh), weighted-RGB fallback instead of the spectral/K–M path, a channel sign error, or hints derived from the pigment *label* rather than its reflectance curve (would compound the labels bug). Acceptance: applying a hint reliably decreases ΔE2000 (guard with a test over N random targets checking monotonic improvement). Likely a `pigment-engine` job. _Type: bug · Area: color-match hint logic / color-engine · likely P1 — it's the core teaching loop._
+- **BUG: Paint dabs in the mixing area should be square swatches, not blobs.** The dabs read as organic blobs; preference is small squarish paint-chip swatches (subtle paint character, not perfect rectangles, not blobs). Change should live in the shared paint-dab component so future modes inherit it; no regression to the palette display. Awaiting a reference image to pin corner softness / edge texture / scale. _Type: bug · Area: shared paint-dab component / mixing canvas · likely P2 — visual polish._
