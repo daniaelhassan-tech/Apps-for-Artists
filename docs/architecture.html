@@ -1,0 +1,1655 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Apps for Artists — Architecture, Plan & Execution</title>
+    <meta
+      name="description"
+      content="A single-page tour of the Apps for Artists monorepo: the registered-mode architecture, the color-match game, the color science, the fluid engine, the release pipeline, and the playbook for shipping future modes."
+    />
+
+    <!-- Fonts: graceful fallback if the CDN is unreachable -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Prism (syntax highlighting). If it doesn't load, code stays plain monospace. -->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism.min.css"
+    />
+
+    <style>
+      /* ─── Reset & tokens ────────────────────────────────────────────────── */
+      :root {
+        --paper: #fbf7f1;
+        --paper-deep: #f3ece0;
+        --ink: #1f1a14;
+        --ink-soft: #4a3f33;
+        --ink-mute: #806f5c;
+        --hairline: #e5dccb;
+        --hairline-soft: #efe7d8;
+        --accent: #0e2b60; /* Phthalo Blue Green-Shade — PB15:3 */
+        --accent-warm: #d63b2c; /* Naphthol Red Light — PR112 */
+        --accent-yellow: #fbc916; /* Benzimidazolone Yellow Med — PY154 */
+        --accent-green: #2b6e37; /* Phthalo Green Yellow-Shade — PG36 */
+        --accent-soft: rgba(14, 43, 96, 0.08);
+
+        --serif: 'Fraunces', 'Iowan Old Style', 'Palatino', Georgia, serif;
+        --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+        --radius: 14px;
+        --radius-sm: 8px;
+
+        --col-max: 880px;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--sans);
+        font-size: 17px;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+        background-image: radial-gradient(
+            circle at 12% 8%,
+            rgba(214, 59, 44, 0.04),
+            transparent 40%
+          ),
+          radial-gradient(circle at 88% 4%, rgba(14, 43, 96, 0.04), transparent 45%),
+          radial-gradient(circle at 50% 102%, rgba(43, 110, 55, 0.04), transparent 50%);
+        background-attachment: fixed;
+      }
+
+      h1,
+      h2,
+      h3,
+      h4 {
+        font-family: var(--serif);
+        font-weight: 500;
+        color: var(--ink);
+        letter-spacing: -0.01em;
+        line-height: 1.18;
+      }
+      h1 {
+        font-size: clamp(2.4rem, 5vw, 3.4rem);
+        margin: 0 0 0.4em;
+      }
+      h2 {
+        font-size: clamp(1.6rem, 3vw, 2rem);
+        margin: 3rem 0 0.6rem;
+        scroll-margin-top: 1rem;
+      }
+      h3 {
+        font-size: 1.25rem;
+        margin: 1.6rem 0 0.4rem;
+      }
+      h4 {
+        font-size: 1rem;
+        font-family: var(--sans);
+        font-weight: 600;
+        margin: 1.2rem 0 0.3rem;
+        color: var(--ink-soft);
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        font-size: 0.78rem;
+      }
+      p {
+        margin: 0.7em 0;
+      }
+      a {
+        color: var(--accent);
+        text-decoration: none;
+        border-bottom: 1px solid rgba(14, 43, 96, 0.25);
+      }
+      a:hover {
+        border-bottom-color: var(--accent);
+      }
+      em {
+        font-style: italic;
+      }
+      strong {
+        font-weight: 600;
+      }
+      hr {
+        border: 0;
+        border-top: 1px solid var(--hairline);
+        margin: 3rem 0;
+      }
+      ul,
+      ol {
+        padding-left: 1.3em;
+      }
+      li {
+        margin: 0.3em 0;
+      }
+      code {
+        font-family: var(--mono);
+        font-size: 0.92em;
+        background: var(--paper-deep);
+        padding: 0.05em 0.35em;
+        border-radius: 4px;
+      }
+      pre[class*='language-'] {
+        background: #f8f3ea !important;
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius-sm);
+        padding: 1rem 1.1rem !important;
+        font-size: 0.82rem;
+        line-height: 1.55;
+        overflow-x: auto;
+        margin: 1rem 0 1.4rem;
+      }
+      pre[class*='language-'] code {
+        background: transparent;
+        padding: 0;
+      }
+
+      /* ─── Layout ────────────────────────────────────────────────────────── */
+      .page {
+        display: grid;
+        grid-template-columns: 1fr;
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 2rem 1.5rem 6rem;
+        gap: 3rem;
+      }
+      @media (min-width: 1024px) {
+        .page {
+          grid-template-columns: 220px minmax(0, var(--col-max));
+          gap: 3.5rem;
+          padding: 3rem 2rem 7rem;
+        }
+      }
+
+      .toc {
+        font-size: 0.85rem;
+      }
+      .toc-inner {
+        position: sticky;
+        top: 1.5rem;
+      }
+      .toc-label {
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-size: 0.7rem;
+        color: var(--ink-mute);
+        margin-bottom: 0.7rem;
+      }
+      .toc ol {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        counter-reset: toc;
+      }
+      .toc li {
+        counter-increment: toc;
+        margin: 0.25em 0;
+      }
+      .toc a {
+        color: var(--ink-soft);
+        border-bottom: none;
+        display: block;
+        padding: 0.15rem 0;
+      }
+      .toc a::before {
+        content: counter(toc, decimal-leading-zero);
+        color: var(--ink-mute);
+        margin-right: 0.55em;
+        font-family: var(--mono);
+        font-size: 0.7rem;
+      }
+      .toc a:hover {
+        color: var(--accent);
+      }
+
+      .content {
+        max-width: var(--col-max);
+        min-width: 0;
+      }
+
+      /* ─── Hero ──────────────────────────────────────────────────────────── */
+      .hero {
+        border-top: 1px solid var(--hairline);
+        padding-top: 2.2rem;
+      }
+      .eyebrow {
+        font-family: var(--mono);
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.18em;
+        color: var(--ink-mute);
+        margin-bottom: 1rem;
+      }
+      .lede {
+        font-family: var(--serif);
+        font-size: 1.35rem;
+        line-height: 1.45;
+        color: var(--ink-soft);
+        max-width: 38ch;
+      }
+      .swatch-strip {
+        display: flex;
+        gap: 0;
+        margin: 2rem 0 1rem;
+        border-radius: var(--radius);
+        overflow: hidden;
+        box-shadow: 0 1px 0 var(--hairline);
+      }
+      .swatch-strip > div {
+        height: 70px;
+        flex: 1;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+        margin: 1.6rem 0 0.4rem;
+      }
+      .stat {
+        border-top: 2px solid var(--ink);
+        padding-top: 0.6rem;
+      }
+      .stat .n {
+        font-family: var(--serif);
+        font-size: 2rem;
+        font-weight: 600;
+        line-height: 1;
+        display: block;
+      }
+      .stat .l {
+        font-size: 0.78rem;
+        color: var(--ink-mute);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        margin-top: 0.3rem;
+        display: block;
+      }
+
+      /* ─── Callouts ──────────────────────────────────────────────────────── */
+      .callout {
+        background: var(--accent-soft);
+        border-left: 3px solid var(--accent);
+        padding: 1rem 1.2rem;
+        border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+        margin: 1.4rem 0;
+        font-size: 0.95rem;
+      }
+      .callout strong {
+        color: var(--accent);
+      }
+      .callout.warm {
+        background: rgba(214, 59, 44, 0.06);
+        border-left-color: var(--accent-warm);
+      }
+      .callout.warm strong {
+        color: var(--accent-warm);
+      }
+
+      /* ─── Architecture SVG ──────────────────────────────────────────────── */
+      .arch-svg-wrap {
+        background: var(--paper-deep);
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius);
+        padding: 1.2rem;
+        margin: 1.5rem 0 0.6rem;
+      }
+      .arch-svg-wrap svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-height: 360px;
+      }
+      .arch-caption {
+        font-size: 0.85rem;
+        color: var(--ink-mute);
+        margin: 0.4rem 0 0;
+        text-align: center;
+        font-style: italic;
+      }
+      @keyframes pulse-arrow {
+        0%,
+        100% {
+          opacity: 0.35;
+        }
+        50% {
+          opacity: 1;
+        }
+      }
+      .arrow-a {
+        animation: pulse-arrow 2.6s ease-in-out infinite;
+      }
+      .arrow-b {
+        animation: pulse-arrow 2.6s ease-in-out infinite 0.65s;
+      }
+      .arrow-c {
+        animation: pulse-arrow 2.6s ease-in-out infinite 1.3s;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .arrow-a,
+        .arrow-b,
+        .arrow-c {
+          animation: none;
+          opacity: 0.8;
+        }
+      }
+
+      /* ─── Repo map ──────────────────────────────────────────────────────── */
+      .tree {
+        font-family: var(--mono);
+        font-size: 0.82rem;
+        line-height: 1.7;
+        background: var(--paper-deep);
+        padding: 1.2rem 1.4rem;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--hairline);
+        white-space: pre;
+        overflow-x: auto;
+      }
+      .tree .node {
+        color: var(--ink);
+      }
+      .tree .desc {
+        color: var(--ink-mute);
+        font-style: italic;
+      }
+      .tree .area-engine {
+        color: var(--accent);
+      }
+      .tree .area-fluid {
+        color: var(--accent-green);
+      }
+      .tree .area-mode {
+        color: var(--accent-warm);
+      }
+      .tree .area-shell {
+        color: #6b3fb3;
+      }
+      .tree .area-release {
+        color: var(--ink-soft);
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.8rem 1.2rem;
+        font-size: 0.78rem;
+        margin: 0.8rem 0 0;
+        color: var(--ink-soft);
+      }
+      .legend .dot {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        margin-right: 0.4em;
+        vertical-align: middle;
+      }
+
+      /* ─── Phone mockup ──────────────────────────────────────────────────── */
+      .mockup-row {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.6rem;
+        align-items: start;
+        margin: 1.4rem 0;
+      }
+      @media (min-width: 720px) {
+        .mockup-row {
+          grid-template-columns: 280px 1fr;
+        }
+      }
+      .phone {
+        width: 100%;
+        max-width: 280px;
+        aspect-ratio: 9 / 19;
+        background: #f5efe2;
+        border: 12px solid #1f1a14;
+        border-radius: 38px;
+        padding: 14px 12px;
+        position: relative;
+        box-shadow: 0 16px 40px -10px rgba(31, 26, 20, 0.25);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin: 0 auto;
+      }
+      .phone::before {
+        content: '';
+        position: absolute;
+        top: 6px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 60px;
+        height: 6px;
+        background: #1f1a14;
+        border-radius: 4px;
+      }
+      .phone-chips {
+        display: flex;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .chip {
+        flex: 1;
+        background: white;
+        border-radius: 10px;
+        padding: 8px 8px 10px;
+        font-size: 9px;
+        line-height: 1.3;
+        box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
+      }
+      .chip .sw {
+        width: 100%;
+        height: 36px;
+        border-radius: 6px;
+        margin-bottom: 6px;
+      }
+      .chip .nm {
+        font-family: var(--serif);
+        font-weight: 600;
+        font-size: 10px;
+      }
+      .chip .rc {
+        color: var(--ink-mute);
+        font-size: 8px;
+        margin-top: 2px;
+      }
+      .phone-score {
+        font-family: var(--serif);
+        text-align: center;
+        font-size: 22px;
+        margin-top: 6px;
+        color: var(--ink);
+      }
+      .phone-hint {
+        text-align: center;
+        font-size: 9px;
+        color: var(--ink-mute);
+        font-style: italic;
+        margin-top: -4px;
+      }
+      .phone-canvas {
+        flex: 1;
+        background: linear-gradient(
+            120deg,
+            #b8c9a8 0%,
+            #d9b87a 40%,
+            #c47a55 70%,
+            #6f5a8c 100%
+          );
+        border-radius: 12px;
+        margin-top: 6px;
+        position: relative;
+        overflow: hidden;
+        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+      }
+      .phone-canvas::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+            circle at 30% 60%,
+            rgba(255, 255, 255, 0.25),
+            transparent 30%
+          ),
+          radial-gradient(circle at 70% 30%, rgba(31, 26, 20, 0.15), transparent 25%);
+      }
+      .phone-palette {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 4px;
+        margin-top: 8px;
+      }
+      .phone-palette div {
+        aspect-ratio: 1;
+        border-radius: 6px;
+        box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08);
+      }
+
+      /* ─── State diagram ─────────────────────────────────────────────────── */
+      .state-diagram {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6rem;
+        margin: 1.4rem 0;
+        flex-wrap: wrap;
+      }
+      .state-node {
+        background: white;
+        border: 1.5px solid var(--ink);
+        border-radius: 999px;
+        padding: 0.45rem 1rem;
+        font-family: var(--mono);
+        font-size: 0.82rem;
+        font-weight: 500;
+      }
+      .state-arrow {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        flex: 1;
+        min-width: 80px;
+        color: var(--ink-mute);
+        font-size: 0.72rem;
+        font-style: italic;
+      }
+      .state-arrow .line {
+        height: 1.5px;
+        background: var(--ink);
+        width: 100%;
+        position: relative;
+        margin: 0.2rem 0;
+      }
+      .state-arrow .line::after {
+        content: '';
+        position: absolute;
+        right: -1px;
+        top: 50%;
+        width: 0;
+        height: 0;
+        border-left: 7px solid var(--ink);
+        border-top: 5px solid transparent;
+        border-bottom: 5px solid transparent;
+        transform: translateY(-50%);
+      }
+
+      /* ─── Pigment palette ───────────────────────────────────────────────── */
+      .pigments {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.4rem;
+        margin: 1.2rem 0;
+      }
+      @media (min-width: 640px) {
+        .pigments {
+          grid-template-columns: 1fr 1fr 1fr;
+        }
+      }
+      .pigment-group h4 {
+        margin: 0 0 0.6rem;
+      }
+      .pigment-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+      }
+      .pigment {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-size: 0.82rem;
+      }
+      .pigment .sw {
+        width: 24px;
+        height: 24px;
+        border-radius: 4px;
+        flex-shrink: 0;
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
+      }
+      .pigment .nm {
+        font-weight: 500;
+      }
+      .pigment .ci {
+        font-family: var(--mono);
+        font-size: 0.72rem;
+        color: var(--ink-mute);
+      }
+
+      /* ─── Pipeline ──────────────────────────────────────────────────────── */
+      .pipeline {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        margin: 1.4rem 0;
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius-sm);
+        overflow: hidden;
+      }
+      .pipeline-step {
+        display: grid;
+        grid-template-columns: 30px 1fr;
+        gap: 1rem;
+        padding: 0.9rem 1.1rem;
+        background: var(--paper-deep);
+        border-bottom: 1px solid var(--hairline);
+        align-items: start;
+      }
+      .pipeline-step:last-child {
+        border-bottom: none;
+      }
+      .pipeline-step .step-n {
+        font-family: var(--mono);
+        font-size: 0.75rem;
+        color: var(--ink-mute);
+        padding-top: 0.1rem;
+      }
+      .pipeline-step .step-name {
+        font-family: var(--serif);
+        font-weight: 600;
+        font-size: 1rem;
+      }
+      .pipeline-step .step-desc {
+        font-size: 0.88rem;
+        color: var(--ink-soft);
+        margin-top: 0.1rem;
+      }
+
+      /* ─── Quick-ref cards ───────────────────────────────────────────────── */
+      .cmd-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 0.8rem;
+        margin: 1.2rem 0;
+      }
+      @media (min-width: 640px) {
+        .cmd-grid {
+          grid-template-columns: repeat(3, 1fr);
+        }
+      }
+      .cmd {
+        background: white;
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius-sm);
+        padding: 0.9rem 1rem;
+      }
+      .cmd code {
+        font-size: 0.85rem;
+        font-weight: 500;
+        color: var(--accent);
+        background: transparent;
+        padding: 0;
+      }
+      .cmd .what {
+        font-size: 0.82rem;
+        color: var(--ink-soft);
+        margin-top: 0.3rem;
+      }
+
+      /* ─── Roadmap ───────────────────────────────────────────────────────── */
+      .roadmap {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.2rem;
+        margin: 1.4rem 0;
+      }
+      @media (min-width: 720px) {
+        .roadmap {
+          grid-template-columns: 1fr 1fr 1fr;
+        }
+      }
+      .lane {
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius-sm);
+        padding: 1rem 1.1rem;
+        background: white;
+      }
+      .lane h4 {
+        margin-top: 0;
+      }
+      .lane.shipped {
+        border-top: 4px solid var(--accent-green);
+      }
+      .lane.wip {
+        border-top: 4px solid var(--accent-yellow);
+      }
+      .lane.future {
+        border-top: 4px solid var(--accent);
+      }
+      .lane ul {
+        margin: 0.4em 0 0;
+        padding-left: 1.2em;
+        font-size: 0.9rem;
+      }
+
+      /* ─── Glossary ──────────────────────────────────────────────────────── */
+      .glossary dt {
+        font-family: var(--serif);
+        font-weight: 600;
+        margin-top: 0.9em;
+      }
+      .glossary dd {
+        margin: 0.1em 0 0.5em;
+        color: var(--ink-soft);
+        font-size: 0.95rem;
+      }
+
+      /* ─── Footer ────────────────────────────────────────────────────────── */
+      footer {
+        margin-top: 5rem;
+        padding-top: 2rem;
+        border-top: 1px solid var(--hairline);
+        color: var(--ink-mute);
+        font-size: 0.85rem;
+      }
+
+      /* ─── Print ─────────────────────────────────────────────────────────── */
+      @media print {
+        body {
+          background: white;
+          font-size: 11pt;
+        }
+        .page {
+          display: block;
+          padding: 0;
+          max-width: none;
+        }
+        .toc {
+          display: none;
+        }
+        .arrow-a,
+        .arrow-b,
+        .arrow-c {
+          animation: none;
+          opacity: 0.85;
+        }
+        h2 {
+          page-break-after: avoid;
+        }
+        pre,
+        .arch-svg-wrap,
+        .phone,
+        .pipeline {
+          page-break-inside: avoid;
+        }
+        a {
+          color: var(--ink);
+          border-bottom: none;
+        }
+        .phone {
+          box-shadow: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <!-- ─── Sidebar TOC ──────────────────────────────────────────────── -->
+      <aside class="toc" aria-label="Table of contents">
+        <div class="toc-inner">
+          <div class="toc-label">Contents</div>
+          <ol>
+            <li><a href="#glance">At a glance</a></li>
+            <li><a href="#thesis">The thesis</a></li>
+            <li><a href="#architecture">Architecture, in one picture</a></li>
+            <li><a href="#contract">The mode contract</a></li>
+            <li><a href="#registry">The registry</a></li>
+            <li><a href="#repo">Repo map</a></li>
+            <li><a href="#color-match">Mode deep-dive: color-match</a></li>
+            <li><a href="#color-science">Color science</a></li>
+            <li><a href="#fluid">Fluid engine</a></li>
+            <li><a href="#pipeline">Quality gates &amp; release</a></li>
+            <li><a href="#new-mode">Adding a new mode</a></li>
+            <li><a href="#roadmap">Roadmap</a></li>
+            <li><a href="#glossary">Glossary</a></li>
+          </ol>
+        </div>
+      </aside>
+
+      <!-- ─── Content ─────────────────────────────────────────────────── -->
+      <main class="content">
+        <section class="hero" id="glance">
+          <div class="eyebrow">Apps for Artists · Architecture, Plan &amp; Execution</div>
+          <h1>One shell. Many modes. A calm app for artists.</h1>
+          <p class="lede">
+            A pnpm monorepo that ships an ASMR-style, modular color-mixing game for mobile.
+            Color-match is the first mode; future modes (clay, candy extrusion, photo
+            colorblocking) plug into the same contract without ever touching the shell.
+          </p>
+
+          <div class="swatch-strip" aria-hidden="true">
+            <div style="background: #faec1f"></div>
+            <div style="background: #fbc916"></div>
+            <div style="background: #d63b2c"></div>
+            <div style="background: #a0234a"></div>
+            <div style="background: #0f1b45"></div>
+            <div style="background: #0e2b60"></div>
+            <div style="background: #004c3b"></div>
+            <div style="background: #2b6e37"></div>
+            <div style="background: #6b4423"></div>
+            <div style="background: #e0d6bc"></div>
+            <div style="background: #0d0d0d"></div>
+            <div style="background: #f8f8f4"></div>
+          </div>
+
+          <div class="stats">
+            <div class="stat">
+              <span class="n">1</span>
+              <span class="l">Mode shipped</span>
+            </div>
+            <div class="stat">
+              <span class="n">5</span>
+              <span class="l">Workspace packages</span>
+            </div>
+            <div class="stat">
+              <span class="n">2</span>
+              <span class="l">Target platforms · Android first, iOS later</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ─── Thesis ──────────────────────────────────────────────── -->
+        <section id="thesis">
+          <h2>The thesis</h2>
+          <p>
+            The product is a <strong>calm, ASMR-style modular color-mixing game</strong>
+            where the player mixes a target color from a palette of real pigments — named
+            with Color Index nomenclature, never brand names — and gets a perceptual-distance
+            score.
+          </p>
+          <p>
+            The repo is structured as an <strong>umbrella</strong>: this first app is one
+            mode; the architecture is built so future modes (clay/nerikomi, candy
+            extrusion, photo colorblocking) plug in via a single contract. Owned by
+            Forebuilder LLC. The umbrella name is "Apps for Artists"; the public app name
+            is TBD.
+          </p>
+
+          <div class="callout">
+            <strong>The one decision that matters.</strong> Modes are
+            <em>registered, not imported.</em> The shell iterates a registry; modes
+            never import shell code. Future modes ship without ever touching
+            <code>apps/mobile</code> or <code>packages/game-shell</code>.
+          </div>
+        </section>
+
+        <!-- ─── Architecture diagram ────────────────────────────────── -->
+        <section id="architecture">
+          <h2>Architecture, in one picture</h2>
+          <div class="arch-svg-wrap">
+            <svg viewBox="0 0 800 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Architecture diagram showing the shell iterating the ALL_MODES registry, which holds registered modes">
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#1f1a14" />
+                </marker>
+              </defs>
+
+              <!-- Shell box -->
+              <g>
+                <rect x="20" y="100" width="160" height="120" rx="14" fill="#fff" stroke="#1f1a14" stroke-width="1.5" />
+                <text x="100" y="135" text-anchor="middle" font-family="Fraunces, serif" font-size="17" font-weight="600" fill="#1f1a14">Shell</text>
+                <text x="100" y="155" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#806f5c">apps/mobile</text>
+                <text x="100" y="170" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#806f5c">+ game-shell</text>
+                <text x="100" y="200" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#4a3f33" font-style="italic">iterates ALL_MODES</text>
+              </g>
+
+              <!-- Arrow shell → registry -->
+              <g class="arrow-a">
+                <line x1="186" y1="160" x2="298" y2="160" stroke="#1f1a14" stroke-width="2" marker-end="url(#arrow)" />
+                <text x="242" y="150" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#1f1a14">.map(mode =&gt; …)</text>
+              </g>
+
+              <!-- Registry -->
+              <g>
+                <rect x="300" y="90" width="200" height="140" rx="14" fill="#0e2b60" stroke="#0e2b60" />
+                <text x="400" y="125" text-anchor="middle" font-family="Fraunces, serif" font-size="17" font-weight="600" fill="#fbf7f1">ALL_MODES</text>
+                <text x="400" y="145" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#cfd8e8">modes/index.ts</text>
+                <line x1="320" y1="160" x2="480" y2="160" stroke="#cfd8e8" stroke-width="0.5" opacity="0.5" />
+                <text x="400" y="185" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#fbf7f1" font-style="italic">the only file that</text>
+                <text x="400" y="200" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#fbf7f1" font-style="italic">changes per new mode</text>
+              </g>
+
+              <!-- Arrows registry → modes -->
+              <g class="arrow-b">
+                <line x1="506" y1="125" x2="618" y2="60" stroke="#1f1a14" stroke-width="2" marker-end="url(#arrow)" />
+              </g>
+              <g class="arrow-c">
+                <line x1="506" y1="160" x2="618" y2="160" stroke="#1f1a14" stroke-width="2" marker-end="url(#arrow)" />
+              </g>
+              <g class="arrow-b">
+                <line x1="506" y1="195" x2="618" y2="260" stroke="#1f1a14" stroke-width="2" marker-end="url(#arrow)" />
+              </g>
+
+              <!-- Mode cards -->
+              <g>
+                <rect x="620" y="30" width="160" height="60" rx="10" fill="#fff" stroke="#2b6e37" stroke-width="1.5" />
+                <text x="700" y="55" text-anchor="middle" font-family="Fraunces, serif" font-size="14" font-weight="600" fill="#2b6e37">color-match</text>
+                <text x="700" y="73" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#806f5c">shipped · v0.1</text>
+              </g>
+              <g>
+                <rect x="620" y="130" width="160" height="60" rx="10" fill="#fff" stroke="#d63b2c" stroke-width="1.5" stroke-dasharray="4 3" />
+                <text x="700" y="155" text-anchor="middle" font-family="Fraunces, serif" font-size="14" font-weight="600" fill="#d63b2c">clay / nerikomi</text>
+                <text x="700" y="173" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#806f5c">future</text>
+              </g>
+              <g>
+                <rect x="620" y="230" width="160" height="60" rx="10" fill="#fff" stroke="#806f5c" stroke-width="1.5" stroke-dasharray="4 3" />
+                <text x="700" y="255" text-anchor="middle" font-family="Fraunces, serif" font-size="14" font-weight="600" fill="#806f5c">candy · colorblock · …</text>
+                <text x="700" y="273" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#806f5c">future</text>
+              </g>
+            </svg>
+          </div>
+          <p class="arch-caption">The shell never imports a mode. Modes never import the shell.</p>
+
+          <p>
+            The shell holds platform plumbing (Expo Router, navigation, IAP, analytics,
+            persistence). Modes hold gameplay (engine, palette, screen). They speak through
+            one TypeScript interface. Everything else is decoration.
+          </p>
+        </section>
+
+        <!-- ─── Mode contract ───────────────────────────────────────── -->
+        <section id="contract">
+          <h2>The mode contract</h2>
+          <p>
+            Every mode implements <code>GameMode&lt;TState, TScore&gt;</code>. The shell
+            calls the interface; it never inspects state shape or peeks at score internals.
+            From
+            <a href="../packages/game-shell/src/GameMode.ts"
+              ><code>packages/game-shell/src/GameMode.ts</code></a
+            >:
+          </p>
+
+          <pre><code class="language-typescript">/**
+ * The contract every game mode implements. Modes live under `modes/&lt;id&gt;/` and are
+ * registered in `modes/index.ts`. The shell (apps/mobile) iterates over the
+ * registry and never imports a specific mode — this is the invariant that lets
+ * future modes ship without touching shell code.
+ */
+export interface GameMode&lt;TState, TScore&gt; {
+  /** Stable unique id (used as a route segment and analytics key). */
+  readonly id: string;
+  readonly manifest: GameModeManifest;
+  /**
+   * Pure, deterministic, seeded state generator. Same seed must yield the same
+   * initial state — enables reproducible challenges and shareable seeds.
+   */
+  initialState(seed: number): TState;
+  /** Pure scoring function. Safe to call repeatedly with no side effects. */
+  score(state: TState): TScore;
+  /** React component that renders the gameplay. */
+  Component: ComponentType&lt;GameModeProps&lt;TState, TScore&gt;&gt;;
+}</code></pre>
+
+          <p>
+            The <code>manifest</code> carries the display title, short description, and
+            IAP SKU (for entitlement-gated modes). The shell renders mode tiles, checks
+            entitlement, and only then mounts the <code>Component</code>:
+          </p>
+
+          <pre><code class="language-typescript">export interface GameModeManifest {
+  title: string;
+  shortDescription: string;
+  /**
+   * RevenueCat product identifier, or null if the mode is free.
+   * The shell uses this to check entitlement before rendering Component.
+   */
+  iapSku: string | null;
+}
+
+export interface GameModeProps&lt;TState, TScore&gt; {
+  state: TState;
+  onStateChange: (next: TState) =&gt; void;
+  onComplete: (finalScore: TScore) =&gt; void;
+}</code></pre>
+
+          <div class="callout">
+            <strong>Why this works.</strong> The state generator is
+            <em>pure and seeded</em>: same seed → same state. That unlocks shareable
+            challenges, deterministic tests, and replay. The score function is
+            <em>pure</em>: it never depends on render state or wall-clock, so the engine
+            and the renderer can disagree about visuals without disagreeing about scoring.
+          </div>
+        </section>
+
+        <!-- ─── Registry ────────────────────────────────────────────── -->
+        <section id="registry">
+          <h2>The registry — the one file that changes per mode</h2>
+          <p>
+            The entire pluggable-mode mechanism is this:
+          </p>
+
+          <pre><code class="language-typescript">// modes/index.ts — the only file that changes when adding a mode.
+
+import type { GameMode } from '@afa/game-shell';
+import { colorMatch } from '@afa/mode-color-match';
+
+export const ALL_MODES: ReadonlyArray&lt;GameMode&lt;unknown, unknown&gt;&gt; = [
+  // Cast: each mode parameterizes &lt;TState, TScore&gt; with its own types.
+  // Consumers iterating the registry treat them opaquely; the host
+  // only ever invokes the contract methods, never inspects state shape.
+  colorMatch as unknown as GameMode&lt;unknown, unknown&gt;,
+];</code></pre>
+
+          <p>
+            The cast to <code>GameMode&lt;unknown, unknown&gt;</code> is load-bearing.
+            Each mode parameterises its own state and score types — there is no shared
+            base type. By erasing into <code>unknown</code> at the registry boundary, the
+            shell can iterate a heterogeneous list and only ever call the contract
+            methods. Mode state can evolve forever without rippling into shell type
+            signatures.
+          </p>
+        </section>
+
+        <!-- ─── Repo map ────────────────────────────────────────────── -->
+        <section id="repo">
+          <h2>Repo map</h2>
+          <p>
+            The monorepo is organised by <em>area</em>: a logical work unit that owns one
+            or more package directories. Each active area gets a persistent worktree at
+            <code>~/Code/apps-for-artists-worktrees/&lt;area&gt;/</code>.
+          </p>
+
+          <div class="tree"><span class="area-shell node">apps/</span><span class="desc">                        # Application shells (one per platform)</span>
+  <span class="area-shell node">mobile/</span>                  <span class="desc"># Expo + EAS shell — mounts &lt;ModeHost&gt;, iterates ALL_MODES</span>
+  <span class="node">staging/</span>                 <span class="desc"># Demo build target (website.html, expo dev server)</span>
+  <span class="node">web-demo/</span>                <span class="desc"># Deprecated fluid-engine tuning harness</span>
+
+<span class="node">packages/</span>                    <span class="desc"># Reusable libraries (all @afa/ scope, all private)</span>
+  <span class="area-engine node">color-engine/</span>            <span class="desc"># ColorMixer, ΔE2000, Lab conversions, scoreFromDeltaE</span>
+  <span class="area-engine node">paint-data/</span>              <span class="desc"># 12-pigment palette, named recipes, color tips</span>
+  <span class="area-fluid node">fluid-engine/</span>            <span class="desc"># WebGL hybrid particle-pigment renderer (FluidCanvas)</span>
+  <span class="area-shell node">game-shell/</span>              <span class="desc"># GameMode contract, ModeHost, MMKV persistence</span>
+  <span class="node">UI-assets/</span>               <span class="desc"># Shared images (palette knife PNG, future icons)</span>
+
+<span class="node">modes/</span>                       <span class="desc"># All game modes live here</span>
+  <span class="area-mode node">color-match/</span>             <span class="desc"># First mode — UI, engine, palette dock</span>
+  <span class="node">index.ts</span>                 <span class="desc"># ALL_MODES registry — the one file that changes per new mode</span>
+
+<span class="area-release node">scripts/</span>                     <span class="desc"># Release pipeline (pnpm demo / pnpm staging)</span>
+  build-demo.mjs           <span class="desc"># Demo off main → apps/staging/website.html + Expo Go</span>
+  build-staging.mjs        <span class="desc"># EAS build → Play internal → promote to closed track</span>
+  generate-release-notes.mjs
+  promote-to-track.mjs
+  update-play-release-notes.mjs
+
+<span class="area-release node">docs/</span>                        <span class="desc"># Docs, ADRs, store listing, forbidden brand strings</span>
+  adr/                     <span class="desc"># Architecture decision records (numbered)</span>
+  store/                   <span class="desc"># Play Store listing copy, feature graphic, screenshots</span>
+  forbidden-brand-strings.txt  <span class="desc"># Enforced by CI against shipped source</span>
+  onboarding-flow.md       <span class="desc"># Stubbed; build-out pending</span>
+
+<span class="area-release node">.github/workflows/</span>           <span class="desc"># CI: verify (typecheck + lint + test) + forbidden-strings</span>
+<span class="node">CLAUDE.md</span>                    <span class="desc"># Project conventions — read first every session</span>
+<span class="node">CONTEXT.md</span>                   <span class="desc"># Vocabulary / area definitions / glossary</span></div>
+
+          <div class="legend">
+            <span><span class="dot" style="background: #0e2b60"></span>color-engine area</span>
+            <span><span class="dot" style="background: #2b6e37"></span>fluid-engine area</span>
+            <span><span class="dot" style="background: #d63b2c"></span>color-match-game area</span>
+            <span><span class="dot" style="background: #6b3fb3"></span>shell-mobile area</span>
+            <span><span class="dot" style="background: #4a3f33"></span>release-eng area</span>
+          </div>
+
+          <h4>By-location ownership</h4>
+          <p>
+            A file's owning area is determined by its directory. <code>eas.json</code>
+            lives in <code>apps/mobile/</code> → owned by shell-mobile, not release-eng,
+            even though its purpose is release configuration. Worktree boundaries follow
+            the filesystem; this rule eliminates ownership arguments.
+          </p>
+        </section>
+
+        <!-- ─── Color-match deep dive ───────────────────────────────── -->
+        <section id="color-match">
+          <h2>Mode deep-dive: color-match</h2>
+          <p>
+            The first mode. Player gets a target color, mixes from a palette of 12 real
+            pigments, and gets a perceptual closeness score (0–100) plus painter's-vocab
+            feedback ("Lighten it." "Cool it down.").
+          </p>
+
+          <div class="mockup-row">
+            <div class="phone" aria-hidden="true">
+              <div class="phone-chips">
+                <div class="chip">
+                  <div class="sw" style="background: #c47a55"></div>
+                  <div class="nm">Burnt Sienna</div>
+                  <div class="rc">target · PR101</div>
+                </div>
+                <div class="chip">
+                  <div class="sw" style="background: #b8704e"></div>
+                  <div class="nm">Your mix</div>
+                  <div class="rc">PR112 · PBr7 · PW6</div>
+                </div>
+              </div>
+              <div class="phone-score">— 87 match —</div>
+              <div class="phone-hint">"Warm it up a touch."</div>
+              <div class="phone-canvas"></div>
+              <div class="phone-palette">
+                <div style="background: #faec1f"></div>
+                <div style="background: #fbc916"></div>
+                <div style="background: #d63b2c"></div>
+                <div style="background: #a0234a"></div>
+                <div style="background: #0f1b45"></div>
+                <div style="background: #0e2b60"></div>
+                <div style="background: #004c3b"></div>
+                <div style="background: #2b6e37"></div>
+                <div style="background: #6b4423"></div>
+                <div style="background: #e0d6bc"></div>
+                <div style="background: #0d0d0d"></div>
+                <div style="background: #f8f8f4"></div>
+              </div>
+            </div>
+
+            <div>
+              <h4>What the screen owns</h4>
+              <p>
+                <a href="../modes/color-match/src/ColorMatchScreen.tsx"
+                  ><code>modes/color-match/src/ColorMatchScreen.tsx</code></a
+                >
+                is thin React wiring on top of the engine. It owns layout, gesture
+                handling (brush vs knife), the dealt-card reveal animation, the score
+                badge, and the palette dock. It does <em>not</em> own state shape, scoring,
+                or feedback copy — those live in <code>./engine/</code>.
+              </p>
+
+              <h4>Tuning constants (the feel knobs)</h4>
+              <ul style="font-size: 0.88rem;">
+                <li><code>STIR_DURATION_MS = 1000</code> — total stir time</li>
+                <li><code>STIR_TICKS = 26</code> — sim frames per stir</li>
+                <li><code>KNIFE_SMEAR_GAIN_UI = 5</code> — knife velocity gain</li>
+                <li><code>TOAST_AUTO_FADE_MS = 9000</code> — hint linger</li>
+                <li><code>RESET_LONG_PRESS_MS = 500</code> — reset gesture</li>
+              </ul>
+              <p style="font-size: 0.88rem; color: var(--ink-mute);">
+                These live at the top of the screen file so the feel is tunable without
+                touching engine logic.
+              </p>
+            </div>
+          </div>
+
+          <h3>State machine</h3>
+          <p>Three phases. Re-mix flow loops back from <code>revealed</code> to <code>mixing</code>.</p>
+
+          <div class="state-diagram">
+            <div class="state-node">placing</div>
+            <div class="state-arrow"><span>beginMix()</span><div class="line"></div></div>
+            <div class="state-node">mixing</div>
+            <div class="state-arrow"><span>finalizeMix()</span><div class="line"></div></div>
+            <div class="state-node">revealed</div>
+            <div class="state-arrow"><span>newTarget() / re-mix</span><div class="line"></div></div>
+            <div class="state-node">placing</div>
+          </div>
+
+          <p>From <a href="../modes/color-match/src/engine/index.ts"><code>modes/color-match/src/engine/index.ts</code></a>:</p>
+
+          <pre><code class="language-typescript">export type ColorMatchPhase = 'placing' | 'mixing' | 'revealed';
+
+/**
+ * A pigment dollop. Each dollop is one pigment with N stamps; the stamp
+ * count IS the gram count the mixer consumes.
+ */
+export interface ColorMatchDollop {
+  readonly pigmentId: string;
+  readonly stamps: number;
+}
+
+export interface ColorMatchState {
+  readonly target: RandomTarget;
+  readonly phase: ColorMatchPhase;
+  readonly dollops: ReadonlyArray&lt;ColorMatchDollop&gt;;
+  /** Final mix hex, set after finalizeMix (phase==='revealed'). */
+  readonly swatchedHex: string | null;
+  /** 0..100 closeness score, set after finalizeMix. */
+  readonly swatchedScore: number | null;
+  /** Contextual coaching feedback from feedbackFor; nullable. */
+  readonly hint: string | null;
+  /** Whether the "compare recipes" overlay is open. */
+  readonly showRecipe: boolean;
+  /** Total finalized mixes ever; drives the painter-vocab skill tier. */
+  readonly mixesCompleted: number;
+  /** Index of the last zen-band string used; prevents consecutive repeats. */
+  readonly lastZenIndex: number | null;
+}</code></pre>
+
+          <div class="callout warm">
+            <strong>Source of truth.</strong> Score is the
+            <em>analytical</em> mixer over <code>state.dollops</code>, not a pixel sample
+            from the fluid canvas. The sim is the visual surface; the engine is the truth.
+            That's why scoring is deterministic and shareable.
+          </div>
+        </section>
+
+        <!-- ─── Color science ───────────────────────────────────────── -->
+        <section id="color-science">
+          <h2>Color science — why mixes feel like real paint</h2>
+          <p>
+            All mixing math lives in
+            <a href="../packages/color-engine/src/"><code>packages/color-engine/</code></a>.
+            Pure TypeScript, no React, no native modules. The public surface is the
+            <code>ColorMixer</code> interface so future spectral implementations can swap
+            in without consumer changes:
+          </p>
+
+          <pre><code class="language-typescript">export interface ColorMixer {
+  /**
+   * Mix the listed pigments at the given quantities. Returns the mixed
+   * color in CIE Lab (D65). Implementations may interpret quantities
+   * differently (linear weights vs spectral weighting) but the contract
+   * is: order doesn't matter, scale doesn't matter (only ratios do),
+   * and zero-quantity entries are ignored.
+   */
+  mix(inputs: readonly MixInput[]): Lab;
+
+  /** ΔE2000 perceptual distance between two colors. */
+  distance(a: Lab, b: Lab): number;
+
+  /** 0..100 closeness score where 100 = identical. */
+  score(target: Lab, mixed: Lab): number;
+}</code></pre>
+
+          <h3>Why naive averaging is wrong</h3>
+          <p>
+            Linear-RGB averaging pulls every mix toward neutral gray — wrong for paint, and
+            wrong for feel. Real subtractive mixing in pigment behaves more like
+            <em>multiplicative</em> attenuation than additive averaging. Our v0.1
+            <code>SubtractiveMixer</code> approximates this with a
+            <strong>weighted geometric mean</strong> in linear-RGB space:
+          </p>
+          <ul>
+            <li>Convert each pigment's masstone hex → linear RGB.</li>
+            <li>Accumulate weighted <code>log(channel)</code>.</li>
+            <li>Return <code>exp(weighted-mean(log))</code> — the geometric mean.</li>
+            <li>Floor channels at a small <code>EPS</code> to avoid <code>log(0)</code> for very dark pigments.</li>
+          </ul>
+          <p>
+            This preserves color identity. Same-bias pairs stay vivid (cool yellow + cool
+            blue → bright green). Opposite-bias pairs mute toward neutral (warm yellow +
+            cool blue → muddy olive). It matches what a painter expects.
+          </p>
+
+          <h3>The v0.1 palette</h3>
+          <p>
+            Twelve pigments, deliberately split into warm/cool pairs across yellow, red,
+            blue, and green, plus four neutrals. Names are Color Index nomenclature only
+            — brand names are banned and enforced by CI.
+          </p>
+
+          <div class="pigments">
+            <div class="pigment-group">
+              <h4>Cool bias</h4>
+              <div class="pigment-list">
+                <div class="pigment"><span class="sw" style="background: #faec1f"></span><span><span class="nm">Benzimidazolone Yellow Light</span> <span class="ci">PY175</span></span></div>
+                <div class="pigment"><span class="sw" style="background: #a0234a"></span><span><span class="nm">Quinacridone Magenta</span> <span class="ci">PR122</span></span></div>
+                <div class="pigment"><span class="sw" style="background: #0e2b60"></span><span><span class="nm">Phthalo Blue (Green Shade)</span> <span class="ci">PB15:3</span></span></div>
+                <div class="pigment"><span class="sw" style="background: #004c3b"></span><span><span class="nm">Phthalo Green (Blue Shade)</span> <span class="ci">PG7</span></span></div>
+              </div>
+            </div>
+            <div class="pigment-group">
+              <h4>Warm bias</h4>
+              <div class="pigment-list">
+                <div class="pigment"><span class="sw" style="background: #fbc916"></span><span><span class="nm">Benzimidazolone Yellow Medium</span> <span class="ci">PY154</span></span></div>
+                <div class="pigment"><span class="sw" style="background: #d63b2c"></span><span><span class="nm">Naphthol Red Light</span> <span class="ci">PR112</span></span></div>
+                <div class="pigment"><span class="sw" style="background: #0f1b45"></span><span><span class="nm">Phthalo Blue (Red Shade)</span> <span class="ci">PB15:0</span></span></div>
+                <div class="pigment"><span class="sw" style="background: #2b6e37"></span><span><span class="nm">Phthalo Green (Yellow Shade)</span> <span class="ci">PG36</span></span></div>
+              </div>
+            </div>
+            <div class="pigment-group">
+              <h4>Neutral</h4>
+              <div class="pigment-list">
+                <div class="pigment"><span class="sw" style="background: #6b4423"></span><span><span class="nm">Raw Umber</span> <span class="ci">PBr7</span></span></div>
+                <div class="pigment"><span class="sw" style="background: #e0d6bc"></span><span><span class="nm">Titan Buff</span> <span class="ci">PW6:1</span></span></div>
+                <div class="pigment"><span class="sw" style="background: #0d0d0d"></span><span><span class="nm">Carbon Black</span> <span class="ci">PBk7</span></span></div>
+                <div class="pigment"><span class="sw" style="background: #f8f8f4"></span><span><span class="nm">Titanium White</span> <span class="ci">PW6</span></span></div>
+              </div>
+            </div>
+          </div>
+
+          <h3>Schema</h3>
+          <p>From <a href="../packages/paint-data/src/types.ts"><code>packages/paint-data/src/types.ts</code></a>:</p>
+
+          <pre><code class="language-typescript">export interface Pigment {
+  /** Color Index code, the primary key. */
+  readonly id: string;
+  /**
+   * Generic pigment name. NEVER a manufacturer brand — only Color Index
+   * nomenclature, e.g. "Phthalo Blue (PB15:3)". See
+   * docs/forbidden-brand-strings.txt for the enforced list.
+   */
+  readonly name: string;
+  readonly ciCode: string;
+  /** Approximate masstone (full-strength color) as a #RRGGBB hex string. */
+  readonly masstoneHex: string;
+  readonly opacity: Opacity;
+  readonly bias: Bias;
+  /**
+   * Spectral reflectance curve sampled at 10nm intervals from 380nm to 730nm
+   * (36 values, each in [0, 1]). Populated when KubelkaMunkMixer ships.
+   */
+  readonly reflectance: readonly number[] | null;
+}</code></pre>
+
+          <div class="callout">
+            <strong>Forward-compatible.</strong> The <code>reflectance</code> slot is
+            already in the schema, currently <code>null</code>. When the
+            Kubelka–Munk mixer lands, populating the slot is a data migration — no schema
+            change, no consumer change. The <code>ColorMixer</code> interface stays
+            stable; only the implementation behind it gets richer.
+          </div>
+        </section>
+
+        <!-- ─── Fluid engine ────────────────────────────────────────── -->
+        <section id="fluid">
+          <h2>Fluid engine — the visual surface</h2>
+          <p>
+            <a href="../packages/fluid-engine/src/"><code>packages/fluid-engine/</code></a>
+            is a WebGL hybrid particle-pigment renderer that runs in Expo via
+            <code>expo-gl</code>. It is deliberately
+            <strong>renderer-only</strong>: it speaks normalized splats (0..1 coordinates
+            + linear-RGB color) and that's it. It doesn't know about pigments, palettes,
+            scoring, or game rules.
+          </p>
+
+          <p>Public surface, in full:</p>
+
+          <pre><code class="language-typescript">// packages/fluid-engine/src/index.ts
+
+export { FluidCanvas } from './FluidCanvas';
+export type { FluidCanvasProps } from './FluidCanvas';
+export { PAINT_CONFIG } from './config';
+export type { FluidConfig } from './config';
+export type { DiagnosticReport, FluidEngineHandle, SplatInput, SplatPigmentInput } from './types';</code></pre>
+
+          <p>
+            <code>FluidCanvas</code> owns the GL context lifecycle, the render loop (RAF
+            with idle-freeze), and cleanup on unmount. The mode reaches it via a
+            <code>FluidEngineHandle</code> ref to fire splat events. It reports
+            diagnostics (GL capabilities) on ready and FPS every 500ms.
+          </p>
+
+          <div class="callout">
+            <strong>The discipline.</strong> If the fluid engine ever needs to know what
+            a "pigment" is, the abstraction has leaked. The engine accepts splats in linear
+            RGB; the mode owns the pigment-id-to-linear-RGB translation. This is what lets
+            future modes (which may not be about paint at all) use the same renderer.
+          </div>
+        </section>
+
+        <!-- ─── Pipeline ────────────────────────────────────────────── -->
+        <section id="pipeline">
+          <h2>Quality gates &amp; release pipeline</h2>
+          <p>
+            The pipeline is strict by design. The user explicitly asked for these gates
+            to fail closed — disabling a hook or passing <code>--no-verify</code> is
+            never the right move.
+          </p>
+
+          <div class="pipeline">
+            <div class="pipeline-step">
+              <div class="step-n">01</div>
+              <div>
+                <div class="step-name">Edit / Write</div>
+                <div class="step-desc">PostToolUse hook runs <code>tsc --noEmit</code> + ESLint on every changed <code>.ts</code> / <code>.tsx</code> file. Errors get fixed in-loop.</div>
+              </div>
+            </div>
+            <div class="pipeline-step">
+              <div class="step-n">02</div>
+              <div>
+                <div class="step-name">git commit</div>
+                <div class="step-desc">Husky pre-commit hook runs <code>lint-staged</code> (Prettier + ESLint on staged files). Commits that don't pass don't land.</div>
+              </div>
+            </div>
+            <div class="pipeline-step">
+              <div class="step-n">03</div>
+              <div>
+                <div class="step-name">pnpm verify</div>
+                <div class="step-desc">Local gate before declaring "done" — typecheck + tests across all workspaces. Lint is handled by 01 + 02, so it's not repeated here.</div>
+              </div>
+            </div>
+            <div class="pipeline-step">
+              <div class="step-n">04</div>
+              <div>
+                <div class="step-name">CI · verify job</div>
+                <div class="step-desc">On every PR and push to main: <code>pnpm install --frozen-lockfile</code> → format:check → typecheck → lint → test:ci. Concurrency cancels in-flight runs on the same ref.</div>
+              </div>
+            </div>
+            <div class="pipeline-step">
+              <div class="step-n">05</div>
+              <div>
+                <div class="step-name">CI · forbidden-strings job</div>
+                <div class="step-desc">Scans the repo for any brand name listed in <code>docs/forbidden-brand-strings.txt</code>. Fails closed if even one slips in.</div>
+              </div>
+            </div>
+            <div class="pipeline-step">
+              <div class="step-n">06</div>
+              <div>
+                <div class="step-name">pnpm demo</div>
+                <div class="step-desc"><code>scripts/build-demo.mjs</code> — builds <code>apps/staging/website.html</code> and starts the Expo Go dev server. Always run before staging.</div>
+              </div>
+            </div>
+            <div class="pipeline-step">
+              <div class="step-n">07</div>
+              <div>
+                <div class="step-name">pnpm staging</div>
+                <div class="step-desc"><code>scripts/build-staging.mjs</code> — EAS cloud build (production AAB) → <code>eas submit</code> to Play <strong>internal</strong> track → promote AAB to Play <strong>closed</strong> track → push auto-generated release notes to both. Keeps the 14-day / 12-tester pre-prod clock running.</div>
+              </div>
+            </div>
+          </div>
+
+          <h3>Brand-name gating</h3>
+          <p>
+            Color Index nomenclature is public domain. Manufacturer brand names are not.
+            CI enforces this directly:
+          </p>
+
+          <pre><code class="language-yaml">forbidden-strings:
+  name: No brand-name leaks
+  runs-on: ubuntu-latest
+  steps:
+    - uses: actions/checkout@v4
+    - name: Scan for forbidden brand strings
+      run: |
+        set -e
+        if [ ! -f docs/forbidden-brand-strings.txt ]; then
+          echo "docs/forbidden-brand-strings.txt missing — failing closed."
+          exit 1
+        fi
+        FOUND=0
+        while IFS= read -r term; do
+          [ -z "$term" ] && continue
+          case "$term" in \#*) continue ;; esac
+          if git grep -niE "(^|[^a-zA-Z])${term}([^a-zA-Z]|$)" -- \
+              ':!docs/forbidden-brand-strings.txt' \
+              ':!.github/' \
+              ':!CLAUDE.md' \
+              ':!.claude/' \
+              ':!docs/' \
+              ':!**/__tests__/**' \
+              ; then
+            echo "::error::Forbidden brand string '$term' found in source."
+            FOUND=1
+          fi
+        done &lt; docs/forbidden-brand-strings.txt
+        exit $FOUND</code></pre>
+
+          <h3>Quick reference</h3>
+
+          <div class="cmd-grid">
+            <div class="cmd">
+              <code>pnpm verify</code>
+              <div class="what">Typecheck + tests across the workspace. Run before declaring a task complete.</div>
+            </div>
+            <div class="cmd">
+              <code>pnpm demo</code>
+              <div class="what">Build a demo off main: <code>apps/staging/website.html</code> + Expo Go dev server.</div>
+            </div>
+            <div class="cmd">
+              <code>pnpm staging</code>
+              <div class="what">Build &amp; ship: EAS production build → Play internal → promote to closed track.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ─── Adding a new mode ───────────────────────────────────── -->
+        <section id="new-mode">
+          <h2>Adding a new mode — the playbook</h2>
+          <p>
+            The architecture exists to make this short. Here's the entire workflow for
+            shipping clay, candy, photo colorblocking, or anything else that fits the
+            contract:
+          </p>
+
+          <ol>
+            <li>
+              <strong>Spin up a worktree.</strong>
+              <code>git worktree add ~/Code/apps-for-artists-worktrees/&lt;mode&gt; feat/&lt;mode&gt;</code>.
+              <em>Why:</em> isolated branch, one PR per area, main stays green.
+            </li>
+            <li>
+              <strong>Scaffold the mode package.</strong> Use the
+              <code>mode-builder</code> subagent — it creates
+              <code>modes/&lt;mode&gt;/</code>, wires the contract, adds a smoke test, and
+              never touches <code>apps/mobile</code> or <code>packages/game-shell</code>.
+              <em>Why:</em> humans forget the invariant; the subagent doesn't.
+            </li>
+            <li>
+              <strong>Implement <code>GameMode&lt;TState, TScore&gt;</code>.</strong>
+              Pure, seeded <code>initialState</code>. Pure <code>score</code>. A React
+              component for <code>Component</code>. <code>manifest</code> with
+              title/description/IAP SKU.
+              <em>Why:</em> these four things are the entire interface; nothing else is
+              expected of you.
+            </li>
+            <li>
+              <strong>Once the mode renders and has one passing smoke test</strong>,
+              append it to <code>modes/index.ts</code>. Until then, leave it out — the
+              minimum-shippable-registry rule prevents half-built modes from appearing in
+              <code>ALL_MODES</code>.
+              <em>Why:</em> <code>main</code> is always shippable.
+            </li>
+            <li>
+              <strong>Add a row to <code>docs/store/</code></strong> with the mode's
+              listing copy, screenshots, and feature graphic, plus its IAP SKU. Brand-name
+              gating still applies — Color Index nomenclature only.
+              <em>Why:</em> shipping is the goal; store listing is part of shipping.
+            </li>
+            <li>
+              <strong>Run <code>pnpm demo</code> → eyeball it → <code>pnpm staging</code>.</strong>
+              The same release pipeline carries every mode.
+              <em>Why:</em> one pipeline, every mode. No special cases.
+            </li>
+          </ol>
+
+          <div class="callout">
+            <strong>What you do <u>not</u> need to do:</strong> touch
+            <code>apps/mobile/App.tsx</code>, modify <code>packages/game-shell/</code>,
+            update navigation, register routes, or wire IAP into the shell. The shell
+            iterates the registry and reads the manifest. New modes appear automatically.
+          </div>
+        </section>
+
+        <!-- ─── Roadmap ─────────────────────────────────────────────── -->
+        <section id="roadmap">
+          <h2>Roadmap</h2>
+
+          <div class="roadmap">
+            <div class="lane shipped">
+              <h4>Shipped</h4>
+              <ul>
+                <li>color-match v0.1 — 12-pigment palette, geometric-mean mixer, ΔE2000 scoring, painter's-vocab feedback</li>
+                <li>Fluid engine — WebGL hybrid particle-pigment renderer with diagnostics</li>
+                <li>Pluggable mode registry — the architecture itself</li>
+                <li>CI gates — verify + forbidden-strings, fail closed</li>
+                <li>Release pipeline — <code>pnpm demo</code>, <code>pnpm staging</code></li>
+              </ul>
+            </div>
+            <div class="lane wip">
+              <h4>In progress</h4>
+              <ul>
+                <li>Play closed testing — 14-day / 12-tester pre-prod clock running</li>
+                <li>Onboarding flow — stubbed in <code>docs/onboarding-flow.md</code></li>
+                <li>Store listing — copy salvaged, feature graphic in place</li>
+                <li>iOS shell parity — TestFlight after Play promotes to production</li>
+              </ul>
+            </div>
+            <div class="lane future">
+              <h4>Future</h4>
+              <ul>
+                <li>Clay / nerikomi mode</li>
+                <li>Candy extrusion mode</li>
+                <li>Photo colorblocking mode</li>
+                <li>Web shell — <code>apps/web/</code> consuming the same core shell</li>
+                <li>Kubelka–Munk mixer with real spectral reflectance data</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ─── Glossary ────────────────────────────────────────────── -->
+        <section id="glossary">
+          <h2>Glossary</h2>
+          <dl class="glossary">
+            <dt>Mode</dt>
+            <dd>A registered implementation of the <code>GameMode&lt;TState, TScore&gt;</code> contract. Lives under <code>modes/&lt;id&gt;/</code>.</dd>
+
+            <dt>Shell</dt>
+            <dd>The mode-agnostic app host. Split into the platform-neutral <em>core shell</em> (<code>packages/game-shell</code>) and one or more <em>platform shells</em> (<code>apps/mobile</code>, future <code>apps/web</code>).</dd>
+
+            <dt>Registry</dt>
+            <dd><code>modes/index.ts</code> — the <code>ALL_MODES</code> array. The one file that changes when adding a mode.</dd>
+
+            <dt>Area</dt>
+            <dd>A logical work unit owning one or more package directories, mapped to a persistent worktree. Examples: color-engine, color-match-game, fluid-engine, shell-mobile, release-eng.</dd>
+
+            <dt>Mixer</dt>
+            <dd>An implementation of <code>ColorMixer</code> — currently <code>SubtractiveMixer</code> (geometric-mean), future <code>KubelkaMunkMixer</code> (spectral).</dd>
+
+            <dt>ΔE2000</dt>
+            <dd>The CIE2000 perceptual color-difference formula. The basis of the 0..100 closeness score.</dd>
+
+            <dt>Masstone</dt>
+            <dd>A pigment's full-strength, undiluted color. Stored as <code>masstoneHex</code> on each <code>Pigment</code> record.</dd>
+
+            <dt>Bias</dt>
+            <dd>The hidden warm/cool/neutral lean of a pigment. Drives whether a mix stays vivid or mutes toward neutral.</dd>
+
+            <dt>Splat</dt>
+            <dd>The fluid engine's input unit — a normalized point (0..1) with a linear-RGB color and velocity. The engine knows nothing else.</dd>
+
+            <dt>Dollop</dt>
+            <dd>A pigment deposit in the color-match engine. <code>{ pigmentId, stamps }</code>; stamp count = gram count.</dd>
+
+            <dt>Manifest</dt>
+            <dd>Per-mode metadata (title, short description, IAP SKU) the shell reads without ever importing the mode's gameplay code.</dd>
+          </dl>
+        </section>
+
+        <footer>
+          <p>
+            Forebuilder LLC · "Apps for Artists" umbrella · <span id="gen-date"></span><br />
+            Source of truth for conventions: <a href="../CLAUDE.md">CLAUDE.md</a>.
+            Vocabulary: <a href="../CONTEXT.md">CONTEXT.md</a>.
+            Architecture decisions: <a href="../docs/adr/">docs/adr/</a>.
+          </p>
+          <p>
+            This doc is the visual companion. The code is the source of truth.
+          </p>
+        </footer>
+      </main>
+    </div>
+
+    <!-- Prism for syntax highlighting (degrades gracefully) -->
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-typescript.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-yaml.min.js"></script>
+    <script>
+      // Stamp the page with today's date so readers know how fresh the snapshot is.
+      var el = document.getElementById('gen-date');
+      if (el) {
+        var d = new Date();
+        el.textContent =
+          'generated ' +
+          d.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+          });
+      }
+    </script>
+  </body>
+</html>
