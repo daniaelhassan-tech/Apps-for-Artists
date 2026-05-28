@@ -15,7 +15,7 @@
  * skill artifact, not a daily.
  */
 
-import { hexToLab } from '@afa/color-engine';
+import { hexToLab, labToHex, SubtractiveMixer } from '@afa/color-engine';
 import {
   ColorMatchScreen,
   colorMatchStateForTarget,
@@ -88,14 +88,24 @@ interface Round {
   recipe: ReadonlyArray<{ pigmentId: string; grams: number }>;
 }
 
-const ROUNDS: readonly Round[] = [
+// The target color for each round is derived from its recipe by running
+// it through the same mixer the player's dollops are scored against —
+// so a player who follows the recipe exactly lands on the target hex
+// and scores 100. Hardcoding the hex (which earlier versions did) meant
+// even a perfect recipe-match left a residual ΔL because the displayed
+// target diverged from what the mixer actually produces.
+const valueMixer = new SubtractiveMixer();
+function targetHexForRecipe(recipe: ReadonlyArray<{ pigmentId: string; grams: number }>): string {
+  return labToHex(valueMixer.mix(recipe));
+}
+
+interface RoundSpec extends Omit<Round, 'targetHex'> {}
+
+const ROUND_SPECS: readonly RoundSpec[] = [
   {
     index: 1,
     name: 'Value · greyscale',
     paletteIds: ['PW6', 'PBk7'],
-    // Neutral mid grey — sits where W + Bk actually lands. Earlier
-    // #807C76 read as warmer than the two-pigment mix could reach.
-    targetHex: '#7D7D7D',
     targetName: 'mid grey',
     prompt: 'Just white and black. Find the middle.',
     // Carbon Black is strongly tinting — a mid-grey needs lots more
@@ -109,7 +119,6 @@ const ROUNDS: readonly Round[] = [
     index: 2,
     name: 'Value · cool grey',
     paletteIds: ['PW6', 'PBk7', 'PB15:0'],
-    targetHex: '#687284',
     targetName: 'cool blue-grey',
     prompt: 'Add Ultramarine. Keep it muted.',
     recipe: [
@@ -122,7 +131,6 @@ const ROUNDS: readonly Round[] = [
     index: 3,
     name: 'Value · storm',
     paletteIds: ['PW6', 'PBk7', 'PB15:0'],
-    targetHex: '#3F4C66',
     targetName: 'deep slate',
     prompt: 'Same three pigments. Less white this time.',
     recipe: [
@@ -132,6 +140,11 @@ const ROUNDS: readonly Round[] = [
     ],
   },
 ];
+
+const ROUNDS: readonly Round[] = ROUND_SPECS.map((r) => ({
+  ...r,
+  targetHex: targetHexForRecipe(r.recipe),
+}));
 
 interface RoundResult {
   score: number;

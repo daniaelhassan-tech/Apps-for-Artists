@@ -24,6 +24,7 @@ import { DevPanel } from './src/screens/DevPanel';
 import { Home } from './src/screens/Home';
 import { Orientation } from './src/screens/Orientation';
 import { CustomSetPicker } from './src/screens/CustomSetPicker';
+import { FreePractice } from './src/screens/FreePractice';
 import { MyStudio } from './src/screens/MyStudio';
 import { PhotoMatch } from './src/screens/PhotoMatch';
 import { StudioPass } from './src/screens/StudioPass';
@@ -46,6 +47,7 @@ type DrawerParamList = {
   TodaysMix: undefined;
   Practice: undefined;
   ValueLesson: undefined;
+  FreePractice: undefined;
   PhotoMatch: undefined;
   MyStudio: undefined;
   SwapSet: undefined;
@@ -136,6 +138,7 @@ function MainDrawer() {
             <Practice
               onOpenDrawer={() => navigation.openDrawer()}
               onOpenValueLesson={() => navigation.navigate('ValueLesson')}
+              onOpenFreePractice={() => navigation.navigate('FreePractice')}
             />
           </SafeAreaView>
         )}
@@ -144,6 +147,13 @@ function MainDrawer() {
         {({ navigation }) => (
           <SafeAreaView style={styles.root}>
             <ValueLesson onBack={() => navigation.navigate('Practice')} />
+          </SafeAreaView>
+        )}
+      </Drawer.Screen>
+      <Drawer.Screen name="FreePractice" options={{ drawerItemStyle: { display: 'none' } }}>
+        {({ navigation }) => (
+          <SafeAreaView style={styles.root}>
+            <FreePractice onBack={() => navigation.navigate('Practice')} />
           </SafeAreaView>
         )}
       </Drawer.Screen>
