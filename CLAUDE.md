@@ -191,7 +191,12 @@ git branch -d feat/<finished-task>
 
 ### Platform divergence
 
-When the color-match-game's UX needs to differ between platforms (mobile vs. web), the divergence lives **in the mode dir**, not in a platform shell. Start with `react-native-web` so the same `ColorMatchScreen.tsx` renders everywhere; when a real UX wall is hit, add a sibling `ColorMatchScreen.web.tsx` next to the existing file. Metro picks the `.native.tsx`; the web bundler picks the `.web.tsx`. The shell never owns gameplay UI. See `docs/adr/0001-platform-divergence-in-mode-dir.md`.
+When a mode's UX needs to differ between platforms, the divergence lives **in the mode dir**, not in a platform shell. Two axes:
+
+- **Mobile vs. web:** start with `react-native-web` so the same `ColorMatchScreen.tsx` renders everywhere; when a wall is hit, add a sibling `.web.tsx`. The web bundler picks `.web.tsx`; Metro picks anything else.
+- **iOS vs. Android (within mobile):** Metro resolves `.ios.tsx` → `.native.tsx` → `.tsx` on iOS and `.android.tsx` → `.native.tsx` → `.tsx` on Android. Add an `.ios.tsx` or `.android.tsx` sibling only when a real platform wall is hit; most modes never need either. The `shell-mobile` area stays **one Expo app** that builds for both — never split into `shell-ios` / `shell-android`. iOS- and Android-specific configuration (bundle IDs, permissions, build profiles) lives side by side in `apps/mobile/app.json` and `apps/mobile/eas.json`.
+
+The shell never owns gameplay UI. See `docs/adr/0001-platform-divergence-in-mode-dir.md`.
 
 ## Things you do NOT need to ask before doing
 
