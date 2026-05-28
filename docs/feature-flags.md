@@ -26,6 +26,7 @@ In the staging HTML, the same object is inlined as `window.FEATURES = { ... }` s
 | `hueLesson`          | **off** | The Hue practice mode (needs color-wheel UI). Practice hub shows "coming soon" when off.              |
 | `temperatureLesson`  | **off** | The Temperature practice mode. Practice hub shows "coming soon" when off.                             |
 | `noBlackMode`        | **off** | The constraint hard-mode toggle on Today's Mix. Surfaces once enough dailies are cleared.             |
+| `haptics`            | **off** | Tactile + audio paint feedback (`@afa/haptics-audio`). Native-only; invisible in HTML preview.        |
 
 ## How to flip a flag
 
