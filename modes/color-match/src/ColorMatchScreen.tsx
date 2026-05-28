@@ -580,7 +580,10 @@ export function ColorMatchScreen({
   }, [onStateChange]);
 
   const score = scoreColorMatchState(state);
-  const targetDisplayName = useMemo(() => deriveTargetName(state.target.hex), [state.target.hex]);
+  const targetDisplayName = useMemo(
+    () => deriveTargetName(state.target.hex, state.target.name),
+    [state.target.hex, state.target.name],
+  );
   const yourMixDisplayName = useMemo(() => deriveMixName(state.swatchedHex), [state.swatchedHex]);
   const targetRecipe = useMemo(() => recipeLines(state.target.recipe), [state.target.recipe]);
   const yourMixRecipe = useMemo(
@@ -628,7 +631,7 @@ export function ColorMatchScreen({
                 // both show it. Re-mixes stay in non-placing so the
                 // recipe remains visible across them.
                 recipe={state.phase === 'placing' ? [] : targetRecipe}
-                recipePlaceholder={state.phase === 'placing' ? 'mix to reveal' : null}
+                recipePlaceholder={null}
               />
             </View>
             <Animated.View
@@ -941,7 +944,15 @@ interface DisplayName {
   readonly isPainterly: boolean;
 }
 
-function deriveTargetName(hex: string): DisplayName {
+function deriveTargetName(hex: string, curated?: string): DisplayName {
+  // A caller-supplied curated name (e.g. the daily target's "Burnt sienna")
+  // is treated as the painterly truth — no catalog lookup, no procedural
+  // fallback. This prevents the curated name from flipping to a generic
+  // describeHex result ("orange") when the hex sits outside the catalog
+  // ΔE threshold.
+  if (curated != null && curated.trim().length > 0) {
+    return { text: curated, isPainterly: true };
+  }
   const catalog = nameForHex(hex, { maxDeltaE: CATALOG_NAME_THRESHOLD_DELTA_E });
   if (catalog != null) return { text: catalog, isPainterly: true };
   return { text: describeHex(hex), isPainterly: false };

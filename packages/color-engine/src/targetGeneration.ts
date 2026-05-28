@@ -101,6 +101,15 @@ export interface RandomTarget {
   readonly hex: string;
   /** The recipe that produces `hex`. */
   readonly recipe: readonly MixInput[];
+  /**
+   * Optional curated display name (e.g. "Burnt sienna"). When provided the
+   * mode UI uses this verbatim instead of running the procedural describeHex
+   * fallback — which can flip a curated "Burnt sienna" to a generic
+   * "orange" because the daily-target hex doesn't sit inside the catalog's
+   * ΔE threshold for any painterly name. Procedural targets leave it null
+   * and the consumer falls back to its own derivation.
+   */
+  readonly name?: string;
 }
 
 export interface PickTargetOptions {
