@@ -133,15 +133,54 @@ If a check fails, fix it. Don't disable the hook. Don't `--no-verify`. The user 
 5. If **on a named branch**: ask whether to continue that work or start a fresh branch.
 6. Do all work from that worktree. Commit, push, open PR with a human-readable name.
 
-### Audit step — run at the start of every session
+### Never use `isolation: "worktree"` on Agent calls
+
+The `Agent` tool accepts an `isolation: "worktree"` parameter that auto-spawns
+`.claude/worktrees/<random>/` for the sub-agent. **Never pass this in this
+project.** Sub-agents should work in the same area worktree as the parent
+session. If a sub-agent needs an isolated copy for safety, create a named
+ad-hoc worktree at `worktrees/<sensible-slug>/` first and `cd` into it from
+within the agent.
+
+If the harness or FleetView UI defaults to isolation, that default needs to be
+turned off at the harness level — the project hooks can only block usage after
+the fact, not prevent the spawn.
+
+### Enforcement (automatic)
+
+The ban is mechanically enforced by `.claude/scripts/check-worktree-location.sh`,
+a `PreToolUse` hook on Bash / Edit / Write / MultiEdit. Any tool call from a
+banned worktree path (`.claude/worktrees/*` or `apps-for-artists-worktrees/*`)
+is blocked with an error explaining how to migrate. Any tool call from an
+in-repo worktree on a banned branch name (`claude/*` or adjective-noun-hex) is
+also blocked. The user no longer has to audit by hand.
+
+If the Claude Code harness auto-spawns an isolation worktree under
+`.claude/worktrees/<random>/`, the first tool call there will fail. Recover by
+either pushing the work to a `feat/<slug>` branch in the appropriate area
+worktree, or removing the throwaway worktree.
+
+Manual audit, when needed:
 
 ```bash
 git worktree list
 ```
 
-Every entry must live under `/Users/dania/Code/apps-for-artists/worktrees/` (or be the repo root itself). Any worktree under `.claude/worktrees/`, under a sibling `apps-for-artists-worktrees/` directory, or with a random adjective-noun-hex slug is a bug. Report it and prepare a cleanup: get any in-flight work onto a sensibly-named branch, then `git worktree remove <path>` and `git branch -D <random-name>` (and delete from origin if pushed).
-
 `main` is always green and always shippable.
+
+### Triage queue for the 9 random-named worktrees with real work
+
+As of 2026-05-27 there are nine random-named worktrees under `.claude/worktrees/`
+that still hold real uncommitted or unpushed work (e.g., `feat/fluid-color-match`
+is 10 commits ahead of main). Walking through these requires you in the loop —
+no auto-decisions are safe. Run when ready:
+
+```bash
+.claude/scripts/triage-worktrees.sh
+```
+
+The script shows each worktree's dirty files and unpushed commits, then prompts:
+recover (push branch to origin), discard (reset + remove), or skip.
 
 ## Areas & Worktrees
 
@@ -163,7 +202,7 @@ This repo is organized into **areas** — logical work units that map to one or 
 
 - **By-location** — a file is owned by the area whose directory contains it. `eas.json` is shell-mobile, not release-eng, even though it's release-relevant. Worktree boundaries follow the filesystem.
 - **Planning is shared, not parallel** — `CLAUDE.md`, `CONTEXT.md`, and `docs/adr/` belong to the **planning** area. Any other worktree that needs the latest planning state pulls main; no worktree edits these files locally. There is **never** more than one in-flight branch modifying these files. If a planning-doc change becomes necessary mid-feature in another worktree, finish the feature first, then open a planning PR from the planning worktree — do not duplicate the change across two branches.
-- **Cross-area PRs** — default is one PR per area. Cross-area PRs are allowed when changes are tightly coupled (e.g., a `ColorMixer` interface change that must ship with its consumer update). Pick the worktree where the _origin_ of the change lives; acknowledge the cross-area touch in the PR description.
+- **Cross-area PRs** — default is one PR per area. Cross-area PRs are allowed when changes are tightly coupled (e.g., a `ColorMixer` interface change that must ship with its consumer update). Pick the worktree where the _origin_ of the change lives; acknowledge the cross-area touch in the PR description. A `PreToolUse` hook (`.claude/scripts/check-area-ownership.sh`) emits a warning whenever an Edit / Write / MultiEdit touches a file outside the current worktree's owned paths — the warning is a prompt to either justify the cross-area touch in the PR or split it into a separate PR from the owning worktree.
 - **Mode worktree lifecycle** — a mode worktree exists while the mode is in active iteration. When the mode ships and stabilizes, `git worktree remove` it. Spin up an ad-hoc worktree for occasional follow-up edits.
 - **Registry edits** — a mode is added to `modes/index.ts` only when it has at least an empty rendering screen and one passing smoke test. Half-built modes never appear in `ALL_MODES`.
 

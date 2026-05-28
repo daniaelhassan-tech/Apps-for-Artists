@@ -1,5 +1,9 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "statusLine": {
+    "type": "command",
+    "command": "/Users/dania/Code/apps-for-artists/.claude/scripts/statusline.sh"
+  },
   "permissions": {
     "allow": [
       "Bash(pnpm:*)",
@@ -50,6 +54,24 @@
       }
     ],
     "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/dania/Code/apps-for-artists/.claude/scripts/check-worktree-location.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/dania/Code/apps-for-artists/.claude/scripts/check-area-ownership.sh"
+          }
+        ]
+      },
       {
         "matcher": "Bash",
         "hooks": [
