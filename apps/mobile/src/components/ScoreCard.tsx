@@ -40,6 +40,12 @@ export interface ScoreCardProps {
    * re-mix overwrites the chip card above. Omitting it hides the list.
    */
   recipe?: ReadonlyArray<ScoreCardRecipePart>;
+  /**
+   * Optional directional hint for the next attempt — "Try warmer",
+   * "Add a touch more white", etc. Surfaced under the score so the
+   * player has a recipe-side note while iterating.
+   */
+  hint?: string | null;
 }
 
 function gcd(a: number, b: number): number {
@@ -77,6 +83,7 @@ export function ScoreCard({
   mixHex,
   targetHex,
   recipe,
+  hint,
 }: ScoreCardProps) {
   return (
     <View style={styles.card}>
@@ -101,6 +108,7 @@ export function ScoreCard({
           )}
         </View>
       </View>
+      {hint != null && hint.length > 0 && <Text style={styles.hintText}>{hint}</Text>}
       {recipe != null && recipe.length > 0 && (
         <View style={styles.recipeList}>
           {reduceRecipeParts(recipe).map((part, i) => (
@@ -185,5 +193,11 @@ const styles = StyleSheet.create({
     fontSize: type.bodyS,
     color: colors.inkQuiet,
     marginTop: 2,
+  },
+  hintText: {
+    fontSize: type.bodyS,
+    fontStyle: 'italic',
+    color: colors.inkSoft,
+    lineHeight: type.bodyS * 1.4,
   },
 });

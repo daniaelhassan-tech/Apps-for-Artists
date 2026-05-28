@@ -63,8 +63,9 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
     () => ({
       hex: target.hex,
       recipe: target.recipe.map((p) => ({ pigmentId: p.pigmentId, grams: p.grams })),
+      name: target.name,
     }),
-    [target.hex, target.recipe],
+    [target.hex, target.recipe, target.name],
   );
   const activePaletteIds = useMemo(() => getActivePalette(), []);
 
@@ -173,18 +174,22 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
           hideInternalScoreBadge
         />
       </View>
-      {bestHex != null && bestDeltaE != null && !cleared && (
+      {bestHex != null && bestDeltaE != null && (
         // pointerEvents="none" so the bottom-anchored ScoreCard doesn't
-        // intercept taps on the underlying palette dock.
+        // intercept taps on the underlying palette dock. Stays visible
+        // after clear so the player sees a final result with recipe
+        // (the "cycle close") instead of an abrupt switch to just a
+        // home button.
         <View style={styles.bestWrap} pointerEvents="none">
           <ScoreCard
             score={Math.max(0, 100 - bestDeltaE * 3)}
             deltaLabel="ΔE"
             deltaValue={bestDeltaE}
-            caption="your best"
+            caption={cleared ? 'cleared' : 'your best'}
             mixHex={bestHex}
             targetHex={target.hex}
             recipe={bestRecipe}
+            hint={cleared ? null : state.hint}
           />
         </View>
       )}
