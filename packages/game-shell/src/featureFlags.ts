@@ -26,6 +26,8 @@ export interface FeatureFlags {
   temperatureLesson: boolean;
   /** Constraint hard-mode toggle on Today's Mix — surfaces after enough clears. */
   noBlackMode: boolean;
+  /** Tactile + audio paint feedback via @afa/haptics-audio (feat/haptics-audio-package). */
+  haptics: boolean;
 }
 
 export const DEFAULT_FLAGS: FeatureFlags = {
@@ -35,6 +37,7 @@ export const DEFAULT_FLAGS: FeatureFlags = {
   hueLesson: false,
   temperatureLesson: false,
   noBlackMode: false,
+  haptics: false,
 };
 
 const STORAGE_KEY = 'gameshell.featureFlags.overrides';

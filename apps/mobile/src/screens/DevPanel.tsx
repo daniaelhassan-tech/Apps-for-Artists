@@ -60,6 +60,7 @@ const FLAG_DESCRIPTIONS: Record<keyof FeatureFlags, string> = {
   hueLesson: 'Hue practice lesson (color-wheel UI).',
   temperatureLesson: 'Temperature practice lesson.',
   noBlackMode: "Today's Mix no-black constraint.",
+  haptics: 'Tactile + audio paint feedback (native only).',
 };
 
 interface DevPanelProps {
