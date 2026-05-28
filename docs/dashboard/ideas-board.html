@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ideas board — Apps for Artists</title>
+    <style>
+      :root {
+        --ink: #1a1a1a;
+        --ink-soft: #555;
+        --paper: #fbf9f4;
+        --line: #d8d2c4;
+        --accent: #3a5a82;
+        --code-bg: #efeae0;
+        --feat: #3a5a82;
+        --bug: #b04a4a;
+        --ux: #8a5aa0;
+        --engine: #4a7a4a;
+        --idea: #b46a3e;
+      }
+      * { box-sizing: border-box; }
+      body {
+        font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+      }
+      header {
+        padding: 24px 32px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      header h1 { font-size: 24px; margin: 0 0 4px; }
+      header p { margin: 0; color: var(--ink-soft); font-size: 14px; }
+      .actions {
+        padding: 12px 32px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        border-bottom: 1px solid var(--line);
+        background: white;
+      }
+      button {
+        font: inherit;
+        border: 1px solid var(--line);
+        background: white;
+        padding: 6px 12px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      button:hover { background: var(--code-bg); }
+      button.primary { background: var(--accent); color: white; border-color: var(--accent); }
+      button.primary:hover { background: #2a456a; }
+      .filter-row { display: flex; gap: 6px; margin-left: auto; align-items: center; font-size: 13px; color: var(--ink-soft); }
+      .filter-row label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; padding: 3px 8px; border-radius: 4px; }
+      .filter-row label:hover { background: var(--code-bg); }
+      .filter-row input { margin: 0; }
+      .board {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 14px;
+        padding: 18px 24px 40px;
+        min-height: calc(100vh - 140px);
+      }
+      .col {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px;
+        min-height: 200px;
+      }
+      .col h2 {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--ink-soft);
+        margin: 0 0 10px;
+        padding: 4px 6px;
+        display: flex;
+        justify-content: space-between;
+      }
+      .col h2 .count {
+        background: var(--code-bg);
+        padding: 1px 7px;
+        border-radius: 8px;
+        font-size: 12px;
+      }
+      .col.drop-target { background: #f0f6fa; outline: 2px dashed var(--accent); outline-offset: -8px; }
+      .card {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 10px 12px;
+        margin-bottom: 8px;
+        cursor: grab;
+        font-size: 14px;
+        transition: transform 80ms;
+      }
+      .card:hover { background: white; }
+      .card.dragging { opacity: 0.5; transform: rotate(2deg); }
+      .card .title { font-weight: 500; margin-bottom: 6px; line-height: 1.35; }
+      .card .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; }
+      .chip {
+        display: inline-block;
+        font-size: 11px;
+        padding: 1px 7px;
+        border-radius: 10px;
+        font-weight: 500;
+        text-transform: lowercase;
+      }
+      .chip.feat { background: #dde6f0; color: var(--feat); }
+      .chip.bug { background: #f0d9d9; color: var(--bug); }
+      .chip.ux { background: #e3d9eb; color: var(--ux); }
+      .chip.engine { background: #d9e6d9; color: var(--engine); }
+      .chip.idea { background: #f0e0d0; color: var(--idea); }
+      .chip.score { background: var(--code-bg); color: var(--ink-soft); }
+      .chip.branch { background: #efeae0; color: var(--accent); font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+      .card .desc {
+        font-size: 13px;
+        color: var(--ink-soft);
+        margin-top: 6px;
+        max-height: 0;
+        overflow: hidden;
+        transition: max-height 200ms;
+      }
+      .card.open .desc { max-height: 200px; }
+      .card .actions-row { margin-top: 8px; display: none; gap: 4px; }
+      .card.open .actions-row { display: flex; }
+      .card .actions-row button { padding: 2px 8px; font-size: 11px; }
+      dialog {
+        border: none;
+        border-radius: 10px;
+        padding: 24px;
+        max-width: 500px;
+        width: 90%;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+      }
+      dialog::backdrop { background: rgba(0, 0, 0, 0.3); }
+      dialog h2 { margin: 0 0 14px; font-size: 18px; }
+      dialog label { display: block; font-size: 13px; color: var(--ink-soft); margin: 10px 0 4px; }
+      dialog input, dialog textarea, dialog select {
+        font: inherit;
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+      }
+      dialog textarea { min-height: 80px; resize: vertical; }
+      dialog .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Ideas board</h1>
+      <p>Drag cards between columns. State persists to this device only. Seeded from <code>docs/ideas.md</code>.</p>
+    </header>
+    <div class="actions">
+      <button class="primary" onclick="openAddDialog()">+ Add card</button>
+      <button onclick="exportJSON()">Export JSON</button>
+      <button onclick="resetSeed()" title="Discard local changes and restore seed">Reset to seed</button>
+      <div class="filter-row" id="filters"></div>
+    </div>
+    <div class="board" id="board"></div>
+
+    <dialog id="addDialog">
+      <h2 id="dialogTitle">Add card</h2>
+      <label for="f-title">Title</label>
+      <input id="f-title" type="text" placeholder="One-line summary" />
+      <label for="f-type">Type</label>
+      <select id="f-type">
+        <option value="feat">feat — new feature</option>
+        <option value="bug">bug — something's broken</option>
+        <option value="ux">ux — design / wording</option>
+        <option value="engine">engine — math / physics / data</option>
+        <option value="idea">idea — unscored, mid-flow capture</option>
+      </select>
+      <label for="f-col">Column</label>
+      <select id="f-col">
+        <option value="backlog">Backlog</option>
+        <option value="next">Up next</option>
+        <option value="wip">In progress</option>
+        <option value="shipped">Shipped</option>
+        <option value="parked">Parked</option>
+      </select>
+      <label for="f-score">Score (composite: 🟢 build next, 🟡 build later, 🔵 deprioritize, 🔴 cut)</label>
+      <select id="f-score">
+        <option value="">(unscored)</option>
+        <option value="🟢">🟢 build next</option>
+        <option value="🟡">🟡 build later</option>
+        <option value="🔵">🔵 deprioritize</option>
+        <option value="🔴">🔴 cut / rethink</option>
+      </select>
+      <label for="f-branch">Branch (optional)</label>
+      <input id="f-branch" type="text" placeholder="feat/example-slug" />
+      <label for="f-desc">Notes (optional)</label>
+      <textarea id="f-desc" placeholder="Context, links, anything"></textarea>
+      <div class="dialog-actions">
+        <button onclick="closeAddDialog()">Cancel</button>
+        <button class="primary" onclick="saveCard()">Save</button>
+      </div>
+    </dialog>
+
+    <script>
+      const COLUMNS = [
+        { id: "backlog", title: "Backlog" },
+        { id: "next", title: "Up next" },
+        { id: "wip", title: "In progress" },
+        { id: "shipped", title: "Shipped" },
+        { id: "parked", title: "Parked" },
+      ];
+
+      // Seed from docs/ideas.md — actual ideas with their scores
+      const SEED = [
+        { id: "i01", col: "next", type: "feat", score: "🟢", title: "Color Tuner (start with Ultramarine + White, scale up)", branch: "", desc: "Strongest idea on the board. Tuner metaphor teaches you to SEE color the way a guitar tuner teaches you to HEAR pitch. Duolingo-style skill tree from 1 → 4 pigments." },
+        { id: "i02", col: "next", type: "feat", score: "🟢", title: "Brightness Meter — value-only on-ramp", branch: "", desc: "Prerequisite to the Tuner. Single-axis (value/L*) is cheaper than multi-axis — same engine, simpler HUD." },
+        { id: "i03", col: "next", type: "feat", score: "🟢", title: "Chroma Meter — saturation-only instrument", branch: "", desc: "Build after Brightness Meter + Hue Tuner. Single-axis instrument for chroma." },
+        { id: "i04", col: "backlog", type: "feat", score: "🟡", title: "Warmth/Coolness Tuner", branch: "", desc: "Needs continuous-temperature engine work (currently discrete bias only). Flag the engine work now even if building later." },
+        { id: "i05", col: "next", type: "feat", score: "🟢", title: "Progression / mode tree — build to harder challenges", branch: "", desc: "Build as a layer over modes, not a mode itself. Goal-tracked in worktrees/game-progression-goal." },
+        { id: "i06", col: "next", type: "feat", score: "🟢", title: "Constraint hard mode — mix without black", branch: "", desc: "Top tier of the learning spine. Gated behind noBlackMode flag." },
+        { id: "i07", col: "wip", type: "feat", score: "🟢", title: "Photo Match — game mode in parallel development", branch: "fix/photo-paint-image-picker-17-port", desc: "Live behind photoMatch flag (currently true). Shipping in journey-rn-port goal." },
+        { id: "i08", col: "backlog", type: "feat", score: "🟡", title: "Personalized Studio — plants, tea, brushes in water", branch: "", desc: "Behind personalizedStudio flag. v1 ships clean My Studio; cozy variant when items are designed. Loose-IAP / Studio Pass candidate." },
+        { id: "i09", col: "backlog", type: "feat", score: "🟡", title: "Multi-color palette mix — 3 colors in same target space", branch: "", desc: "Strong as a variant, weak as a mode." },
+        { id: "i10", col: "parked", type: "feat", score: "🔵", title: "Flashcards — warm/cool, dark/light, compare two colors", branch: "", desc: "Down-ranked 2026-05-20 — cut from current roadmap. Parked here, not build-next." },
+        { id: "i11", col: "parked", type: "feat", score: "🔵", title: "'War' card game — warmer color wins", branch: "", desc: "Keep but deprioritize." },
+        { id: "i12", col: "next", type: "feat", score: "🟢", title: "Paint Chip card stack — pull, mix, recipe, dollop", branch: "", desc: "Build after tuner." },
+        { id: "i13", col: "backlog", type: "feat", score: "🟡", title: "Photo → engine → color blocks + top 5–8 colors", branch: "", desc: "Premium feature, not v1. Overlaps Photo Match mode." },
+        { id: "i14", col: "backlog", type: "feat", score: "🟡", title: "Hue of the Day — Wordle for color (Daily Hue)", branch: "", desc: "Canonical 5-minute / share-a-score / viral-moment framing. Ships once core teaching loop + design system are locked. Outside current progression exploration." },
+        { id: "i15", col: "backlog", type: "feat", score: "", title: "Recipe Memory — mix from memory, then check", branch: "", desc: "Mix-from-memory game variant. Unscored." },
+        { id: "i16", col: "backlog", type: "feat", score: "", title: "Color Surgery — fix the muddy mix", branch: "", desc: "User repairs a degraded target mix." },
+        { id: "i17", col: "backlog", type: "feat", score: "", title: "Glaze Stack — layered transparent painting", branch: "", desc: "Layered transparent paint variant." },
+        { id: "i18", col: "backlog", type: "feat", score: "", title: "Palette Curator — build a 5-color set for a target image", branch: "", desc: "Build a palette from limited choices to match a target image." },
+      ];
+
+      const LS_KEY = "afa.ideasBoard.v1";
+      let state = load();
+
+      function load() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(LS_KEY));
+          if (Array.isArray(raw) && raw.length) return raw;
+        } catch {}
+        return JSON.parse(JSON.stringify(SEED));
+      }
+      function save() {
+        localStorage.setItem(LS_KEY, JSON.stringify(state));
+      }
+      function resetSeed() {
+        if (!confirm("Discard local changes and restore the seed from docs/ideas.md?")) return;
+        state = JSON.parse(JSON.stringify(SEED));
+        save();
+        render();
+      }
+      function exportJSON() {
+        const text = JSON.stringify(state, null, 2);
+        navigator.clipboard.writeText(text).then(
+          () => alert("Copied JSON of " + state.length + " cards to clipboard."),
+          () => prompt("Copy this JSON:", text)
+        );
+      }
+
+      const filterTypes = new Set(["feat", "bug", "ux", "engine", "idea"]);
+
+      function renderFilters() {
+        const el = document.getElementById("filters");
+        el.innerHTML = "<span>show:</span>" + ["feat", "bug", "ux", "engine", "idea"].map(t => `
+          <label><input type="checkbox" ${filterTypes.has(t) ? "checked" : ""} onchange="toggleFilter('${t}', this.checked)"><span class="chip ${t}">${t}</span></label>
+        `).join("");
+      }
+      function toggleFilter(type, on) {
+        if (on) filterTypes.add(type); else filterTypes.delete(type);
+        render();
+      }
+
+      function render() {
+        renderFilters();
+        const board = document.getElementById("board");
+        board.innerHTML = "";
+        COLUMNS.forEach((c) => {
+          const col = document.createElement("div");
+          col.className = "col";
+          col.dataset.colId = c.id;
+          const cards = state.filter((x) => x.col === c.id && filterTypes.has(x.type));
+          col.innerHTML = `<h2>${c.title} <span class="count">${cards.length}</span></h2>`;
+          cards.forEach((card) => col.appendChild(renderCard(card)));
+          col.addEventListener("dragover", onDragOver);
+          col.addEventListener("dragleave", onDragLeave);
+          col.addEventListener("drop", onDrop);
+          board.appendChild(col);
+        });
+      }
+
+      function renderCard(card) {
+        const el = document.createElement("div");
+        el.className = "card";
+        el.draggable = true;
+        el.dataset.id = card.id;
+        el.innerHTML = `
+          <div class="title">${escape(card.title)}</div>
+          <div class="meta">
+            <span class="chip ${card.type}">${card.type}</span>
+            ${card.score ? `<span class="chip score">${card.score}</span>` : ""}
+            ${card.branch ? `<span class="chip branch">${escape(card.branch)}</span>` : ""}
+          </div>
+          <div class="desc">${escape(card.desc || "")}</div>
+          <div class="actions-row">
+            <button onclick="editCard('${card.id}', event)">edit</button>
+            <button onclick="deleteCard('${card.id}', event)">delete</button>
+          </div>
+        `;
+        el.addEventListener("click", () => el.classList.toggle("open"));
+        el.addEventListener("dragstart", onDragStart);
+        el.addEventListener("dragend", onDragEnd);
+        return el;
+      }
+
+      function escape(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
+      let draggingId = null;
+      function onDragStart(e) {
+        draggingId = e.currentTarget.dataset.id;
+        e.currentTarget.classList.add("dragging");
+        e.dataTransfer.effectAllowed = "move";
+      }
+      function onDragEnd(e) {
+        e.currentTarget.classList.remove("dragging");
+        draggingId = null;
+      }
+      function onDragOver(e) {
+        e.preventDefault();
+        e.currentTarget.classList.add("drop-target");
+      }
+      function onDragLeave(e) {
+        e.currentTarget.classList.remove("drop-target");
+      }
+      function onDrop(e) {
+        e.preventDefault();
+        e.currentTarget.classList.remove("drop-target");
+        if (!draggingId) return;
+        const newCol = e.currentTarget.dataset.colId;
+        const card = state.find((x) => x.id === draggingId);
+        if (card && card.col !== newCol) {
+          card.col = newCol;
+          save();
+          render();
+        }
+      }
+
+      let editingId = null;
+      function openAddDialog() {
+        editingId = null;
+        document.getElementById("dialogTitle").textContent = "Add card";
+        ["f-title", "f-branch", "f-desc"].forEach((k) => (document.getElementById(k).value = ""));
+        document.getElementById("f-type").value = "idea";
+        document.getElementById("f-col").value = "backlog";
+        document.getElementById("f-score").value = "";
+        document.getElementById("addDialog").showModal();
+      }
+      function editCard(id, e) {
+        e?.stopPropagation();
+        const c = state.find((x) => x.id === id);
+        if (!c) return;
+        editingId = id;
+        document.getElementById("dialogTitle").textContent = "Edit card";
+        document.getElementById("f-title").value = c.title;
+        document.getElementById("f-type").value = c.type;
+        document.getElementById("f-col").value = c.col;
+        document.getElementById("f-score").value = c.score || "";
+        document.getElementById("f-branch").value = c.branch || "";
+        document.getElementById("f-desc").value = c.desc || "";
+        document.getElementById("addDialog").showModal();
+      }
+      function closeAddDialog() {
+        document.getElementById("addDialog").close();
+      }
+      function saveCard() {
+        const card = {
+          id: editingId || "u" + Date.now().toString(36),
+          title: document.getElementById("f-title").value.trim(),
+          type: document.getElementById("f-type").value,
+          col: document.getElementById("f-col").value,
+          score: document.getElementById("f-score").value,
+          branch: document.getElementById("f-branch").value.trim(),
+          desc: document.getElementById("f-desc").value.trim(),
+        };
+        if (!card.title) {
+          alert("Title is required.");
+          return;
+        }
+        if (editingId) {
+          const i = state.findIndex((x) => x.id === editingId);
+          state[i] = card;
+        } else {
+          state.push(card);
+        }
+        save();
+        closeAddDialog();
+        render();
+      }
+      function deleteCard(id, e) {
+        e?.stopPropagation();
+        if (!confirm("Delete this card?")) return;
+        state = state.filter((x) => x.id !== id);
+        save();
+        render();
+      }
+
+      render();
+    </script>
+  </body>
+</html>

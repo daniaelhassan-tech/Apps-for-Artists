@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Feature flags — Apps for Artists</title>
+    <style>
+      :root {
+        --ink: #1a1a1a;
+        --ink-soft: #555;
+        --paper: #fbf9f4;
+        --line: #d8d2c4;
+        --accent: #3a5a82;
+        --on: #4a7a4a;
+        --off: #b0a890;
+        --override: #b46a3e;
+        --code-bg: #efeae0;
+      }
+      * { box-sizing: border-box; }
+      body {
+        font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+      }
+      .wrap { max-width: 980px; margin: 0 auto; padding: 48px 32px 80px; }
+      h1 { font-size: 28px; margin: 0 0 8px; }
+      .sub { color: var(--ink-soft); margin: 0 0 12px; }
+      .meta { color: var(--ink-soft); font-size: 14px; margin-bottom: 32px; }
+      .meta code { background: var(--code-bg); padding: 1px 6px; border-radius: 3px; font-size: 13px; }
+      .actions { margin-bottom: 24px; }
+      button {
+        font: inherit;
+        border: 1px solid var(--line);
+        background: white;
+        padding: 8px 16px;
+        border-radius: 6px;
+        cursor: pointer;
+        color: var(--ink);
+      }
+      button:hover { background: var(--code-bg); }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 18px;
+      }
+      .card {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 18px 20px;
+        transition: box-shadow 120ms;
+      }
+      .card.on { border-color: var(--on); box-shadow: 0 0 0 1px var(--on) inset; }
+      .card.override-on { border-color: var(--override); box-shadow: 0 0 0 1px var(--override) inset; }
+      .card.override-off { border-color: var(--override); box-shadow: 0 0 0 1px var(--override) inset; opacity: 0.85; }
+      .card h3 {
+        margin: 0 0 6px;
+        font-size: 17px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .card .name { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 14px; }
+      .card p { margin: 0 0 12px; font-size: 14px; color: var(--ink-soft); }
+      .pill {
+        display: inline-block;
+        font-size: 12px;
+        padding: 2px 8px;
+        border-radius: 10px;
+        background: var(--code-bg);
+        color: var(--ink-soft);
+        margin-right: 6px;
+      }
+      .pill.default-on { background: #e3efdb; color: var(--on); }
+      .pill.default-off { background: #e8e4d6; color: var(--ink-soft); }
+      .pill.override { background: #fae7d7; color: var(--override); }
+      .toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        user-select: none;
+      }
+      .toggle input { display: none; }
+      .switch {
+        width: 42px; height: 24px;
+        background: var(--off);
+        border-radius: 12px;
+        position: relative;
+        transition: background 150ms;
+      }
+      .switch::after {
+        content: "";
+        position: absolute;
+        top: 2px; left: 2px;
+        width: 20px; height: 20px;
+        background: white;
+        border-radius: 50%;
+        transition: left 150ms;
+      }
+      .toggle input:checked + .switch { background: var(--on); }
+      .toggle input:checked + .switch::after { left: 20px; }
+      .reset {
+        font-size: 12px;
+        color: var(--accent);
+        background: none;
+        border: none;
+        cursor: pointer;
+        padding: 0;
+        text-decoration: underline;
+      }
+      .source {
+        margin-top: 40px;
+        padding: 16px 18px;
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font-size: 14px;
+        color: var(--ink-soft);
+      }
+      .source code { background: var(--code-bg); padding: 1px 6px; border-radius: 3px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Feature flags</h1>
+      <p class="sub">Live toggle preview. Changes here persist to <code>localStorage</code> on this device — they do <b>not</b> change the actual app.</p>
+      <p class="meta">
+        Code defaults live in <code>packages/game-shell/src/featureFlags.ts</code>. Runtime overrides happen via the hidden dev panel (tap version label 5×) or here (preview only).
+      </p>
+
+      <div class="actions">
+        <button onclick="resetAll()">Reset all overrides</button>
+        <button onclick="enableAll()">Enable all</button>
+        <button onclick="disableAll()">Disable all</button>
+      </div>
+
+      <div class="grid" id="grid"></div>
+
+      <div class="source">
+        <b>How to flip a flag for real:</b>
+        <ul>
+          <li><b>Just for me on my phone:</b> tap version label 5× in Settings → toggle flag in the hidden dev panel. Persists per device, never syncs.</li>
+          <li><b>For everyone, permanently:</b> <code>cd worktrees/shell-mobile</code>, edit <code>DEFAULT_FLAGS</code> in <code>packages/game-shell/src/featureFlags.ts</code>, commit as <code>chore(flags): &lt;what&gt;</code>.</li>
+          <li><b>Retire when no longer needed:</b> after 30 days on with no issues, delete from <code>FeatureFlags</code> interface + <code>DEFAULT_FLAGS</code>, grep + remove gating <code>if</code> branches, commit as <code>chore(flags): retire &lt;name&gt;</code>.</li>
+        </ul>
+      </div>
+    </div>
+
+    <script>
+      // Mirror DEFAULT_FLAGS from packages/game-shell/src/featureFlags.ts
+      // When that file changes, update this array.
+      const FLAGS = [
+        {
+          key: "valueTuner",
+          title: "Value Tuner",
+          desc: "Per-axis tuner UI in the Value lesson. Designed in feat/value-tuner. The 'Brightness Meter' / value-only on-ramp from the idea board.",
+          default: false,
+        },
+        {
+          key: "personalizedStudio",
+          title: "Personalized Studio",
+          desc: "Cozy My Studio variant — plants, tea, brushes in water. Items earned by playing or via Studio Pass (paid). Designed in feat/personalized-studio.",
+          default: false,
+        },
+        {
+          key: "photoMatch",
+          title: "Photo Match Mode",
+          desc: "Photo Match game mode — k-means palette extraction + card stack mixing. Ships live in the journey-rn-port goal.",
+          default: true,
+        },
+        {
+          key: "hueLesson",
+          title: "Hue Lesson",
+          desc: "Hue practice mode (needs color-wheel UI). Practice hub shows 'coming soon' when off.",
+          default: false,
+        },
+        {
+          key: "temperatureLesson",
+          title: "Temperature Lesson",
+          desc: "Warm/cool practice mode. Needs the continuous-temperature engine work (currently discrete bias only).",
+          default: false,
+        },
+        {
+          key: "noBlackMode",
+          title: "No-Black Mode",
+          desc: "Constraint hard-mode toggle on Today's Mix — mix without black. Surfaces once enough dailies are cleared.",
+          default: false,
+        },
+      ];
+
+      const LS_KEY = "afa.featureFlags.preview";
+
+      function readOverrides() {
+        try {
+          return JSON.parse(localStorage.getItem(LS_KEY)) || {};
+        } catch {
+          return {};
+        }
+      }
+      function writeOverrides(o) {
+        localStorage.setItem(LS_KEY, JSON.stringify(o));
+      }
+      function effective(key) {
+        const o = readOverrides();
+        const f = FLAGS.find((x) => x.key === key);
+        return key in o ? o[key] : f.default;
+      }
+      function setOverride(key, value) {
+        const o = readOverrides();
+        const f = FLAGS.find((x) => x.key === key);
+        if (value === f.default) delete o[key];
+        else o[key] = value;
+        writeOverrides(o);
+        render();
+      }
+      function resetOne(key) {
+        const o = readOverrides();
+        delete o[key];
+        writeOverrides(o);
+        render();
+      }
+      function resetAll() {
+        writeOverrides({});
+        render();
+      }
+      function enableAll() {
+        const o = {};
+        FLAGS.forEach((f) => {
+          if (!f.default) o[f.key] = true;
+        });
+        writeOverrides(o);
+        render();
+      }
+      function disableAll() {
+        const o = {};
+        FLAGS.forEach((f) => {
+          if (f.default) o[f.key] = false;
+        });
+        writeOverrides(o);
+        render();
+      }
+
+      function render() {
+        const overrides = readOverrides();
+        const grid = document.getElementById("grid");
+        grid.innerHTML = "";
+        FLAGS.forEach((f) => {
+          const isOverride = f.key in overrides;
+          const eff = isOverride ? overrides[f.key] : f.default;
+          const card = document.createElement("div");
+          card.className =
+            "card " +
+            (isOverride ? (eff ? "override-on" : "override-off") : eff ? "on" : "");
+          card.innerHTML = `
+            <h3>
+              <span>${f.title}</span>
+              <label class="toggle">
+                <input type="checkbox" ${eff ? "checked" : ""} onchange="setOverride('${f.key}', this.checked)">
+                <span class="switch"></span>
+              </label>
+            </h3>
+            <div class="name">${f.key}</div>
+            <p style="margin-top: 8px">${f.desc}</p>
+            <div>
+              <span class="pill ${f.default ? "default-on" : "default-off"}">default: ${f.default ? "on" : "off"}</span>
+              ${isOverride ? `<span class="pill override">override: ${eff ? "on" : "off"}</span> <button class="reset" onclick="resetOne('${f.key}')">reset</button>` : ""}
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+      }
+      render();
+    </script>
+  </body>
+</html>

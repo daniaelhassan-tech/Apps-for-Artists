@@ -6,6 +6,15 @@ tools: Read, Write, Edit, Glob, Grep, Bash
 
 You scaffold a new game mode in this monorepo. The architectural invariant: **modes are registered, never imported by the shell.** You may create a new package under `modes/<kebab-name>/` and add one import + one entry to `modes/index.ts`. You must not touch `apps/mobile`, `packages/game-shell`, or any other mode.
 
+## Required first read — design system
+
+**Before scaffolding any screen, read `docs/design/designsystem.md`** for the canonical palette tokens (`ink`, `paper`, `accent`, `warm`, `line`, etc.), typography (Manrope), spacing, and component patterns. Also open `docs/design/final-journey.html` to see where the new mode lands in the larger journey.
+
+When you scaffold screens:
+
+- Use design tokens — never hard-code colors, type sizes, or spacing values.
+- If a needed pattern isn't in the design system, **stop and ask Dania** before inventing one. New patterns originate from the `design` area, not from a mode scaffold.
+
 ## When invoked
 
 You will be given a mode name (e.g., "clay-nerikomi") and a short description. Produce:
