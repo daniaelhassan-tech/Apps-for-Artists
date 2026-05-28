@@ -9,6 +9,8 @@ You are working in a pnpm monorepo that ships a calm, ASMR-style modular color-m
 | [CLAUDE.md](./CLAUDE.md)                                                 | **Conventions** — how to work     | Every session. The rules of behavior (pnpm, verify, worktrees, branch naming, what to ask).                                      |
 | [CONTEXT.md](./CONTEXT.md)                                               | **Glossary** — what things mean   | Every session. Defines every project-specific term (mode, area, shell, staging vs. demo, painting palette, snap-near-mix, etc.). |
 | [docs/release/runbook.md](./docs/release/runbook.md)                     | **Release pipeline manual**       | When shipping. Documents the 9-stage `pnpm staging` pipeline, recovery from failures, preview gate.                              |
+| [docs/design/designsystem.md](./docs/design/designsystem.md)             | **Design system (locked spec)**   | Before scaffolding any UI. Defines palette tokens, typography (Manrope), spacing, component patterns.                            |
+| [docs/design/final-journey.html](./docs/design/final-journey.html)       | **Canonical app journey**         | When designing how a new surface fits into the larger flow.                                                                      |
 | [docs/feature-flags.md](./docs/feature-flags.md)                         | **Flag conventions**              | When gating a feature, killing one off, or retiring a flag.                                                                      |
 | [docs/ideas.md](./docs/ideas.md)                                         | **Scored idea board**             | When capturing or graduating ideas into plans.                                                                                   |
 | [docs/plans/](./docs/plans/)                                             | **Per-goal implementation plans** | When starting a multi-session goal (one `*.md` file per goal).                                                                   |
@@ -56,6 +58,19 @@ import { ALL_MODES } from '@afa/modes';
 
 Every mode implements `GameMode<TState, TScore>` from `@afa/game-shell`. If you find yourself wanting to `import` a specific mode anywhere outside `modes/index.ts`, you are doing it wrong. **One sanctioned exception:** photo-paint imports `ColorMatchScreen` from color-match (see ADR-0005). No others.
 
+## Design system — read before adding UI
+
+The locked design system lives at [docs/design/designsystem.md](./docs/design/designsystem.md). It defines the canonical palette tokens (`ink`, `paper`, `accent`, `warm`, etc.), typography (Manrope), spacing, motion, and component patterns. The full app journey reference is [docs/design/final-journey.html](./docs/design/final-journey.html). Both are decided spec, not options — picked 2026-05-21 / 2026-05-22 and frozen.
+
+**Before scaffolding any new UI** — a screen, a card, a button, a modal, a flow:
+
+1. Read `docs/design/designsystem.md` for the tokens and rules.
+2. Open `docs/design/final-journey.html` in the Launch preview to see how the surface fits the larger journey.
+3. Use the design tokens — never hard-code colors, type sizes, or spacing values.
+4. If a needed pattern isn't in the design system, **stop and ask** before inventing one. New patterns go through the design area, not ad-hoc in a mode.
+
+This rule applies to specialists too: `mode-builder` reads the design system before scaffolding screens. The `design` area owns `docs/design/` and `docs/onboarding-flow.md`; changes that introduce new tokens, patterns, or journey beats originate there.
+
 ## Repo layout
 
 ```
@@ -79,6 +94,7 @@ worktrees/               # Per-area working copies. Gitignored. One folder per a
   shell-mobile/          # Persistent worktree for apps/mobile + packages/game-shell
   release-eng/           # Persistent worktree for scripts/, .github/workflows/, docs/store/
   planning/              # Persistent worktree for CLAUDE.md, CONTEXT.md, docs/adr/, docs/plans/, docs/dashboard/
+  design/                # Persistent worktree for docs/design/ + docs/onboarding-flow.md
   photo-paint-game/      # Persistent worktree for the photo-paint mode
   <feat-slug>/           # Ad-hoc worktrees for short-lived feature branches
   <goal-slug>/           # Long-lived goal worktrees on experiment/* branches
@@ -90,7 +106,7 @@ docs/
   release/               # Release runbook, CI contract, privacy policy source, screenshots/
   store/                 # Play Store listing copy, feature graphic assets
   testing/               # engine-bugs.md, fluid-engine-test-plan.md, tester onboarding
-  design/                # Journey + design-system HTML mocks
+  design/                # Locked design system, journey mocks, onboarding flow — owned by the design area
   dashboard/             # HTML dashboards (morning-loop, feature-flags, ideas-board)
   ideas.md               # Scored idea board
   feature-flags.md       # Flag conventions
@@ -126,6 +142,9 @@ Frequent searches and where to land first:
 | Visual workflow / morning loop                         | `docs/dashboard/morning-loop.html`           |
 | Feature flag live preview                              | `docs/dashboard/feature-flags.html`          |
 | Drag-and-drop ideas Kanban                             | `docs/dashboard/ideas-board.html`            |
+| Design system (palette, typography, components)        | `docs/design/designsystem.md`                |
+| Canonical app journey mock                             | `docs/design/final-journey.html`             |
+| Onboarding flow design                                 | `docs/onboarding-flow.md`                    |
 
 ## Package naming
 
@@ -242,6 +261,7 @@ This repo is organized into **areas** — logical work units that map to one or 
 | **shell-mobile**     | `worktrees/shell-mobile`     | `apps/mobile/` (incl. `eas.json`, `app.json`, `metro.config.js`), `packages/game-shell/` |
 | **release-eng**      | `worktrees/release-eng`      | `scripts/`, `docs/store/`, `docs/forbidden-brand-strings.txt`, `.github/workflows/`      |
 | **planning**         | `worktrees/planning`         | `CLAUDE.md`, `CONTEXT.md`, `docs/adr/`, `docs/plans/`, `docs/dashboard/`                 |
+| **design**           | `worktrees/design`           | `docs/design/`, `docs/onboarding-flow.md` — locked design system, journey, onboarding    |
 | **photo-paint-game** | `worktrees/photo-paint-game` | `modes/photo-paint/` (active iteration)                                                  |
 | _ad-hoc feature_     | `worktrees/<feat-slug>`      | Shell-only changes, new-mode scaffolding, isolated fixes. Removed at merge.              |
 | _goal (long-lived)_  | `worktrees/<goal-slug>`      | Multi-session exploration on an `experiment/<slug>` branch.                              |
@@ -250,6 +270,7 @@ This repo is organized into **areas** — logical work units that map to one or 
 
 - **By-location** — a file is owned by the area whose directory contains it. `eas.json` is shell-mobile, not release-eng, even though it's release-relevant. Worktree boundaries follow the filesystem.
 - **Planning is shared, not parallel** — `CLAUDE.md`, `CONTEXT.md`, `docs/adr/`, `docs/plans/`, and `docs/dashboard/` belong to the **planning** area. Any other worktree that needs the latest planning state pulls main; no worktree edits these files locally. There is **never** more than one in-flight branch modifying these files. If a planning-doc change becomes necessary mid-feature in another worktree, finish the feature first, then open a planning PR — do not duplicate the change across two branches.
+- **Design is also shared, not parallel** — `docs/design/` and `docs/onboarding-flow.md` belong to the **design** area. Same rule as planning: never edit from another worktree. Design changes that force code changes (e.g., a new palette token consumed by a mode) ship as a cross-area PR originating from the design worktree.
 - **Cross-area PRs** — default is one PR per area. Cross-area PRs are allowed when changes are tightly coupled. Pick the worktree where the _origin_ of the change lives; acknowledge the cross-area touch in the PR description. A `PreToolUse` hook (`.claude/scripts/check-area-ownership.sh`) warns when an Edit/Write touches files outside the current worktree's owned paths.
 - **Mode worktree lifecycle** — a mode worktree exists while the mode is in active iteration. When the mode ships and stabilizes, `git worktree remove` it. Spin up an ad-hoc worktree for occasional follow-up edits.
 - **Registry edits** — a mode is added to `modes/index.ts` only when it has at least an empty rendering screen and one passing smoke test. Half-built modes never appear in `ALL_MODES`.
