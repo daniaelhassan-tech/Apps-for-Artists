@@ -2,12 +2,39 @@
  * Date helpers used across the journey shell. Kept in local time so the
  * day boundary matches the player's wall clock — UTC would roll over at
  * different real-world times depending on timezone.
+ *
+ * Dev day-offset: Settings exposes an "advance one day" affordance for
+ * testing the daily-rotation flow without waiting on the wall clock. The
+ * offset is integer days, persisted to MMKV under `dev.dayOffset`, and
+ * applied transparently by `todayIso()`. Real users should never have
+ * a non-zero offset.
  */
 
+import { MMKV } from 'react-native-mmkv';
+
+const devStorage = new MMKV({ id: 'dev' });
+const DAY_OFFSET_KEY = 'dev.dayOffset';
+
+export function getDayOffset(): number {
+  const raw = devStorage.getNumber(DAY_OFFSET_KEY);
+  return Number.isFinite(raw) && raw != null ? raw : 0;
+}
+
+export function setDayOffset(days: number): void {
+  if (!Number.isFinite(days)) return;
+  devStorage.set(DAY_OFFSET_KEY, days);
+}
+
+export function clearDayOffset(): void {
+  devStorage.delete(DAY_OFFSET_KEY);
+}
+
 export function todayIso(d: Date = new Date()): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
+  const offset = getDayOffset();
+  const shifted = offset === 0 ? d : new Date(d.getTime() + offset * 86_400_000);
+  const y = shifted.getFullYear();
+  const m = String(shifted.getMonth() + 1).padStart(2, '0');
+  const day = String(shifted.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 }
 

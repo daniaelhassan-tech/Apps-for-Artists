@@ -214,10 +214,12 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
           )}
         </View>
       )}
-      {/* House button: appears once the session ends. Sits just below the
-          in-canvas ↺ reset (top: 18, right: 14) at top: 70 so it doesn't
-          cover the palette dock. This eventually moves into the radial menu
-          — see the docs/plans roadmap. */}
+      {/* House button: appears once the session ends. Lives well below
+          the in-canvas ↺ reset button — at top: 70 it visually overlapped
+          (the canvas's own ResetButton sits at top: 18 inside the canvas,
+          ≈ top: 68 in root coords once the topChrome is accounted for).
+          Bumped to top: 130 so the two icons read as distinct controls.
+          This eventually moves into the radial menu (docs/plans roadmap). */}
       {done && (
         <Pressable
           onPress={handleBackToHome}
@@ -297,7 +299,7 @@ const styles = StyleSheet.create({
   },
   homeBtn: {
     position: 'absolute',
-    top: 70,
+    top: 130,
     right: 14,
     width: 36,
     height: 36,
