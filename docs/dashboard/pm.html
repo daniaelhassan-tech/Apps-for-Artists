@@ -138,9 +138,12 @@
       dialog textarea { min-height: 70px; resize: vertical; }
       .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
       a { color: var(--accent); }
+      /* Hide own header when embedded inside ultramarine.html */
+      html.embedded > body > header { display: none; }
     </style>
   </head>
   <body>
+    <script>if (window.top !== window.self) document.documentElement.classList.add("embedded");</script>
     <header>
       <div class="titlerow">
         <h1>Project Manager</h1>

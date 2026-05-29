@@ -147,9 +147,12 @@
       }
       dialog textarea { min-height: 80px; resize: vertical; }
       dialog .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+      /* Hide own header when embedded inside ultramarine.html */
+      html.embedded > body > header { display: none; }
     </style>
   </head>
   <body>
+    <script>if (window.top !== window.self) document.documentElement.classList.add("embedded");</script>
     <header>
       <h1>Ideas board</h1>
       <p>Drag cards between columns. State persists to this device only. Seeded from <code>docs/ideas.md</code>.</p>

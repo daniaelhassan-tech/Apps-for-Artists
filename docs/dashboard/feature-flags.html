@@ -121,9 +121,15 @@
         color: var(--ink-soft);
       }
       .source code { background: var(--code-bg); padding: 1px 6px; border-radius: 3px; }
+      /* Hide own page title when embedded inside ultramarine.html (the dashboard tab labels it) */
+      html.embedded .wrap > h1,
+      html.embedded .wrap > .sub,
+      html.embedded .wrap > .meta { display: none; }
+      html.embedded .wrap { padding-top: 24px; }
     </style>
   </head>
   <body>
+    <script>if (window.top !== window.self) document.documentElement.classList.add("embedded");</script>
     <div class="wrap">
       <h1>Feature flags</h1>
       <p class="sub">Live toggle preview. Changes here persist to <code>localStorage</code> on this device — they do <b>not</b> change the actual app.</p>
