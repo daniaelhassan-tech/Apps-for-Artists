@@ -3,7 +3,7 @@
     "name": "Ultramarine",
     "slug": "ultramarine",
     "owner": "forebuilder",
-    "version": "2.0.10",
+    "version": "2.0.11",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
