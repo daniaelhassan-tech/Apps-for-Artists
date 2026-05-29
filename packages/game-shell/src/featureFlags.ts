@@ -28,6 +28,12 @@ export interface FeatureFlags {
   noBlackMode: boolean;
   /** Tactile + audio paint feedback via @afa/haptics-audio (feat/haptics-audio-package). */
   haptics: boolean;
+  /**
+   * New score UI — big aggregate number + per-axis (Value / Hue / Temperature)
+   * 0-100 bars in place of the older single ΔE-derived number. Flip off to
+   * fall back to the legacy score badge.
+   */
+  newScoreUi: boolean;
 }
 
 export const DEFAULT_FLAGS: FeatureFlags = {
@@ -38,6 +44,7 @@ export const DEFAULT_FLAGS: FeatureFlags = {
   temperatureLesson: false,
   noBlackMode: false,
   haptics: false,
+  newScoreUi: true,
 };
 
 const STORAGE_KEY = 'gameshell.featureFlags.overrides';

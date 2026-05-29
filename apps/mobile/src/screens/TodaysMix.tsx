@@ -15,7 +15,7 @@
  * SwapSet actually limits the dock the player sees here.
  */
 
-import { getActivePalette } from '@afa/game-shell';
+import { getActivePalette, getFlags } from '@afa/game-shell';
 import {
   ColorMatchScreen,
   colorMatchStateForTarget,
@@ -26,6 +26,7 @@ import { PIGMENTS } from '@afa/paint-data';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { MixFeedback } from '../components/MixFeedback';
 import { ScoreCard, type ScoreCardRecipePart } from '../components/ScoreCard';
 import { targetForDate } from '../data/dailyTargets';
 import { todayIso } from '../lib/date';
@@ -54,6 +55,7 @@ interface TodaysMixProps {
 }
 
 export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
+  const newScoreUi = useMemo(() => getFlags().newScoreUi, []);
   const iso = todayIso();
   const target = useMemo(() => targetForDate(iso), [iso]);
   // Pass the curated recipe through so the target chip card surfaces the
@@ -175,20 +177,31 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
         />
       </View>
       {bestHex != null && bestDeltaE != null && (
-        // pointerEvents="none" so the bottom-anchored ScoreCard doesn't
-        // intercept taps on the underlying palette dock. Stays visible
-        // after clear so the player sees a final result with recipe
-        // (the "cycle close") instead of an abrupt switch to just a
-        // home button.
+        // pointerEvents="none" so the bottom-anchored panel doesn't
+        // intercept taps on the underlying palette dock.
+        //
+        // newScoreUi (default ON): slim MixFeedback — big aggregate score
+        //   + V/H/T bars + optional hint. No swatches, no recipe (those
+        //   live on the chip cards above the canvas, no need to repeat).
+        // legacy: the old Pantone-style ScoreCard with swatches + recipe.
         <View style={styles.bestWrap} pointerEvents="none">
-          <ScoreCard
-            mixHex={bestHex}
-            targetHex={target.hex}
-            targetName={target.name}
-            caption={cleared ? 'cleared' : 'your best'}
-            recipe={bestRecipe}
-            hint={cleared ? null : state.hint}
-          />
+          {newScoreUi ? (
+            <MixFeedback
+              targetHex={target.hex}
+              mixHex={bestHex}
+              caption={cleared ? 'cleared' : 'your best'}
+              hint={cleared ? null : state.hint}
+            />
+          ) : (
+            <ScoreCard
+              mixHex={bestHex}
+              targetHex={target.hex}
+              targetName={target.name}
+              caption={cleared ? 'cleared' : 'your best'}
+              recipe={bestRecipe}
+              hint={cleared ? null : state.hint}
+            />
+          )}
         </View>
       )}
       {/* House button: appears once cleared. Sits just below the in-canvas

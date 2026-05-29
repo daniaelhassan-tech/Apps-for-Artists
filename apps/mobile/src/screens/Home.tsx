@@ -94,7 +94,7 @@ export function Home({
           onClose={() => setShareOpen(false)}
           dateLabel={iso}
           streak={state.streak}
-          target={{ name: target.name, hex: target.hex }}
+          target={{ name: target.name, hex: target.hex, recipe: target.recipe }}
           cleared={cleared}
         />
       )}
