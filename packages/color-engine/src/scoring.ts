@@ -109,3 +109,58 @@ export function scoreFromDeltaE(deltaE: number): number {
 export function score(target: Lab, mixed: Lab): number {
   return scoreFromDeltaE(deltaE2000(target, mixed));
 }
+
+/**
+ * Per-axis painter-vocabulary scores for a target/mix pair, each 0..100.
+ *
+ *   value       = how close the lightness is        (|ΔL*|)
+ *   hue         = how close the color-wheel position is (Δhue°)
+ *   temperature = how close the warm/cool reading is (|Δb*|)
+ *
+ * The intent: replace the opaque single ΔE number with the three
+ * dimensions painters actually think in, so the player can see at a
+ * glance "I nailed value and hue but my mix is too warm." Tone (chroma)
+ * is omitted from the headline — it's covered by the existing feedback
+ * hints when relevant.
+ *
+ * Curves (exponential decay, tuned for painter intuition):
+ *
+ *   Value       k=12   |ΔL|=2  → 85   |ΔL|=5  → 66   |ΔL|=10 → 43
+ *   Hue         k=18   Δhue=5° → 76   Δhue=10°→ 57   Δhue=20°→ 33
+ *   Temperature k=10   |Δb|=2  → 82   |Δb|=5  → 61   |Δb|=10 → 37
+ *
+ * Hue uses CIE Lab hue angle (atan2(b*, a*)). For near-neutral targets
+ * (chroma < 3) the hue axis is ill-defined; we report 100 to avoid
+ * penalizing a player whose neutral mix happens to land at a different
+ * tiny hue angle from a likewise-neutral target.
+ */
+export interface AxisScores {
+  readonly value: number;
+  readonly hue: number;
+  readonly temperature: number;
+}
+
+const NEAR_NEUTRAL_CHROMA = 3;
+
+export function axisScores(target: Lab, mixed: Lab): AxisScores {
+  const dL = Math.abs(target.L - mixed.L);
+  const value = 100 * Math.exp(-dL / 12);
+
+  const tChroma = Math.hypot(target.a, target.b);
+  const mChroma = Math.hypot(mixed.a, mixed.b);
+  let hue: number;
+  if (tChroma < NEAR_NEUTRAL_CHROMA && mChroma < NEAR_NEUTRAL_CHROMA) {
+    hue = 100;
+  } else {
+    const tHue = (Math.atan2(target.b, target.a) * DEG + 360) % 360;
+    const mHue = (Math.atan2(mixed.b, mixed.a) * DEG + 360) % 360;
+    let dHue = Math.abs(tHue - mHue);
+    if (dHue > 180) dHue = 360 - dHue;
+    hue = 100 * Math.exp(-dHue / 18);
+  }
+
+  const dB = Math.abs(target.b - mixed.b);
+  const temperature = 100 * Math.exp(-dB / 10);
+
+  return { value, hue, temperature };
+}

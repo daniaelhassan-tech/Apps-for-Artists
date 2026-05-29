@@ -15,7 +15,6 @@
  * SwapSet actually limits the dock the player sees here.
  */
 
-import { scoreFromDeltaE } from '@afa/color-engine';
 import { getActivePalette } from '@afa/game-shell';
 import {
   ColorMatchScreen,
@@ -183,16 +182,10 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
         // home button.
         <View style={styles.bestWrap} pointerEvents="none">
           <ScoreCard
-            // Use the canonical exponential scoring (100 * exp(-ΔE/35))
-            // shared with color-match. The previous linear `100 - ΔE*3`
-            // was punitive: ΔE 8.6 read as 74, but the canonical curve
-            // says 78 — "close, polish" not "barely passing."
-            score={scoreFromDeltaE(bestDeltaE)}
-            deltaLabel="ΔE"
-            deltaValue={bestDeltaE}
-            caption={cleared ? 'cleared' : 'your best'}
             mixHex={bestHex}
             targetHex={target.hex}
+            targetName={target.name}
+            caption={cleared ? 'cleared' : 'your best'}
             recipe={bestRecipe}
             hint={cleared ? null : state.hint}
           />
