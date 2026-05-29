@@ -53,7 +53,7 @@ export interface ScoreCardProps {
   targetHex: string;
   /** Display name of the target ("Sky", "Burnt sienna"…). Shown above the bars. */
   targetName?: string;
-  /** Optional sub-headline ("your best", "cleared", "round 2 of 3"…). */
+  /** Optional sub-headline ("your best", "final", "round 2 of 3"…). */
   caption?: string;
   /**
    * When true, only the Value bar renders. Used by ValueLesson which is

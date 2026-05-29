@@ -1,14 +1,18 @@
 /*
- * Today's Mix — wraps ColorMatchScreen with the lock-in attempt model.
+ * Today's Mix — wraps ColorMatchScreen with the attempt model.
  *
  * Injects:
  *   - Today's curated target (date-keyed via dailyTargets.ts).
  *   - Attempt tracking (up to 6).
- *   - Auto-clear when ΔE ≤ 4 OR attempts === 6.
+ *   - Finish at attempt 6, regardless of how close the player got.
  *
- * On clear: writes journeyState.cleared[iso], bumps streak (if the
- * previous day was also cleared or this is the first clear ever), then
- * navigates back to Home so the inline cleared card surfaces.
+ * Per Dania 2026-05-29 the previous early-finish on ΔE ≤ 4 is gone —
+ * any score (bad or excellent) earns the same "final" treatment after
+ * the player uses their attempts. No "cleared" framing surfaces in UI.
+ *
+ * On finish: writes journeyState.cleared[iso] (data-model name retained
+ * for backwards-compat; surface label is "final"), bumps streak, then
+ * navigates back to Home.
  *
  * The mix dock is the player's currently-active palette (per
  * @afa/game-shell's activePalette slot). v2.0.3: swapping sets in
@@ -34,7 +38,6 @@ import { type ClearedDay, loadJourneyState, patchJourneyState } from '../lib/jou
 import { colors, radius, space, type as typeTokens } from '../theme';
 
 const MAX_ATTEMPTS = 6;
-const AUTO_CLEAR_DELTAE = 4;
 
 function dollopsToRecipe(
   dollops: ReadonlyArray<{ pigmentId: string; stamps: number }>,
@@ -86,7 +89,10 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
   );
   const [bestHex, setBestHex] = useState<string | null>(() => existingCleared?.bestHex ?? null);
   const [bestRecipe, setBestRecipe] = useState<ScoreCardRecipePart[]>([]);
-  const [cleared, setCleared] = useState<boolean>(() => existingCleared != null);
+  // `done` = the session ended (6 attempts used). Surface label is
+  // "final", never "cleared" (Dania 2026-05-29). Backing journeyState
+  // field is still named `cleared` for data-model continuity.
+  const [done, setDone] = useState<boolean>(() => existingCleared != null);
 
   const lastRevealedHexRef = useState<{ hex: string | null }>({ hex: null })[0];
 
@@ -116,8 +122,12 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
       setBestRecipe(dollopsToRecipe(state.dollops));
     }
 
-    const shouldClear = score.deltaE <= AUTO_CLEAR_DELTAE || nextAttempts.length >= MAX_ATTEMPTS;
-    if (shouldClear) {
+    // Finish only when the player has used their attempts. Quality is
+    // not a finish condition any more — every score counts as a "final"
+    // regardless of how close they got. The streak still bumps so the
+    // habit loop is preserved.
+    const shouldFinish = nextAttempts.length >= MAX_ATTEMPTS;
+    if (shouldFinish) {
       const clearedDay: ClearedDay = {
         bestDeltaE: nextBestDeltaE ?? score.deltaE,
         bestHex: nextBestHex ?? state.swatchedHex,
@@ -127,9 +137,9 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
         cleared: { ...loadJourneyState().cleared, [iso]: clearedDay },
       });
       patchJourneyState({ streak: computeStreak(nextJourney.cleared, iso) });
-      setCleared(true);
+      setDone(true);
     }
-  }, [state, attempts, bestDeltaE, bestHex, cleared, iso, lastRevealedHexRef]);
+  }, [state, attempts, bestDeltaE, bestHex, done, iso, lastRevealedHexRef]);
 
   const handleBackToHome = useCallback(() => {
     onCleared();
@@ -189,26 +199,26 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
             <MixFeedback
               targetHex={target.hex}
               mixHex={bestHex}
-              caption={cleared ? 'cleared' : 'your best'}
-              hint={cleared ? null : state.hint}
+              caption={done ? 'final' : 'your best'}
+              hint={done ? null : state.hint}
             />
           ) : (
             <ScoreCard
               mixHex={bestHex}
               targetHex={target.hex}
               targetName={target.name}
-              caption={cleared ? 'cleared' : 'your best'}
+              caption={done ? 'final' : 'your best'}
               recipe={bestRecipe}
-              hint={cleared ? null : state.hint}
+              hint={done ? null : state.hint}
             />
           )}
         </View>
       )}
-      {/* House button: appears once cleared. Sits just below the in-canvas
-          ↺ reset (top: 18, right: 14) at top: 70 so it doesn't cover the
-          palette dock. This eventually moves into the radial menu — see
-          the docs/plans roadmap. */}
-      {cleared && (
+      {/* House button: appears once the session ends. Sits just below the
+          in-canvas ↺ reset (top: 18, right: 14) at top: 70 so it doesn't
+          cover the palette dock. This eventually moves into the radial menu
+          — see the docs/plans roadmap. */}
+      {done && (
         <Pressable
           onPress={handleBackToHome}
           accessibilityRole="button"

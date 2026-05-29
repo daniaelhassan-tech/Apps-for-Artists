@@ -1,8 +1,11 @@
 /*
  * Today card — the hero element on Home. Two states:
- *   - Not-cleared: caption + "Mix this <target>" + swatch + Begin CTA.
- *   - Cleared: caption + celebratory title + 6-swatch strip (best outlined)
- *     + attempt count + ↺ Try again + Share your streak.
+ *   - Not-played: caption + "Mix this <target>" + swatch + Begin CTA.
+ *   - Played:     caption + celebratory title + 6-swatch strip (best
+ *                 outlined) + attempt count + ↺ retry + Share button.
+ *
+ * The played state surfaces regardless of how well the player did —
+ * any final score is shown, no "cleared" framing. See Dania 2026-05-29.
  */
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -37,7 +40,7 @@ export function TodayCard({
   if (cleared) {
     return (
       <View style={styles.card}>
-        <Text style={styles.caption}>cleared · {dateLabel}</Text>
+        <Text style={styles.caption}>final · {dateLabel}</Text>
         <Text style={styles.title}>Nicely mixed.</Text>
         <View style={styles.strip}>
           {Array.from({ length: 6 }).map((_, i) => {
