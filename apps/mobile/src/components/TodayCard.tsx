@@ -1,15 +1,23 @@
 /*
  * Today card — the hero element on Home. Two states:
  *   - Not-played: caption + "Mix this <target>" + swatch + Begin CTA.
- *   - Played:     caption + celebratory title + 6-swatch strip (best
- *                 outlined) + attempt count + ↺ retry + Share button.
+ *   - Played:     score over "Nicely mixed." headline, 6-swatch strip
+ *                 (best outlined), streak smear inside, share button.
+ *                 Small ↺ icon-button in the top-right retries today.
  *
- * The played state surfaces regardless of how well the player did —
- * any final score is shown, no "cleared" framing. See Dania 2026-05-29.
+ * The played state surfaces regardless of how well the player did — any
+ * final score is shown, no "cleared" framing (Dania 2026-05-29).
+ *
+ * The streak smear used to live above the card on Home; in the played
+ * state it now lives inside the card just above the share button so
+ * the card reads as the self-contained Pantone-card object. Home omits
+ * the outer smear when the day is played.
  */
 
+import { deltaE2000, hexToLab, scoreFromDeltaE } from '@afa/color-engine';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { StreakSmear } from './StreakSmear';
 import type { ClearedDay } from '../lib/journeyState';
 import { colors, radius, space, type } from '../theme';
 
@@ -24,6 +32,8 @@ interface TodayCardProps {
   dateLabel: string;
   target: TodayTarget;
   cleared?: ClearedDay;
+  /** Player's consecutive-day streak, surfaced inside the played card. */
+  streak: number;
   onBegin: () => void;
   onTryAgain: () => void;
   onShare: () => void;
@@ -33,15 +43,29 @@ export function TodayCard({
   dateLabel,
   target,
   cleared,
+  streak,
   onBegin,
   onTryAgain,
   onShare,
 }: TodayCardProps) {
   if (cleared) {
+    const score = Math.round(
+      scoreFromDeltaE(deltaE2000(hexToLab(target.hex), hexToLab(cleared.bestHex))),
+    );
     return (
       <View style={styles.card}>
-        <Text style={styles.caption}>final · {dateLabel}</Text>
+        <Pressable
+          onPress={onTryAgain}
+          accessibilityRole="button"
+          accessibilityLabel="Try today again"
+          style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.6 }]}
+        >
+          <Text style={styles.retryGlyph}>↺</Text>
+        </Pressable>
+
+        <Text style={styles.score}>{score}</Text>
         <Text style={styles.title}>Nicely mixed.</Text>
+
         <View style={styles.strip}>
           {Array.from({ length: 6 }).map((_, i) => {
             const hex = cleared.attempts[i];
@@ -63,31 +87,25 @@ export function TodayCard({
             );
           })}
         </View>
-        <Text style={styles.attemptsCount}>{cleared.attempts.length} of 6 swatches</Text>
-        <Pressable
-          onPress={onTryAgain}
-          accessibilityRole="button"
-          accessibilityLabel="Try again"
-          style={({ pressed }) => [styles.linkAction, pressed && styles.pressed]}
-        >
-          <Text style={styles.linkActionText}>↺ Try again</Text>
-        </Pressable>
+
+        <View style={styles.streakWrap}>
+          <StreakSmear streak={streak} height={8} />
+        </View>
+
         <Pressable
           onPress={onShare}
           accessibilityRole="button"
-          accessibilityLabel="Share your streak"
-          style={({ pressed }) => [
-            styles.ctaAccent,
-            styles.ctaTilted,
-            pressed && styles.ctaPressed,
-          ]}
+          accessibilityLabel="Share my swatch"
+          style={({ pressed }) => [styles.ctaAccent, pressed && styles.ctaPressed]}
         >
-          <Text style={styles.ctaText}>Share your streak!</Text>
+          <Text style={styles.ctaText}>Share my Swatch</Text>
         </Pressable>
       </View>
     );
   }
 
+  // Not-played: dateLabel + target preview + Begin CTA. Streak lives
+  // above the card on Home in this state (StreakSmear in Home.tsx).
   return (
     <View style={styles.card}>
       <Text style={styles.caption}>today · {dateLabel}</Text>
@@ -112,24 +130,49 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.line,
+    gap: space.s3,
+    position: 'relative',
+  },
+  retryBtn: {
+    position: 'absolute',
+    top: space.s3,
+    right: space.s3,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.paper,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  retryGlyph: {
+    fontSize: 16,
+    color: colors.inkSoft,
+    fontWeight: '600',
   },
   caption: {
     fontSize: type.caption,
     fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
     color: colors.inkQuiet,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+  },
+  score: {
+    fontSize: 56,
+    fontWeight: '800',
+    color: colors.ink,
+    letterSpacing: -1.5,
+    lineHeight: 56,
   },
   title: {
-    fontSize: type.displayM,
-    fontWeight: '700',
+    fontSize: 22,
+    fontWeight: '800',
     color: colors.ink,
-    marginTop: space.s1,
-    marginBottom: space.s3,
-    letterSpacing: -0.3,
+    letterSpacing: -0.5,
   },
   targetSwatch: {
-    height: 56,
+    height: 80,
     borderRadius: radius.swatchCard,
     borderWidth: 1,
     borderColor: colors.line,
@@ -137,11 +180,10 @@ const styles = StyleSheet.create({
   strip: {
     flexDirection: 'row',
     gap: space.s2,
-    marginTop: space.s2,
   },
   stripSlot: {
     flex: 1,
-    height: 44,
+    height: 32,
     borderRadius: radius.swatchCard,
     borderWidth: 1,
   },
@@ -149,42 +191,22 @@ const styles = StyleSheet.create({
     borderColor: colors.accent,
     borderWidth: 2,
   },
-  attemptsCount: {
-    fontSize: 10,
-    color: colors.inkQuiet,
-    marginTop: space.s3,
-    textAlign: 'center',
+  streakWrap: {
+    marginTop: space.s1,
   },
-  linkAction: {
-    paddingVertical: space.s2,
+  ctaAccent: {
+    backgroundColor: colors.accent,
+    paddingVertical: space.s3,
+    borderRadius: 999,
     alignItems: 'center',
     marginTop: space.s1,
   },
-  linkActionText: {
-    fontSize: type.bodyS,
-    color: colors.inkSoft,
-    fontWeight: '600',
-  },
-  pressed: { opacity: 0.6 },
-  ctaAccent: {
-    backgroundColor: colors.accent,
-    paddingHorizontal: space.s5,
-    paddingVertical: space.s3,
-    borderRadius: 999,
-    alignSelf: 'center',
-    marginTop: space.s4,
-  },
   ctaPressed: {
-    backgroundColor: colors.accentDeep,
-  },
-  ctaTilted: {
-    transform: [{ rotate: '-2deg' }],
-    marginTop: space.s3,
+    opacity: 0.7,
   },
   ctaText: {
     color: colors.paper,
     fontSize: type.bodyM,
     fontWeight: '700',
-    letterSpacing: 0.3,
   },
 });

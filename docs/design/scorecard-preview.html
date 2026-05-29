@@ -274,6 +274,113 @@
     <h1>Score UI — preview</h1>
     <p class="hint">Two surfaces: MixFeedback (mid-mix, slim) and ShareArtifact (post-clear, shareable).</p>
 
+    <!-- ─── Colored bar variant (idea-only, side-by-side) ─────────── -->
+    <div class="section">
+      <h2>Colored bars — idea iteration</h2>
+      <p class="hint">Value: light → dark. Hue: full spectrum sweep. Temperature: blue → red. Mono is left, colored is right.</p>
+      <style>
+        .bar-fill.val-grad {
+          background: linear-gradient(to right, #f8f8f4, #1a1a18);
+        }
+        .bar-fill.hue-grad {
+          background: linear-gradient(
+            to right,
+            #e5311d 0%,
+            #f0a020 17%,
+            #f5d800 33%,
+            #1f9e4a 50%,
+            #1e2d8f 67%,
+            #6e3b8f 83%,
+            #e5311d 100%
+          );
+        }
+        .bar-fill.temp-grad {
+          background: linear-gradient(to right, #1e2d8f, #6e89c4, #c4b8a8, #e58c54, #c4321d);
+        }
+      </style>
+
+      <div class="grid">
+        <div class="stage">
+          <div class="stage-label">mono (current)</div>
+          <div class="mix-feedback">
+            <div class="mf-head">
+              <div class="mf-score">94</div>
+            </div>
+            <div class="mf-bars">
+              <div class="bar-row">
+                <div class="bar-label">value</div>
+                <div class="bar-track"><div class="bar-fill" style="width: 95%"></div></div>
+                <div class="bar-value">95</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">hue</div>
+                <div class="bar-track"><div class="bar-fill" style="width: 97%"></div></div>
+                <div class="bar-value">97</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">temp</div>
+                <div class="bar-track"><div class="bar-fill" style="width: 91%"></div></div>
+                <div class="bar-value">91</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage">
+          <div class="stage-label">colored (idea)</div>
+          <div class="mix-feedback">
+            <div class="mf-head">
+              <div class="mf-score">94</div>
+            </div>
+            <div class="mf-bars">
+              <div class="bar-row">
+                <div class="bar-label">value</div>
+                <div class="bar-track"><div class="bar-fill val-grad" style="width: 95%"></div></div>
+                <div class="bar-value">95</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">hue</div>
+                <div class="bar-track"><div class="bar-fill hue-grad" style="width: 97%"></div></div>
+                <div class="bar-value">97</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">temp</div>
+                <div class="bar-track"><div class="bar-fill temp-grad" style="width: 91%"></div></div>
+                <div class="bar-value">91</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage">
+          <div class="stage-label">colored, lower scores</div>
+          <div class="mix-feedback">
+            <div class="mf-head">
+              <div class="mf-score">62</div>
+            </div>
+            <div class="mf-bars">
+              <div class="bar-row">
+                <div class="bar-label">value</div>
+                <div class="bar-track"><div class="bar-fill val-grad" style="width: 70%"></div></div>
+                <div class="bar-value">70</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">hue</div>
+                <div class="bar-track"><div class="bar-fill hue-grad" style="width: 45%"></div></div>
+                <div class="bar-value">45</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">temp</div>
+                <div class="bar-track"><div class="bar-fill temp-grad" style="width: 28%"></div></div>
+                <div class="bar-value">28</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="hint" style="text-align: center; margin-top: 16px;">My take: the colored bars introduce a lot of visual noise for a benefit that doesn't translate well — the gradient at a low score just shows the LEFT end of the gradient, which is meaningful for value (whiter) but a bit arbitrary for hue/temp. Logging as an idea; mono stays the default.</p>
+    </div>
+
     <!-- ───────────────────────────────────────── MixFeedback ─────── -->
     <div class="section">
       <h2>MixFeedback — sits below the canvas while mixing</h2>
@@ -652,6 +759,38 @@
       </div>
     </div>
 
+    <!-- ────────────────── Refined D — the chosen direction ───────── -->
+    <div class="section">
+      <h2>Refined D — chosen direction (no top row, 94 over title, streak 2 inside)</h2>
+      <p class="hint">Removed: "cleared · 2026-05-29", "1 day" top-right. Score sits above "Nicely mixed." headline. Streak smear lives inside the card above the share button.</p>
+      <div class="variant-grid" style="grid-template-columns: 1fr;">
+        <div class="variant-cell" style="max-width: 340px; margin: 0 auto;">
+          <div class="home-card">
+            <div class="home-card-tr">
+              <div class="retry-icon">↺</div>
+            </div>
+            <div style="font-size: 56px; font-weight: 800; letter-spacing: -1.5px; line-height: 56px; color: var(--ink);">94</div>
+            <h3 class="home-title">Nicely mixed.</h3>
+            <div class="home-strip">
+              <div class="home-strip-slot" style="background: #c4baa8"></div>
+              <div class="home-strip-slot" style="background: #b7c1d8"></div>
+              <div class="home-strip-slot" style="background: #a4afc4"></div>
+              <div class="home-strip-slot best" style="background: #abb3c7"></div>
+              <div class="home-strip-slot" style="background: #9aa3bd"></div>
+              <div class="home-strip-slot" style="background: #b5c1d6"></div>
+            </div>
+            <div class="streak-smear-inside">
+              <div class="streak-smear-track">
+                <div class="streak-smear-fill" style="width: 3%"></div>
+              </div>
+              <div class="streak-smear-label">1 day streak</div>
+            </div>
+            <div class="home-share-btn">Share my Swatch</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- ────────────────── Streak placement variants ───────────── -->
     <div class="section">
       <h2>Streak placement — three options on variant B</h2>
@@ -754,9 +893,57 @@
       <p class="hint" style="text-align: center; margin-top: 18px;">"Share my Swatch" reads quirky-painterly. "Share my paint card" emphasizes the Pantone-card artifact. "Share today's mix" anchors it to the day. "Share my score" leans into pride. Plain "Share" trusts the preview to do the work.</p>
     </div>
 
-    <!-- ──────────────────────────────────── ShareArtifact ─────────── -->
+    <!-- ──────────────── Share Artifact v2 — single target ──────────── -->
     <div class="section">
-      <h2>ShareArtifact — the post-clear shareable</h2>
+      <h2>Share Artifact v2 — single target swatch + strip + streak</h2>
+      <p class="hint">Per 2026-05-29: only the target swatch (drop the mix card), attempts strip, streak at the bottom. "Ultramarine" wordmark in the accent blue (#1E2D8F).</p>
+      <div class="share" style="gap: 18px;">
+        <div style="text-align: center;">
+          <div style="font-size: 22px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent);">Ultramarine</div>
+        </div>
+
+        <div class="share-score-block" style="padding: 4px 0;">
+          <div class="share-score-number">94</div>
+          <div class="share-score-caption">V 95 · H 97 · T 91</div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
+          <div style="width: 200px; height: 200px; background: #a8b2c8; border-radius: 4px; border: 1px solid rgba(0,0,0,0.08); box-shadow: 0 2px 6px rgba(26,26,24,0.1);"></div>
+          <div style="font-size: 17px; font-weight: 700; font-style: italic; color: var(--ink); margin-top: 8px;">Sky</div>
+          <div style="display: flex; gap: 12px; font-size: 12px; color: var(--inkSoft);">
+            <span>5× Titanium White</span>
+            <span>·</span>
+            <span>1× Phthalo Blue</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="strip-label">my swatches</div>
+          <div class="strip">
+            <div class="strip-slot" style="background: #c4baa8"></div>
+            <div class="strip-slot" style="background: #b7c1d8"></div>
+            <div class="strip-slot" style="background: #a4afc4"></div>
+            <div class="strip-slot best" style="background: #abb3c7"></div>
+            <div class="strip-slot" style="background: #9aa3bd"></div>
+            <div class="strip-slot" style="background: #b5c1d6"></div>
+          </div>
+        </div>
+
+        <div class="streak-smear-inside">
+          <div class="streak-smear-track">
+            <div class="streak-smear-fill" style="width: 47%"></div>
+          </div>
+          <div class="streak-smear-label">14 day streak</div>
+        </div>
+
+        <div class="share-footer">2026-05-29 · play.ultramarine</div>
+      </div>
+      <p class="hint" style="text-align: center; margin-top: 16px;">Wordmark in <span style="color: var(--accent); font-weight: 700;">ultramarine</span> — self-referential, ships today.</p>
+    </div>
+
+    <!-- ─────────────────── Share Artifact v1 — original ───────────── -->
+    <div class="section">
+      <h2>Share Artifact v1 — earlier two-card version (for comparison)</h2>
       <div class="share">
         <div class="share-header">
           <div class="share-brand">Ultramarine</div>

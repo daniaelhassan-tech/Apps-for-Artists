@@ -1,53 +1,37 @@
 /*
  * ShareArtifact — the visual rendered into the share PNG.
  *
- * Layout:
- *   ┌────────────────────────────────────────────┐
- *   │ Ultramarine        ●●●●●● 14 day streak    │
- *   │                                            │
- *   │           ┌────┐ ┌────┐                    │ <- big proud score
- *   │           │ 92 │                           │
- *   │           └────┘                           │
- *   │  ── ── ──  V 94 · H 92 · T 88  ── ── ──    │ <- axis tally
- *   │                                            │
- *   │  ┌──────────────┐   ┌──────────────┐       │ <- two paint-store cards
- *   │  │              │   │              │       │
- *   │  │  Sky         │   │  Cool Slate  │       │
- *   │  └──────────────┘   └──────────────┘       │
- *   │  ● 5× Titanium      ● 6× Titanium White    │
- *   │  ● 1× Phthalo Blue  ● 1× Phthalo Blue      │
- *   │                                            │
- *   │  my swatches  ▢ ▢ ▢ ▢ ▢ ▢                  │ <- 6 attempts
- *   │  play.ultramarine                          │
- *   └────────────────────────────────────────────┘
- *
- * Per Dania 2026-05-29: hex codes removed, "target / your mix" labels
- * removed, "Sky · cleared" caption removed. Named-color match is the
- * label under each swatch — target uses the curated daily-target name;
- * mix uses nameForHex against the catalog (blank if no match within ΔE).
- *
- * Each card shows ITS OWN recipe — the target's curated recipe on the
- * left, the player's actual recipe on the right. The previous version
- * mixed both under a single block, which Dania flagged as confusing.
+ * Layout (per Dania 2026-05-29 — single-target version):
+ *   ┌──────────────────────────────────────────────┐
+ *   │                                              │
+ *   │              ULTRAMARINE                     │ <- wordmark in accent blue
+ *   │                                              │
+ *   │                  94                          │ <- big proud score
+ *   │            V 95 · H 97 · T 91                │ <- axis tally
+ *   │                                              │
+ *   │            ┌─────────────┐                   │
+ *   │            │             │                   │ <- single target swatch
+ *   │            │  (target)   │                   │
+ *   │            └─────────────┘                   │
+ *   │                Sky                           │ <- target name
+ *   │   5× Titanium White · 1× Phthalo Blue        │ <- target recipe (inline)
+ *   │                                              │
+ *   │  my swatches  ▢ ▢ ▢ ▢ ▢ ▢                    │ <- 6 attempts
+ *   │  ████████░░░░░░░░░ 14 day streak             │ <- streak smear (inside)
+ *   │                                              │
+ *   │  2026-05-29 · play.ultramarine               │
+ *   └──────────────────────────────────────────────┘
  *
  * Designed at ~360px wide; scales up via view-shot to the final PNG.
  */
 
-import { axisScores, deltaE2000, hexToLab, nameForHex, scoreFromDeltaE } from '@afa/color-engine';
+import { axisScores, deltaE2000, hexToLab, scoreFromDeltaE } from '@afa/color-engine';
 import { PIGMENTS } from '@afa/paint-data';
 import { forwardRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { StreakSmear } from './StreakSmear';
 import { colors, radius, space, type } from '../theme';
-
-export interface ShareRecipePart {
-  /** Display name (e.g. "Titanium White"). */
-  name: string;
-  /** Integer count — stamps for the player's mix, grams for the curated target. */
-  stamps: number;
-  /** Pigment masstone hex — drives the bullet color. */
-  hex: string;
-}
 
 interface ShareArtifactProps {
   dateLabel: string;
@@ -60,58 +44,35 @@ interface ShareArtifactProps {
   };
   /** All up-to-six attempt hexes, oldest first. */
   attempts: readonly string[];
-  /** Hex of the player's best mix (the one promoted to the share artifact). */
+  /** Hex of the player's best mix (highlighted in the strip). */
   bestHex: string;
-  /**
-   * The recipe behind `bestHex`. Optional — if a player re-opens the
-   * cleared modal on a day they cleared in a previous session, we may
-   * not have the recipe locally; the right card just shows its swatch
-   * + (optional) named match in that case.
-   */
-  bestRecipe?: ReadonlyArray<ShareRecipePart>;
 }
 
-// Catalog ΔE under which a hex is allowed to claim a real paint name.
-// Tighter than the in-canvas chip threshold (2.5) so the share card
-// only stamps a name when it's genuinely the named color.
-const NAME_THRESHOLD = 3;
-
-function targetRecipeParts(
-  recipe: ReadonlyArray<{ pigmentId: string; grams: number }>,
-): ShareRecipePart[] {
+function recipeInline(recipe: ReadonlyArray<{ pigmentId: string; grams: number }>): string {
   return recipe
     .map((part) => {
       const p = PIGMENTS.find((x) => x.id === part.pigmentId);
       if (p == null) return null;
-      return { name: p.name, stamps: part.grams, hex: p.masstoneHex };
+      return `${part.grams}× ${p.name}`;
     })
-    .filter((p): p is ShareRecipePart => p != null);
-}
-
-function nameForMixHex(hex: string): string {
-  const match = nameForHex(hex, { maxDeltaE: NAME_THRESHOLD });
-  return match ?? '';
+    .filter((s): s is string => s != null)
+    .join(' · ');
 }
 
 export const ShareArtifact = forwardRef<View, ShareArtifactProps>(function ShareArtifact(
-  { dateLabel, streak, target, attempts, bestHex, bestRecipe },
+  { dateLabel, streak, target, attempts, bestHex },
   ref,
 ) {
   const targetLab = hexToLab(target.hex);
   const mixLab = hexToLab(bestHex);
   const overall = Math.round(scoreFromDeltaE(deltaE2000(targetLab, mixLab)));
   const axes = axisScores(targetLab, mixLab);
-
-  const mixName = nameForMixHex(bestHex);
-  const targetParts = targetRecipeParts(target.recipe);
+  const recipeText = recipeInline(target.recipe);
 
   return (
     <View ref={ref} collapsable={false} style={styles.card}>
-      <View style={styles.headerRow}>
+      <View style={styles.brandRow}>
         <Text style={styles.brand}>Ultramarine</Text>
-        <Text style={styles.streakLabel}>
-          {streak} day{streak === 1 ? '' : 's'}
-        </Text>
       </View>
 
       <View style={styles.scoreBlock}>
@@ -121,38 +82,10 @@ export const ShareArtifact = forwardRef<View, ShareArtifactProps>(function Share
         </Text>
       </View>
 
-      <View style={styles.cardRow}>
-        {/* Target card */}
-        <View style={styles.swatchCard}>
-          <View style={[styles.swatch, { backgroundColor: target.hex }]} />
-          <Text style={styles.swatchName}>{target.name}</Text>
-          <View style={styles.recipeList}>
-            {targetParts.map((part, i) => (
-              <View key={`t-${i}`} style={styles.recipeRow}>
-                <View style={[styles.recipeBullet, { backgroundColor: part.hex }]} />
-                <Text style={styles.recipeText}>
-                  {part.stamps}× {part.name}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        {/* Your mix card */}
-        <View style={styles.swatchCard}>
-          <View style={[styles.swatch, { backgroundColor: bestHex }]} />
-          {mixName.length > 0 && <Text style={styles.swatchName}>{mixName}</Text>}
-          <View style={styles.recipeList}>
-            {(bestRecipe ?? []).map((part, i) => (
-              <View key={`m-${i}`} style={styles.recipeRow}>
-                <View style={[styles.recipeBullet, { backgroundColor: part.hex }]} />
-                <Text style={styles.recipeText}>
-                  {part.stamps}× {part.name}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
+      <View style={styles.targetBlock}>
+        <View style={[styles.targetSwatch, { backgroundColor: target.hex }]} />
+        <Text style={styles.targetName}>{target.name}</Text>
+        {recipeText.length > 0 && <Text style={styles.targetRecipe}>{recipeText}</Text>}
       </View>
 
       <View style={styles.stripWrap}>
@@ -177,6 +110,10 @@ export const ShareArtifact = forwardRef<View, ShareArtifactProps>(function Share
         </View>
       </View>
 
+      <View style={styles.streakWrap}>
+        <StreakSmear streak={streak} height={8} />
+      </View>
+
       <Text style={styles.footer}>{dateLabel} · play.ultramarine</Text>
     </View>
   );
@@ -186,33 +123,24 @@ const styles = StyleSheet.create({
   card: {
     width: 360,
     backgroundColor: colors.paper,
-    padding: space.s4,
+    padding: space.s5,
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.line,
-    gap: space.s3,
+    gap: space.s4,
   },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
+  brandRow: {
+    alignItems: 'center',
   },
   brand: {
-    fontSize: type.displayS,
-    fontWeight: '700',
-    color: colors.ink,
-    letterSpacing: -0.3,
-  },
-  streakLabel: {
-    fontSize: type.caption,
-    fontWeight: '700',
-    color: colors.inkQuiet,
-    letterSpacing: 1.2,
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: 1.5,
     textTransform: 'uppercase',
+    color: colors.accent,
   },
   scoreBlock: {
     alignItems: 'center',
-    paddingVertical: space.s2,
   },
   scoreNumber: {
     fontSize: 88,
@@ -229,53 +157,31 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     marginTop: 2,
   },
-  cardRow: {
-    flexDirection: 'row',
-    gap: space.s3,
-  },
-  swatchCard: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: colors.line,
-    padding: space.s2,
-    gap: space.s2,
-  },
-  swatch: {
-    width: '100%',
-    height: 80,
-    borderRadius: 2,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.08)',
-  },
-  swatchName: {
-    fontSize: type.bodyM,
-    fontWeight: '700',
-    color: colors.ink,
-    fontStyle: 'italic',
-  },
-  recipeList: {
-    gap: 2,
-  },
-  recipeRow: {
-    flexDirection: 'row',
+  targetBlock: {
     alignItems: 'center',
     gap: space.s2,
   },
-  recipeBullet: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+  targetSwatch: {
+    width: 200,
+    height: 200,
+    borderRadius: 4,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.15)',
+    borderColor: 'rgba(0,0,0,0.08)',
   },
-  recipeText: {
+  targetName: {
+    fontSize: 17,
+    fontWeight: '700',
+    fontStyle: 'italic',
+    color: colors.ink,
+    marginTop: space.s1,
+  },
+  targetRecipe: {
     fontSize: type.bodyS,
     color: colors.inkSoft,
+    textAlign: 'center',
   },
   stripWrap: {
-    marginTop: space.s2,
+    gap: space.s2,
   },
   stripLabel: {
     fontSize: type.caption,
@@ -283,7 +189,6 @@ const styles = StyleSheet.create({
     color: colors.inkQuiet,
     letterSpacing: 1,
     textTransform: 'uppercase',
-    marginBottom: space.s2,
   },
   strip: {
     flexDirection: 'row',
@@ -299,11 +204,13 @@ const styles = StyleSheet.create({
     borderColor: colors.accent,
     borderWidth: 2,
   },
+  streakWrap: {
+    marginTop: space.s1,
+  },
   footer: {
     fontSize: type.caption,
     color: colors.inkQuiet,
     textAlign: 'center',
     letterSpacing: 0.5,
-    marginTop: space.s1,
   },
 });

@@ -1032,7 +1032,13 @@ function pigmentDisplayName(swatch: Swatch | undefined): string {
 
 // ─── Styles ───────────────────────────────────────────────────────────────
 
-const PAPER_BG = 'rgb(243, 229, 211)';
+// Mirrors `colors.paper` in apps/mobile/src/theme.ts (the canonical app
+// surface picked in PR #83 / §7). The legacy value was #F3E5D3 — a
+// noticeably darker tan that didn't match the rest of the chrome and
+// made the canvas read murky against the brighter chip cards. Updated
+// 2026-05-29 per Dania: the canvas color should be the design-system
+// paper, full stop.
+const PAPER_BG = '#FAF7F2';
 const INK = '#1c1c1a';
 const PAPER_CARD = 'rgba(252, 250, 244, 0.97)';
 

@@ -67,14 +67,20 @@ export function Home({
       </View>
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text style={styles.greeting}>{timeOfDayGreeting()}</Text>
-        <View style={styles.smearWrap}>
-          <StreakSmear streak={state.streak} />
-        </View>
+        {/* Played-state TodayCard owns the streak smear internally;
+            non-played state shows the smear above so the player still
+            sees their streak when they haven't mixed yet. */}
+        {cleared == null && (
+          <View style={styles.smearWrap}>
+            <StreakSmear streak={state.streak} />
+          </View>
+        )}
         <View style={styles.todayCardWrap}>
           <TodayCard
             dateLabel={iso}
             target={{ name: target.name, hex: target.hex }}
             cleared={cleared}
+            streak={state.streak}
             onBegin={() => onBeginTodaysMix?.()}
             onTryAgain={() => onTryAgain?.()}
             onShare={() => {
