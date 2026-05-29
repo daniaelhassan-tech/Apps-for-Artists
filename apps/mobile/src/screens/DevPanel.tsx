@@ -61,6 +61,7 @@ const FLAG_DESCRIPTIONS: Record<keyof FeatureFlags, string> = {
   temperatureLesson: 'Temperature practice lesson.',
   noBlackMode: "Today's Mix no-black constraint.",
   haptics: 'Tactile + audio paint feedback (native only).',
+  newScoreUi: 'New score UI: big aggregate + Value/Hue/Temperature bars (off = legacy badge).',
 };
 
 interface DevPanelProps {
