@@ -20,24 +20,44 @@
       }
       * { box-sizing: border-box; }
       body {
-        font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+        font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
         margin: 0;
         background: var(--paper);
         color: var(--ink);
       }
-      header {
-        padding: 24px 32px 16px;
-        border-bottom: 1px solid var(--line);
+      /* ───────── shared tab nav (mirrored in pm.html, feature-flags.html) ───────── */
+      .tabnav {
+        background: white; border-bottom: 1px solid var(--line);
+        padding: 14px 32px;
+        display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
       }
-      header h1 { font-size: 24px; margin: 0 0 4px; }
-      header p { margin: 0; color: var(--ink-soft); font-size: 14px; }
+      .tabnav .brand { font-weight: 700; font-size: 14px; color: var(--ink); text-decoration: none; white-space: nowrap; }
+      .tabnav .brand .dim { color: var(--ink-soft); font-weight: 500; }
+      .tabnav .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+      .tabnav .tab {
+        font-size: 14px; font-weight: 600;
+        color: var(--ink-soft); text-decoration: none;
+        padding: 8px 14px; border-radius: 6px;
+        transition: background 120ms, color 120ms;
+      }
+      .tabnav .tab:hover { background: var(--code-bg); color: var(--ink); }
+      .tabnav .tab.active { background: var(--accent); color: white; }
+      .tabnav .ver { margin-left: auto; font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+      /* hide the page's own nav when embedded inside ultramarine.html */
+      html.embedded .tabnav { display: none; }
+      .pagehead {
+        padding: 28px 32px 8px;
+      }
+      .pagehead h1 { font-size: 26px; margin: 0 0 6px; }
+      .pagehead p { margin: 0; color: var(--ink-soft); font-size: 14px; }
       .actions {
-        padding: 12px 32px;
+        padding: 14px 32px;
         display: flex;
         gap: 8px;
         align-items: center;
+        flex-wrap: wrap;
+        background: transparent;
         border-bottom: 1px solid var(--line);
-        background: white;
       }
       button {
         font: inherit;
@@ -115,6 +135,20 @@
       .chip.idea { background: #f0e0d0; color: var(--idea); }
       .chip.score { background: var(--code-bg); color: var(--ink-soft); }
       .chip.branch { background: #efeae0; color: var(--accent); font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+      .chip.area { background: #e7ecf2; color: var(--accent); font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+      .card .shot { display: block; width: 100%; max-height: 110px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); margin: 6px 0; cursor: zoom-in; }
+      .card .quick { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+      .card .quick button { padding: 2px 8px; font-size: 11px; font-weight: 600; border-radius: 5px; border: 1px solid var(--line); background: white; color: var(--ink-soft); cursor: pointer; }
+      .card .quick button.grab { border-color: var(--accent); color: var(--accent); }
+      .card .quick button:hover { background: var(--code-bg); }
+      dialog.shotview { border: none; border-radius: 10px; padding: 0; background: transparent; max-width: none; width: auto; box-shadow: none; }
+      dialog.shotview::backdrop { background: rgba(20,18,14,.7); }
+      dialog.shotview img { max-width: 90vw; max-height: 85vh; border-radius: 10px; display: block; }
+      .shot-pick { margin-top: 4px; }
+      .shot-pick .dropzone { font-size: 12px; color: var(--ink-soft); border: 1px dashed var(--line); border-radius: 6px; padding: 8px 10px; text-align: center; }
+      .shot-pick .dropzone.over { background: var(--code-bg); border-color: var(--accent); color: var(--accent); }
+      .shot-pick .preview { margin-top: 6px; }
+      .shot-pick .preview img { max-height: 100px; border-radius: 4px; border: 1px solid var(--line); }
       .card .desc {
         font-size: 13px;
         color: var(--ink-soft);
@@ -147,16 +181,24 @@
       }
       dialog textarea { min-height: 80px; resize: vertical; }
       dialog .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
-      /* Hide own header when embedded inside ultramarine.html */
-      html.embedded > body > header { display: none; }
     </style>
   </head>
   <body>
     <script>if (window.top !== window.self) document.documentElement.classList.add("embedded");</script>
-    <header>
-      <h1>Ideas board</h1>
-      <p>Drag cards between columns. State persists to this device only. Seeded from <code>docs/ideas.md</code>.</p>
+    <header class="tabnav">
+      <a href="ideas-board.html" class="brand">Apps for Artists <span class="dim">· PM</span></a>
+      <nav class="tabs">
+        <a href="ideas-board.html" class="tab active">Backlog</a>
+        <a href="pm.html#releases" class="tab">Releases</a>
+        <a href="feature-flags.html" class="tab">Feature Flags</a>
+        <a href="pm.html#status" class="tab">Status &amp; Worktrees</a>
+      </nav>
+      <span class="ver">ideas board</span>
     </header>
+    <div class="pagehead">
+      <h1>Backlog</h1>
+      <p>Bugs, features, ideas — one board. Drag cards between columns. ⚡ Grab routes a card to the right worktree + branch and copies a Claude instruction. Persists to this device; seeded from <code>docs/ideas.md</code>.</p>
+    </div>
     <div class="actions">
       <button class="primary" onclick="openAddDialog()">+ Add card</button>
       <button onclick="exportJSON()">Export JSON</button>
@@ -193,8 +235,27 @@
         <option value="🔵">🔵 deprioritize</option>
         <option value="🔴">🔴 cut / rethink</option>
       </select>
+      <label for="f-area">Area (routes the Grab button)</label>
+      <select id="f-area">
+        <option value="">(unset)</option>
+        <option>color-match-game</option>
+        <option>color-engine</option>
+        <option>fluid-engine</option>
+        <option>shell-mobile</option>
+        <option>photo-paint-game</option>
+        <option>game-progression-goal</option>
+        <option>design</option>
+        <option>planning</option>
+        <option>release-eng</option>
+      </select>
       <label for="f-branch">Branch (optional)</label>
       <input id="f-branch" type="text" placeholder="feat/example-slug" />
+      <label>Screenshot (optional — paste ⌘V, drop, or pick)</label>
+      <div class="shot-pick">
+        <div class="dropzone" id="f-drop">Drop an image here, paste ⌘V, or <a href="#" onclick="document.getElementById('f-file').click();return false;">pick a file</a></div>
+        <input type="file" id="f-file" accept="image/*" style="display:none" />
+        <div class="preview" id="f-preview"></div>
+      </div>
       <label for="f-desc">Notes (optional)</label>
       <textarea id="f-desc" placeholder="Context, links, anything"></textarea>
       <div class="dialog-actions">
@@ -214,25 +275,39 @@
 
       // Seed from docs/ideas.md — actual ideas with their scores
       const SEED = [
-        { id: "i01", col: "next", type: "feat", score: "🟢", title: "Color Tuner (start with Ultramarine + White, scale up)", branch: "", desc: "Strongest idea on the board. Tuner metaphor teaches you to SEE color the way a guitar tuner teaches you to HEAR pitch. Duolingo-style skill tree from 1 → 4 pigments." },
-        { id: "i02", col: "next", type: "feat", score: "🟢", title: "Brightness Meter — value-only on-ramp", branch: "", desc: "Prerequisite to the Tuner. Single-axis (value/L*) is cheaper than multi-axis — same engine, simpler HUD." },
-        { id: "i03", col: "next", type: "feat", score: "🟢", title: "Chroma Meter — saturation-only instrument", branch: "", desc: "Build after Brightness Meter + Hue Tuner. Single-axis instrument for chroma." },
-        { id: "i04", col: "backlog", type: "feat", score: "🟡", title: "Warmth/Coolness Tuner", branch: "", desc: "Needs continuous-temperature engine work (currently discrete bias only). Flag the engine work now even if building later." },
-        { id: "i05", col: "next", type: "feat", score: "🟢", title: "Progression / mode tree — build to harder challenges", branch: "", desc: "Build as a layer over modes, not a mode itself. Goal-tracked in worktrees/game-progression-goal." },
-        { id: "i06", col: "next", type: "feat", score: "🟢", title: "Constraint hard mode — mix without black", branch: "", desc: "Top tier of the learning spine. Gated behind noBlackMode flag." },
-        { id: "i07", col: "wip", type: "feat", score: "🟢", title: "Photo Match — game mode in parallel development", branch: "fix/photo-paint-image-picker-17-port", desc: "Live behind photoMatch flag (currently true). Shipping in journey-rn-port goal." },
-        { id: "i08", col: "backlog", type: "feat", score: "🟡", title: "Personalized Studio — plants, tea, brushes in water", branch: "", desc: "Behind personalizedStudio flag. v1 ships clean My Studio; cozy variant when items are designed. Loose-IAP / Studio Pass candidate." },
-        { id: "i09", col: "backlog", type: "feat", score: "🟡", title: "Multi-color palette mix — 3 colors in same target space", branch: "", desc: "Strong as a variant, weak as a mode." },
-        { id: "i10", col: "parked", type: "feat", score: "🔵", title: "Flashcards — warm/cool, dark/light, compare two colors", branch: "", desc: "Down-ranked 2026-05-20 — cut from current roadmap. Parked here, not build-next." },
-        { id: "i11", col: "parked", type: "feat", score: "🔵", title: "'War' card game — warmer color wins", branch: "", desc: "Keep but deprioritize." },
-        { id: "i12", col: "next", type: "feat", score: "🟢", title: "Paint Chip card stack — pull, mix, recipe, dollop", branch: "", desc: "Build after tuner." },
-        { id: "i13", col: "backlog", type: "feat", score: "🟡", title: "Photo → engine → color blocks + top 5–8 colors", branch: "", desc: "Premium feature, not v1. Overlaps Photo Match mode." },
-        { id: "i14", col: "backlog", type: "feat", score: "🟡", title: "Hue of the Day — Wordle for color (Daily Hue)", branch: "", desc: "Canonical 5-minute / share-a-score / viral-moment framing. Ships once core teaching loop + design system are locked. Outside current progression exploration." },
-        { id: "i15", col: "backlog", type: "feat", score: "", title: "Recipe Memory — mix from memory, then check", branch: "", desc: "Mix-from-memory game variant. Unscored." },
-        { id: "i16", col: "backlog", type: "feat", score: "", title: "Color Surgery — fix the muddy mix", branch: "", desc: "User repairs a degraded target mix." },
-        { id: "i17", col: "backlog", type: "feat", score: "", title: "Glaze Stack — layered transparent painting", branch: "", desc: "Layered transparent paint variant." },
-        { id: "i18", col: "backlog", type: "feat", score: "", title: "Palette Curator — build a 5-color set for a target image", branch: "", desc: "Build a palette from limited choices to match a target image." },
+        { id: "i01", col: "next", type: "feat", score: "🟢", title: "Color Tuner (start with Ultramarine + White, scale up)", area: "color-match-game", branch: "", desc: "Strongest idea on the board. Tuner metaphor teaches you to SEE color the way a guitar tuner teaches you to HEAR pitch. Duolingo-style skill tree from 1 → 4 pigments." },
+        { id: "i02", col: "next", type: "feat", score: "🟢", title: "Brightness Meter — value-only on-ramp", area: "color-match-game", branch: "", desc: "Prerequisite to the Tuner. Single-axis (value/L*) is cheaper than multi-axis — same engine, simpler HUD." },
+        { id: "i03", col: "next", type: "feat", score: "🟢", title: "Chroma Meter — saturation-only instrument", area: "color-match-game", branch: "", desc: "Build after Brightness Meter + Hue Tuner. Single-axis instrument for chroma." },
+        { id: "i04", col: "backlog", type: "feat", score: "🟡", title: "Warmth/Coolness Tuner", area: "color-engine", branch: "", desc: "Needs continuous-temperature engine work (currently discrete bias only). Flag the engine work now even if building later." },
+        { id: "i05", col: "next", type: "feat", score: "🟢", title: "Progression / mode tree — build to harder challenges", area: "game-progression-goal", branch: "", desc: "Build as a layer over modes, not a mode itself. Goal-tracked in worktrees/game-progression-goal." },
+        { id: "i06", col: "next", type: "feat", score: "🟢", title: "Constraint hard mode — mix without black", area: "color-match-game", branch: "", desc: "Top tier of the learning spine. Gated behind noBlackMode flag." },
+        { id: "i07", col: "wip", type: "feat", score: "🟢", title: "Photo Match — game mode in parallel development", area: "photo-paint-game", branch: "fix/photo-paint-image-picker-17-port", desc: "Live behind photoMatch flag (currently true). Shipping in journey-rn-port goal." },
+        { id: "i08", col: "backlog", type: "feat", score: "🟡", title: "Personalized Studio — plants, tea, brushes in water", area: "shell-mobile", branch: "", desc: "Behind personalizedStudio flag. v1 ships clean My Studio; cozy variant when items are designed. Loose-IAP / Studio Pass candidate." },
+        { id: "i09", col: "backlog", type: "feat", score: "🟡", title: "Multi-color palette mix — 3 colors in same target space", area: "color-engine", branch: "", desc: "Strong as a variant, weak as a mode." },
+        { id: "i10", col: "parked", type: "feat", score: "🔵", title: "Flashcards — warm/cool, dark/light, compare two colors", area: "color-match-game", branch: "", desc: "Down-ranked 2026-05-20 — cut from current roadmap. Parked here, not build-next." },
+        { id: "i11", col: "parked", type: "feat", score: "🔵", title: "'War' card game — warmer color wins", area: "color-match-game", branch: "", desc: "Keep but deprioritize." },
+        { id: "i12", col: "next", type: "feat", score: "🟢", title: "Paint Chip card stack — pull, mix, recipe, dollop", area: "color-match-game", branch: "", desc: "Build after tuner." },
+        { id: "i13", col: "backlog", type: "feat", score: "🟡", title: "Photo → engine → color blocks + top 5–8 colors", area: "photo-paint-game", branch: "", desc: "Premium feature, not v1. Overlaps Photo Match mode." },
+        { id: "i14", col: "backlog", type: "feat", score: "🟡", title: "Hue of the Day — Wordle for color (Daily Hue)", area: "color-match-game", branch: "", desc: "Canonical 5-minute / share-a-score / viral-moment framing. Ships once core teaching loop + design system are locked. Outside current progression exploration." },
+        { id: "i15", col: "backlog", type: "feat", score: "", title: "Recipe Memory — mix from memory, then check", area: "color-match-game", branch: "", desc: "Mix-from-memory game variant. Unscored." },
+        { id: "i16", col: "backlog", type: "feat", score: "", title: "Color Surgery — fix the muddy mix", area: "color-match-game", branch: "", desc: "User repairs a degraded target mix." },
+        { id: "i17", col: "backlog", type: "feat", score: "", title: "Glaze Stack — layered transparent painting", area: "fluid-engine", branch: "", desc: "Layered transparent paint variant." },
+        { id: "i18", col: "backlog", type: "feat", score: "", title: "Palette Curator — build a 5-color set for a target image", area: "color-match-game", branch: "", desc: "Build a palette from limited choices to match a target image." },
       ];
+
+      // area → recommended worktree + a one-line routing note for the Grab button.
+      const AREA_ROUTING = {
+        "color-match-game":      { wt: "worktrees/color-match-game", hint: "modes/color-match/" },
+        "color-engine":          { wt: "worktrees/color-engine",     hint: "color math — invoke the pigment-engine subagent" },
+        "fluid-engine":          { wt: "worktrees/fluid-engine",     hint: "packages/fluid-engine/" },
+        "shell-mobile":          { wt: "worktrees/shell-mobile",     hint: "apps/mobile + packages/game-shell" },
+        "photo-paint-game":      { wt: "worktrees/photo-paint-game", hint: "modes/photo-paint/" },
+        "game-progression-goal": { wt: "worktrees/game-progression-goal", hint: "experiment/* goal worktree" },
+        "design":                { wt: "worktrees/design",           hint: "docs/design/ — ships as a cross-area PR" },
+        "planning":              { wt: "worktrees/planning",         hint: "CLAUDE.md, CONTEXT.md, docs/adr, docs/dashboard" },
+        "release-eng":           { wt: "worktrees/release-eng",      hint: "scripts/, .github/workflows/" },
+      };
+      function slugify(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "item"; }
 
       const LS_KEY = "afa.ideasBoard.v1";
       let state = load();
@@ -299,10 +374,17 @@
         el.dataset.id = card.id;
         el.innerHTML = `
           <div class="title">${escape(card.title)}</div>
+          ${card.shot ? `<img class="shot" src="${card.shot}" alt="screenshot" onclick="viewShot('${card.id}', event)">` : ""}
           <div class="meta">
             <span class="chip ${card.type}">${card.type}</span>
             ${card.score ? `<span class="chip score">${card.score}</span>` : ""}
+            ${card.area ? `<span class="chip area">${escape(card.area)}</span>` : ""}
             ${card.branch ? `<span class="chip branch">${escape(card.branch)}</span>` : ""}
+          </div>
+          <div class="quick">
+            <button class="grab" onclick="grab('${card.id}', event)" title="Recommend the worktree + branch and copy a Claude instruction">⚡ Grab</button>
+            <button onclick="quickAttach('${card.id}', event)" title="Attach a screenshot (or paste ⌘V while hovering this card)">📎</button>
+            ${card.shot ? `<button onclick="saveShot('${card.id}', event)" title="Download screenshot">⬇︎</button>` : ""}
           </div>
           <div class="desc">${escape(card.desc || "")}</div>
           <div class="actions-row">
@@ -310,11 +392,80 @@
             <button onclick="deleteCard('${card.id}', event)">delete</button>
           </div>
         `;
-        el.addEventListener("click", () => el.classList.toggle("open"));
+        el.addEventListener("click", (e) => { if (e.target.closest("button, .shot")) return; el.classList.toggle("open"); });
         el.addEventListener("dragstart", onDragStart);
         el.addEventListener("dragend", onDragEnd);
+        el.addEventListener("mouseenter", () => (pasteTarget = card.id));
+        el.addEventListener("mouseleave", () => { if (pasteTarget === card.id) pasteTarget = null; });
         return el;
       }
+
+      // ── screenshots ──
+      let pasteTarget = null;
+      function downscale(file, cb) {
+        const img = new Image();
+        img.onload = () => {
+          const max = 900, scale = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement("canvas");
+          c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          cb(c.toDataURL("image/jpeg", 0.72));
+        };
+        img.src = URL.createObjectURL(file);
+      }
+      function setShot(id, url) { const c = state.find((x) => x.id === id); if (c) { c.shot = url; save(); render(); } }
+      function quickAttach(id, e) {
+        e?.stopPropagation();
+        const inp = document.createElement("input");
+        inp.type = "file"; inp.accept = "image/*";
+        inp.onchange = () => { if (inp.files[0]) downscale(inp.files[0], (url) => setShot(id, url)); };
+        inp.click();
+      }
+      function viewShot(id, e) {
+        e?.stopPropagation();
+        const c = state.find((x) => x.id === id); if (!c || !c.shot) return;
+        let dlg = document.getElementById("shotview");
+        if (!dlg) { dlg = document.createElement("dialog"); dlg.id = "shotview"; dlg.className = "shotview"; dlg.onclick = () => dlg.close(); document.body.appendChild(dlg); }
+        dlg.innerHTML = `<img src="${c.shot}" alt="screenshot">`;
+        dlg.showModal();
+      }
+      function saveShot(id, e) {
+        e?.stopPropagation();
+        const c = state.find((x) => x.id === id); if (!c || !c.shot) return;
+        const a = document.createElement("a");
+        a.href = c.shot; a.download = slugify(c.title) + ".jpg"; a.click();
+      }
+
+      // ── grab: recommend worktree + branch, copy a Claude instruction ──
+      function grab(id, e) {
+        e?.stopPropagation();
+        const c = state.find((x) => x.id === id); if (!c) return;
+        const route = AREA_ROUTING[c.area] || { wt: "worktrees/<area>", hint: "pick the area worktree that owns these files" };
+        const prefix = c.type === "bug" ? "fix" : c.type === "feat" ? "feat" : c.type === "engine" ? "fix" : "chore";
+        const branch = c.branch && c.branch.includes("/") ? c.branch : `${prefix}/${slugify(c.title)}`;
+        const engineNote = c.area === "color-engine" ? "\n  (engine math? also append a row to docs/testing/engine-bugs.md)" : "";
+        const shotNote = c.shot ? "\n  A screenshot is attached on this card — click ⬇︎ on the card to save it, then point me at the file." : "";
+        const descNote = c.desc ? `\n  Notes: ${c.desc.replace(/\n/g, " ")}` : "";
+        const cmd =
+`Start work on this ${c.type} from the ideas board.
+  Item: ${c.title}
+  Area: ${c.area || "(unset — tell me which area owns it)"}
+  Worktree: ${route.wt}   (${route.hint})
+  Branch: ${branch}${descNote}
+Set it up: cd ${route.wt} && git fetch origin main && git checkout --detach origin/main && git switch -c ${branch}${engineNote}${shotNote}`;
+        navigator.clipboard.writeText(cmd).then(
+          () => alert(`Grabbed.\n\nWorktree: ${route.wt}\nBranch:   ${branch}\n\nInstruction copied — paste it to Claude.`),
+          () => prompt("Copy this and paste it to Claude:", cmd)
+        );
+      }
+      document.addEventListener("paste", (e) => {
+        if (!pasteTarget) return;
+        const dlgOpen = document.getElementById("addDialog")?.open;
+        if (dlgOpen) return; // dialog has its own handler
+        const cdItems = e.clipboardData ? Array.from(e.clipboardData.items) : [];
+        const item = cdItems.find((i) => i.type.startsWith("image/"));
+        if (item) { e.preventDefault(); downscale(item.getAsFile(), (url) => setShot(pasteTarget, url)); }
+      });
 
       function escape(s) {
         return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -351,6 +502,11 @@
       }
 
       let editingId = null;
+      let dlgShot = null;
+      function setDlgPreview(url) {
+        dlgShot = url;
+        document.getElementById("f-preview").innerHTML = url ? `<img src="${url}" alt="screenshot">` : "";
+      }
       function openAddDialog() {
         editingId = null;
         document.getElementById("dialogTitle").textContent = "Add card";
@@ -358,7 +514,10 @@
         document.getElementById("f-type").value = "idea";
         document.getElementById("f-col").value = "backlog";
         document.getElementById("f-score").value = "";
+        document.getElementById("f-area").value = "";
+        setDlgPreview(null);
         document.getElementById("addDialog").showModal();
+        setTimeout(() => document.getElementById("f-title").focus(), 0);
       }
       function editCard(id, e) {
         e?.stopPropagation();
@@ -370,27 +529,29 @@
         document.getElementById("f-type").value = c.type;
         document.getElementById("f-col").value = c.col;
         document.getElementById("f-score").value = c.score || "";
+        document.getElementById("f-area").value = c.area || "";
         document.getElementById("f-branch").value = c.branch || "";
         document.getElementById("f-desc").value = c.desc || "";
+        setDlgPreview(c.shot || null);
         document.getElementById("addDialog").showModal();
       }
       function closeAddDialog() {
         document.getElementById("addDialog").close();
       }
       function saveCard() {
+        const existing = editingId ? state.find((x) => x.id === editingId) : null;
         const card = {
           id: editingId || "u" + Date.now().toString(36),
           title: document.getElementById("f-title").value.trim(),
           type: document.getElementById("f-type").value,
           col: document.getElementById("f-col").value,
           score: document.getElementById("f-score").value,
+          area: document.getElementById("f-area").value,
           branch: document.getElementById("f-branch").value.trim(),
           desc: document.getElementById("f-desc").value.trim(),
+          shot: dlgShot !== null ? dlgShot : (existing ? existing.shot : null),
         };
-        if (!card.title) {
-          alert("Title is required.");
-          return;
-        }
+        if (!card.title) { alert("Title is required."); return; }
         if (editingId) {
           const i = state.findIndex((x) => x.id === editingId);
           state[i] = card;
@@ -409,6 +570,29 @@
         render();
       }
 
+      // wire dialog screenshot inputs
+      function bindDialog() {
+        const dz = document.getElementById("f-drop");
+        const fi = document.getElementById("f-file");
+        fi.onchange = () => { if (fi.files[0]) downscale(fi.files[0], setDlgPreview); };
+        dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("over"); });
+        dz.addEventListener("dragleave", () => dz.classList.remove("over"));
+        dz.addEventListener("drop", (e) => {
+          e.preventDefault(); dz.classList.remove("over");
+          const f = e.dataTransfer.files[0]; if (f && f.type.startsWith("image/")) downscale(f, setDlgPreview);
+        });
+        // paste inside open dialog → goes to preview
+        document.getElementById("addDialog").addEventListener("paste", (e) => {
+          const cdItems = e.clipboardData ? Array.from(e.clipboardData.items) : [];
+          const item = cdItems.find((i) => i.type.startsWith("image/"));
+          if (item) { e.preventDefault(); downscale(item.getAsFile(), setDlgPreview); }
+        });
+        document.getElementById("f-title").addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveCard(); }
+        });
+      }
+
+      bindDialog();
       render();
     </script>
   </body>

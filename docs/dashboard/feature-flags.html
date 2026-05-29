@@ -23,7 +23,27 @@
         background: var(--paper);
         color: var(--ink);
       }
-      .wrap { max-width: 980px; margin: 0 auto; padding: 48px 32px 80px; }
+      /* ───────── shared tab nav (mirrored in pm.html, ideas-board.html) ───────── */
+      .tabnav {
+        background: white; border-bottom: 1px solid var(--line);
+        padding: 14px 32px;
+        display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
+      }
+      .tabnav .brand { font-weight: 700; font-size: 14px; color: var(--ink); text-decoration: none; white-space: nowrap; }
+      .tabnav .brand .dim { color: #555; font-weight: 500; }
+      .tabnav .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+      .tabnav .tab {
+        font-size: 14px; font-weight: 600;
+        color: #555; text-decoration: none;
+        padding: 8px 14px; border-radius: 6px;
+        transition: background 120ms, color 120ms;
+      }
+      .tabnav .tab:hover { background: var(--code-bg); color: var(--ink); }
+      .tabnav .tab.active { background: var(--accent); color: white; }
+      .tabnav .ver { margin-left: auto; font-size: 12px; color: #555; white-space: nowrap; }
+      /* hide the page's own nav when embedded inside ultramarine.html */
+      html.embedded .tabnav { display: none; }
+      .wrap { max-width: 980px; margin: 0 auto; padding: 32px 32px 80px; }
       h1 { font-size: 28px; margin: 0 0 8px; }
       .sub { color: var(--ink-soft); margin: 0 0 12px; }
       .meta { color: var(--ink-soft); font-size: 14px; margin-bottom: 32px; }
@@ -121,15 +141,31 @@
         color: var(--ink-soft);
       }
       .source code { background: var(--code-bg); padding: 1px 6px; border-radius: 3px; }
-      /* Hide own page title when embedded inside ultramarine.html (the dashboard tab labels it) */
-      html.embedded .wrap > h1,
-      html.embedded .wrap > .sub,
-      html.embedded .wrap > .meta { display: none; }
-      html.embedded .wrap { padding-top: 24px; }
+      .promote { margin-top: 28px; padding: 18px 20px; background: white; border: 1px solid var(--line); border-radius: 10px; }
+      .promote h2 { font-size: 17px; margin: 0 0 4px; }
+      .promote .lede { color: var(--ink-soft); font-size: 14px; margin: 0 0 12px; }
+      .promote .diff { font-size: 13px; color: var(--ink-soft); margin: 0 0 10px; min-height: 18px; }
+      .promote .diff b { font-family: "SF Mono", ui-monospace, Menlo, monospace; color: var(--ink); }
+      .promote button.primary { background: var(--accent); color: white; border-color: var(--accent); }
+      .promote button.primary:hover { background: #2a456a; }
+      .promote button.primary[disabled] { opacity: .45; cursor: not-allowed; }
+      .promote pre { background: var(--code-bg); padding: 12px 14px; border-radius: 6px; overflow-x: auto; font: 13px/1.5 "SF Mono", ui-monospace, Menlo, monospace; margin: 10px 0; }
+      .promote .row2 { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+      .promote .ok { background: #eef4ea; border-left: 3px solid var(--on); padding: 10px 14px; border-radius: 4px; font-size: 13px; margin: 10px 0; color: var(--ink); }
     </style>
   </head>
   <body>
     <script>if (window.top !== window.self) document.documentElement.classList.add("embedded");</script>
+    <header class="tabnav">
+      <a href="ideas-board.html" class="brand">Apps for Artists <span class="dim">· PM</span></a>
+      <nav class="tabs">
+        <a href="ideas-board.html" class="tab">Backlog</a>
+        <a href="pm.html#releases" class="tab">Releases</a>
+        <a href="feature-flags.html" class="tab active">Feature Flags</a>
+        <a href="pm.html#status" class="tab">Status &amp; Worktrees</a>
+      </nav>
+      <span class="ver">flags page</span>
+    </header>
     <div class="wrap">
       <h1>Feature flags</h1>
       <p class="sub">Live toggle preview. Changes here persist to <code>localStorage</code> on this device — they do <b>not</b> change the actual app.</p>
@@ -144,6 +180,17 @@
       </div>
 
       <div class="grid" id="grid"></div>
+
+      <div class="promote">
+        <h2>Promote these toggles to the real <code>DEFAULT_FLAGS</code></h2>
+        <p class="lede">Your overrides above are device-only. When you've A/B'd a combination you actually want shipped, promote it: this generates the exact <code>DEFAULT_FLAGS</code> block and a Claude instruction that opens a <code>chore/flags-…</code> PR. A default flip ships to <b>everyone</b>, so it always goes through a PR.</p>
+        <p class="diff" id="promote-diff">No overrides — nothing to promote yet.</p>
+        <div class="row2">
+          <button class="primary" id="promote-btn" onclick="generatePromotion()" disabled>Generate code + Claude instruction</button>
+          <button onclick="resetAll()">Clear overrides</button>
+        </div>
+        <div id="promote-out"></div>
+      </div>
 
       <div class="source">
         <b>How to flip a flag for real:</b>
@@ -249,7 +296,63 @@
         render();
       }
 
+      function refreshPromote() {
+        const overrides = readOverrides();
+        const changes = FLAGS.filter((f) => f.key in overrides && overrides[f.key] !== f.default);
+        const diff = document.getElementById("promote-diff");
+        const btn = document.getElementById("promote-btn");
+        if (!diff || !btn) return;
+        if (!changes.length) {
+          diff.innerHTML = "No overrides — nothing to promote yet.";
+          btn.disabled = true;
+        } else {
+          diff.innerHTML = "Will flip: " + changes.map((f) => `<b>${f.key}</b>: ${f.default} → ${overrides[f.key]}`).join(" · ");
+          btn.disabled = false;
+        }
+      }
+      function generatePromotion() {
+        const overrides = readOverrides();
+        const lines = FLAGS.map((f) => {
+          const v = f.key in overrides ? overrides[f.key] : f.default;
+          return `  ${f.key}: ${v},`;
+        }).join("\n");
+        const code = `export const DEFAULT_FLAGS: FeatureFlags = {\n${lines}\n};`;
+        const changes = FLAGS.filter((f) => f.key in overrides && overrides[f.key] !== f.default);
+        const slug = changes.map((c) => c.key).join("-").slice(0, 40) || "update";
+        const branch = `chore/flags-${slug}`;
+        const claude =
+`Promote these feature-flag defaults to ship to everyone.
+  Repo path: packages/game-shell/src/featureFlags.ts
+  Worktree: worktrees/shell-mobile   (apps/mobile + packages/game-shell)
+  Branch: ${branch}
+  Changes: ${changes.map((c) => `${c.key}: ${c.default} → ${overrides[c.key]}`).join(", ")}
+Set it up: cd worktrees/shell-mobile && git fetch origin main && git checkout --detach origin/main && git switch -c ${branch}
+Then update DEFAULT_FLAGS to exactly:
+
+${code}
+
+Run pnpm verify, commit as "chore(flags): ${changes.map((c) => c.key).join(", ")} default ${changes.length === 1 ? (changes[0].default ? "off" : "on") : "flip"}", push, open a PR. A default flip ships to everyone — call out the rollout in the PR description.`;
+        const out = document.getElementById("promote-out");
+        out.innerHTML = `
+          <pre id="flag-code-block"></pre>
+          <p style="margin:8px 0 4px;font-size:13px;color:var(--ink-soft)">Claude instruction (opens a PR on a <code>chore/flags-…</code> branch in <code>worktrees/shell-mobile</code>):</p>
+          <pre id="claude-cmd-block"></pre>
+          <div class="row2">
+            <button onclick="copyText('flag-code-block', 'Code block copied — paste into featureFlags.ts')">Copy code</button>
+            <button class="primary" onclick="copyText('claude-cmd-block', 'Instruction copied — paste it to Claude')">Copy Claude instruction</button>
+          </div>
+          <div class="ok">Pasting the Claude instruction is the "for real" path: it creates the branch, updates the code, runs verify, and opens the PR. A default flip ships to <b>everyone</b>, hence the PR gate.</div>`;
+        // assign textContent so braces and quotes don't get HTML-interpreted
+        document.getElementById("flag-code-block").textContent = code;
+        document.getElementById("claude-cmd-block").textContent = claude;
+      }
+      function copyText(id, msg) {
+        const t = document.getElementById(id).textContent;
+        navigator.clipboard.writeText(t).then(() => alert(msg), () => prompt("Copy:", t));
+      }
+
       function render() {
+        refreshPromote();
         const overrides = readOverrides();
         const grid = document.getElementById("grid");
         grid.innerHTML = "";
