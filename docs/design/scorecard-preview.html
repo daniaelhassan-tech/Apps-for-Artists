@@ -1,0 +1,1005 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Score UI — preview</title>
+    <style>
+      :root {
+        --ink: #1a1a18;
+        --inkSoft: #4b4842;
+        --inkQuiet: #8a8479;
+        --paper: #faf7f2;
+        --paperWarm: #f1ece3;
+        --line: #d4cdb8;
+        --lineSoft: #e2dbc8;
+        --accent: #1e2d8f;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        font-family: -apple-system, BlinkMacSystemFont, 'Manrope', sans-serif;
+        color: var(--ink);
+        padding: 40px 24px 80px;
+      }
+      h1 {
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: var(--inkQuiet);
+        margin: 0 0 8px;
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--inkSoft);
+        margin: 0 0 32px;
+        font-style: italic;
+      }
+      .section {
+        max-width: 880px;
+        margin: 0 auto 56px;
+      }
+      h2 {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: var(--inkSoft);
+        margin: 0 0 14px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 28px;
+      }
+      .stage {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .stage-label {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: var(--inkQuiet);
+        margin-bottom: 12px;
+        text-align: center;
+      }
+
+      /* ─── MixFeedback (mid-mix) ────────────────────────────────── */
+      .mix-feedback {
+        background: var(--paper);
+        border-radius: 4px;
+        border: 1px solid var(--line);
+        padding: 12px;
+        box-shadow:
+          0 1px 2px rgba(26, 26, 24, 0.06),
+          0 3px 6px rgba(26, 26, 24, 0.04);
+      }
+      .mf-head {
+        text-align: center;
+        position: relative;
+      }
+      .mf-score {
+        font-size: 44px;
+        font-weight: 800;
+        letter-spacing: -1px;
+        line-height: 48px;
+        color: var(--ink);
+      }
+      .mf-caption {
+        position: absolute;
+        right: 0;
+        top: 18px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: var(--inkQuiet);
+      }
+      .mf-bars {
+        margin-top: 4px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .bar-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .bar-label {
+        width: 56px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: var(--inkSoft);
+      }
+      .bar-track {
+        flex: 1;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--paperWarm);
+        overflow: hidden;
+      }
+      .bar-fill {
+        height: 100%;
+        background: var(--ink);
+        border-radius: 3px;
+      }
+      .bar-value {
+        width: 28px;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--ink);
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .mf-hint {
+        font-size: 13px;
+        font-style: italic;
+        color: var(--inkSoft);
+        text-align: center;
+        margin-top: 6px;
+      }
+
+      /* ─── Share artifact ─────────────────────────────────────────── */
+      .share {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 20px;
+        width: 360px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        box-shadow:
+          0 1px 2px rgba(26, 26, 24, 0.08),
+          0 8px 18px rgba(26, 26, 24, 0.06);
+      }
+      .share-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+      }
+      .share-brand {
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.3px;
+      }
+      .share-streak {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: var(--inkQuiet);
+      }
+      .share-score-block {
+        text-align: center;
+        padding: 8px 0;
+      }
+      .share-score-number {
+        font-size: 88px;
+        font-weight: 800;
+        letter-spacing: -2px;
+        line-height: 92px;
+      }
+      .share-score-caption {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.4px;
+        text-transform: uppercase;
+        color: var(--inkQuiet);
+        margin-top: 2px;
+      }
+      .share-card-row {
+        display: flex;
+        gap: 12px;
+      }
+      .swatch-card {
+        flex: 1;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .swatch-card .swatch {
+        width: 100%;
+        height: 80px;
+        border-radius: 2px;
+        border: 1px solid rgba(0, 0, 0, 0.08);
+      }
+      .swatch-name {
+        font-size: 15px;
+        font-weight: 700;
+        font-style: italic;
+        color: var(--ink);
+      }
+      .recipe-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .recipe-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .recipe-bullet {
+        width: 10px;
+        height: 10px;
+        border-radius: 5px;
+        border: 1px solid rgba(0, 0, 0, 0.15);
+      }
+      .recipe-text {
+        font-size: 13px;
+        color: var(--inkSoft);
+      }
+      .strip-label {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: var(--inkQuiet);
+        margin-bottom: 8px;
+      }
+      .strip {
+        display: flex;
+        gap: 8px;
+      }
+      .strip-slot {
+        flex: 1;
+        height: 36px;
+        border-radius: 4px;
+        border: 1px solid var(--line);
+      }
+      .strip-slot.best {
+        border: 2px solid var(--accent);
+      }
+      .share-footer {
+        font-size: 11px;
+        color: var(--inkQuiet);
+        text-align: center;
+        letter-spacing: 0.5px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Score UI — preview</h1>
+    <p class="hint">Two surfaces: MixFeedback (mid-mix, slim) and ShareArtifact (post-clear, shareable).</p>
+
+    <!-- ─── Colored bar variant (idea-only, side-by-side) ─────────── -->
+    <div class="section">
+      <h2>Colored bars — idea iteration</h2>
+      <p class="hint">Value: light → dark. Hue: full spectrum sweep. Temperature: blue → red. Mono is left, colored is right.</p>
+      <style>
+        .bar-fill.val-grad {
+          background: linear-gradient(to right, #f8f8f4, #1a1a18);
+        }
+        .bar-fill.hue-grad {
+          background: linear-gradient(
+            to right,
+            #e5311d 0%,
+            #f0a020 17%,
+            #f5d800 33%,
+            #1f9e4a 50%,
+            #1e2d8f 67%,
+            #6e3b8f 83%,
+            #e5311d 100%
+          );
+        }
+        .bar-fill.temp-grad {
+          background: linear-gradient(to right, #1e2d8f, #6e89c4, #c4b8a8, #e58c54, #c4321d);
+        }
+      </style>
+
+      <div class="grid">
+        <div class="stage">
+          <div class="stage-label">mono (current)</div>
+          <div class="mix-feedback">
+            <div class="mf-head">
+              <div class="mf-score">94</div>
+            </div>
+            <div class="mf-bars">
+              <div class="bar-row">
+                <div class="bar-label">value</div>
+                <div class="bar-track"><div class="bar-fill" style="width: 95%"></div></div>
+                <div class="bar-value">95</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">hue</div>
+                <div class="bar-track"><div class="bar-fill" style="width: 97%"></div></div>
+                <div class="bar-value">97</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">temp</div>
+                <div class="bar-track"><div class="bar-fill" style="width: 91%"></div></div>
+                <div class="bar-value">91</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage">
+          <div class="stage-label">colored (idea)</div>
+          <div class="mix-feedback">
+            <div class="mf-head">
+              <div class="mf-score">94</div>
+            </div>
+            <div class="mf-bars">
+              <div class="bar-row">
+                <div class="bar-label">value</div>
+                <div class="bar-track"><div class="bar-fill val-grad" style="width: 95%"></div></div>
+                <div class="bar-value">95</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">hue</div>
+                <div class="bar-track"><div class="bar-fill hue-grad" style="width: 97%"></div></div>
+                <div class="bar-value">97</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">temp</div>
+                <div class="bar-track"><div class="bar-fill temp-grad" style="width: 91%"></div></div>
+                <div class="bar-value">91</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage">
+          <div class="stage-label">colored, lower scores</div>
+          <div class="mix-feedback">
+            <div class="mf-head">
+              <div class="mf-score">62</div>
+            </div>
+            <div class="mf-bars">
+              <div class="bar-row">
+                <div class="bar-label">value</div>
+                <div class="bar-track"><div class="bar-fill val-grad" style="width: 70%"></div></div>
+                <div class="bar-value">70</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">hue</div>
+                <div class="bar-track"><div class="bar-fill hue-grad" style="width: 45%"></div></div>
+                <div class="bar-value">45</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">temp</div>
+                <div class="bar-track"><div class="bar-fill temp-grad" style="width: 28%"></div></div>
+                <div class="bar-value">28</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="hint" style="text-align: center; margin-top: 16px;">My take: the colored bars introduce a lot of visual noise for a benefit that doesn't translate well — the gradient at a low score just shows the LEFT end of the gradient, which is meaningful for value (whiter) but a bit arbitrary for hue/temp. Logging as an idea; mono stays the default.</p>
+    </div>
+
+    <!-- ───────────────────────────────────────── MixFeedback ─────── -->
+    <div class="section">
+      <h2>MixFeedback — sits below the canvas while mixing</h2>
+      <div class="grid">
+        <div class="stage">
+          <div class="stage-label">early — ΔE ≈ 14</div>
+          <div class="mix-feedback">
+            <div class="mf-head">
+              <div class="mf-score">39</div>
+              <div class="mf-caption">your best</div>
+            </div>
+            <div class="mf-bars">
+              <div class="bar-row">
+                <div class="bar-label">value</div>
+                <div class="bar-track"><div class="bar-fill" style="width: 76%"></div></div>
+                <div class="bar-value">76</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">hue</div>
+                <div class="bar-track"><div class="bar-fill" style="width: 18%"></div></div>
+                <div class="bar-value">18</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">temp</div>
+                <div class="bar-track"><div class="bar-fill" style="width: 24%"></div></div>
+                <div class="bar-value">24</div>
+              </div>
+            </div>
+            <div class="mf-hint">Cooler — your mix is reading warm.</div>
+          </div>
+        </div>
+
+        <div class="stage">
+          <div class="stage-label">closer — ΔE ≈ 6</div>
+          <div class="mix-feedback">
+            <div class="mf-head">
+              <div class="mf-score">82</div>
+              <div class="mf-caption">your best</div>
+            </div>
+            <div class="mf-bars">
+              <div class="bar-row">
+                <div class="bar-label">value</div>
+                <div class="bar-track"><div class="bar-fill" style="width: 73%"></div></div>
+                <div class="bar-value">73</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">hue</div>
+                <div class="bar-track"><div class="bar-fill" style="width: 92%"></div></div>
+                <div class="bar-value">92</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">temp</div>
+                <div class="bar-track"><div class="bar-fill" style="width: 78%"></div></div>
+                <div class="bar-value">78</div>
+              </div>
+            </div>
+            <div class="mf-hint">Darken a touch — almost there.</div>
+          </div>
+        </div>
+
+        <div class="stage">
+          <div class="stage-label">cleared — ΔE ≈ 2</div>
+          <div class="mix-feedback">
+            <div class="mf-head">
+              <div class="mf-score">94</div>
+              <div class="mf-caption">cleared</div>
+            </div>
+            <div class="mf-bars">
+              <div class="bar-row">
+                <div class="bar-label">value</div>
+                <div class="bar-track"><div class="bar-fill" style="width: 95%"></div></div>
+                <div class="bar-value">95</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">hue</div>
+                <div class="bar-track"><div class="bar-fill" style="width: 97%"></div></div>
+                <div class="bar-value">97</div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label">temp</div>
+                <div class="bar-track"><div class="bar-fill" style="width: 91%"></div></div>
+                <div class="bar-value">91</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ──────────────────────────────────── Cleared TodayCard ─────── -->
+    <div class="section">
+      <h2>Cleared TodayCard — four card-depth options (A → D)</h2>
+      <p class="hint">Each card shows the same data; the question is how much of the share artifact to mirror on Home. Top-right corner is INSIDE the card across all four.</p>
+
+      <style>
+        .home-card {
+          background: #fff;
+          border: 1px solid var(--line);
+          border-radius: 12px;
+          padding: 16px;
+          width: 320px;
+          margin: 0 auto;
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          box-shadow:
+            0 1px 2px rgba(26, 26, 24, 0.06),
+            0 4px 10px rgba(26, 26, 24, 0.04);
+          position: relative;
+        }
+        .home-card-tr {
+          position: absolute;
+          top: 12px;
+          right: 14px;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+        .retry-icon {
+          width: 28px;
+          height: 28px;
+          border-radius: 14px;
+          border: 1px solid var(--line);
+          background: var(--paper);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 15px;
+          color: var(--inkSoft);
+          cursor: pointer;
+        }
+        .streak-badge-corner {
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: 1px;
+          text-transform: uppercase;
+          color: var(--inkQuiet);
+        }
+        .home-caption {
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 1.2px;
+          text-transform: uppercase;
+          color: var(--inkQuiet);
+        }
+        .home-title {
+          font-size: 22px;
+          font-weight: 800;
+          letter-spacing: -0.5px;
+          color: var(--ink);
+          margin: 0;
+        }
+        .home-score {
+          font-size: 64px;
+          font-weight: 800;
+          letter-spacing: -1.5px;
+          line-height: 64px;
+          text-align: center;
+        }
+        .home-axis {
+          text-align: center;
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 1.2px;
+          text-transform: uppercase;
+          color: var(--inkQuiet);
+        }
+        .home-mini-cards {
+          display: flex;
+          gap: 8px;
+        }
+        .home-mini-card {
+          flex: 1;
+          background: var(--paper);
+          border: 1px solid var(--line);
+          border-radius: 4px;
+          padding: 6px;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+        .home-mini-swatch {
+          width: 100%;
+          height: 48px;
+          border-radius: 2px;
+          border: 1px solid rgba(0, 0, 0, 0.08);
+        }
+        .home-mini-name {
+          font-size: 11px;
+          font-style: italic;
+          font-weight: 700;
+          color: var(--ink);
+        }
+        .home-strip {
+          display: flex;
+          gap: 6px;
+        }
+        .home-strip-slot {
+          flex: 1;
+          height: 28px;
+          border-radius: 4px;
+          border: 1px solid var(--line);
+        }
+        .home-strip-slot.best {
+          border: 2px solid var(--accent);
+        }
+        .streak-smear-inside {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+        .streak-smear-track {
+          flex: 1;
+          height: 6px;
+          background: var(--paperWarm);
+          border-radius: 3px;
+          overflow: hidden;
+        }
+        .streak-smear-fill {
+          height: 100%;
+          background: var(--accent);
+          border-radius: 3px;
+        }
+        .streak-smear-label {
+          font-size: 11px;
+          font-weight: 700;
+          color: var(--inkSoft);
+          letter-spacing: 0.8px;
+        }
+        .home-share-btn {
+          background: var(--accent);
+          color: var(--paper);
+          font-size: 14px;
+          font-weight: 700;
+          text-align: center;
+          padding: 12px;
+          border-radius: 999px;
+          margin-top: 4px;
+        }
+        .variant-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+          gap: 28px;
+          margin-top: 14px;
+        }
+        .variant-cell {
+          display: flex;
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .variant-label {
+          font-size: 12px;
+          font-weight: 700;
+          letter-spacing: 1px;
+          text-transform: uppercase;
+          color: var(--inkSoft);
+          text-align: center;
+          margin-bottom: 12px;
+        }
+        .variant-note {
+          font-size: 12px;
+          color: var(--inkQuiet);
+          text-align: center;
+          margin-top: 10px;
+          font-style: italic;
+        }
+      </style>
+
+      <div class="variant-grid">
+        <!-- A: Full mini share artifact -->
+        <div class="variant-cell">
+          <div class="variant-label">A — full mini share</div>
+          <div class="home-card">
+            <div class="home-card-tr">
+              <span class="streak-badge-corner">1 day</span>
+              <div class="retry-icon">↺</div>
+            </div>
+            <div class="home-caption">cleared · 2026-05-29</div>
+            <div class="home-score">94</div>
+            <div class="home-axis">V 95 · H 97 · T 91</div>
+            <div class="home-mini-cards">
+              <div class="home-mini-card">
+                <div class="home-mini-swatch" style="background: #a8b2c8"></div>
+                <div class="home-mini-name">Sky</div>
+              </div>
+              <div class="home-mini-card">
+                <div class="home-mini-swatch" style="background: #abb3c7"></div>
+                <div class="home-mini-name">Sky</div>
+              </div>
+            </div>
+            <div class="home-strip">
+              <div class="home-strip-slot" style="background: #c4baa8"></div>
+              <div class="home-strip-slot" style="background: #b7c1d8"></div>
+              <div class="home-strip-slot" style="background: #a4afc4"></div>
+              <div class="home-strip-slot best" style="background: #abb3c7"></div>
+              <div class="home-strip-slot" style="background: #9aa3bd"></div>
+              <div class="home-strip-slot" style="background: #b5c1d6"></div>
+            </div>
+            <div class="home-share-btn">Share my Swatch</div>
+          </div>
+          <div class="variant-note">Tallest. Most coherent with what they're about to share.</div>
+        </div>
+
+        <!-- B: Score + axis tally + strip -->
+        <div class="variant-cell">
+          <div class="variant-label">B — score + tally + strip</div>
+          <div class="home-card">
+            <div class="home-card-tr">
+              <span class="streak-badge-corner">1 day</span>
+              <div class="retry-icon">↺</div>
+            </div>
+            <div class="home-caption">cleared · 2026-05-29</div>
+            <div class="home-score">94</div>
+            <div class="home-axis">V 95 · H 97 · T 91</div>
+            <div class="home-strip">
+              <div class="home-strip-slot" style="background: #c4baa8"></div>
+              <div class="home-strip-slot" style="background: #b7c1d8"></div>
+              <div class="home-strip-slot" style="background: #a4afc4"></div>
+              <div class="home-strip-slot best" style="background: #abb3c7"></div>
+              <div class="home-strip-slot" style="background: #9aa3bd"></div>
+              <div class="home-strip-slot" style="background: #b5c1d6"></div>
+            </div>
+            <div class="home-share-btn">Share my Swatch</div>
+          </div>
+          <div class="variant-note">Drops the two swatch cards. Score + tally still tell the story; the strip carries the journey.</div>
+        </div>
+
+        <!-- C: Score + strip only -->
+        <div class="variant-cell">
+          <div class="variant-label">C — score + strip</div>
+          <div class="home-card">
+            <div class="home-card-tr">
+              <span class="streak-badge-corner">1 day</span>
+              <div class="retry-icon">↺</div>
+            </div>
+            <div class="home-caption">cleared · 2026-05-29</div>
+            <div class="home-score">94</div>
+            <div class="home-strip">
+              <div class="home-strip-slot" style="background: #c4baa8"></div>
+              <div class="home-strip-slot" style="background: #b7c1d8"></div>
+              <div class="home-strip-slot" style="background: #a4afc4"></div>
+              <div class="home-strip-slot best" style="background: #abb3c7"></div>
+              <div class="home-strip-slot" style="background: #9aa3bd"></div>
+              <div class="home-strip-slot" style="background: #b5c1d6"></div>
+            </div>
+            <div class="home-share-btn">Share my Swatch</div>
+          </div>
+          <div class="variant-note">Cleanest. Single number, single strip. Tally lives only on the shareable.</div>
+        </div>
+
+        <!-- D: Title + score badge + strip -->
+        <div class="variant-cell">
+          <div class="variant-label">D — title + tucked score + strip</div>
+          <div class="home-card">
+            <div class="home-card-tr">
+              <span class="streak-badge-corner">1 day</span>
+              <div class="retry-icon">↺</div>
+            </div>
+            <div class="home-caption">cleared · 2026-05-29</div>
+            <div style="display: flex; align-items: baseline; gap: 12px;">
+              <h3 class="home-title" style="flex: 1;">Nicely mixed.</h3>
+              <div style="font-size: 42px; font-weight: 800; letter-spacing: -1.5px; color: var(--ink); line-height: 42px;">94</div>
+            </div>
+            <div class="home-strip">
+              <div class="home-strip-slot" style="background: #c4baa8"></div>
+              <div class="home-strip-slot" style="background: #b7c1d8"></div>
+              <div class="home-strip-slot" style="background: #a4afc4"></div>
+              <div class="home-strip-slot best" style="background: #abb3c7"></div>
+              <div class="home-strip-slot" style="background: #9aa3bd"></div>
+              <div class="home-strip-slot" style="background: #b5c1d6"></div>
+            </div>
+            <div class="home-share-btn">Share my Swatch</div>
+          </div>
+          <div class="variant-note">Keeps "Nicely mixed." headline; score sits beside it as a smaller badge. Most like today's UI but with the new number.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ────────────────── Refined D — the chosen direction ───────── -->
+    <div class="section">
+      <h2>Refined D — chosen direction (no top row, 94 over title, streak 2 inside)</h2>
+      <p class="hint">Removed: "cleared · 2026-05-29", "1 day" top-right. Score sits above "Nicely mixed." headline. Streak smear lives inside the card above the share button.</p>
+      <div class="variant-grid" style="grid-template-columns: 1fr;">
+        <div class="variant-cell" style="max-width: 340px; margin: 0 auto;">
+          <div class="home-card">
+            <div class="home-card-tr">
+              <div class="retry-icon">↺</div>
+            </div>
+            <div style="font-size: 56px; font-weight: 800; letter-spacing: -1.5px; line-height: 56px; color: var(--ink);">94</div>
+            <h3 class="home-title">Nicely mixed.</h3>
+            <div class="home-strip">
+              <div class="home-strip-slot" style="background: #c4baa8"></div>
+              <div class="home-strip-slot" style="background: #b7c1d8"></div>
+              <div class="home-strip-slot" style="background: #a4afc4"></div>
+              <div class="home-strip-slot best" style="background: #abb3c7"></div>
+              <div class="home-strip-slot" style="background: #9aa3bd"></div>
+              <div class="home-strip-slot" style="background: #b5c1d6"></div>
+            </div>
+            <div class="streak-smear-inside">
+              <div class="streak-smear-track">
+                <div class="streak-smear-fill" style="width: 3%"></div>
+              </div>
+              <div class="streak-smear-label">1 day streak</div>
+            </div>
+            <div class="home-share-btn">Share my Swatch</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ────────────────── Streak placement variants ───────────── -->
+    <div class="section">
+      <h2>Streak placement — three options on variant B</h2>
+      <p class="hint">Same card depth (B), three places for the streak. Pick the one that sits right.</p>
+      <div class="variant-grid">
+        <div class="variant-cell">
+          <div class="variant-label">1 — top-right badge (inside card)</div>
+          <div class="home-card">
+            <div class="home-card-tr">
+              <span class="streak-badge-corner">1 day</span>
+              <div class="retry-icon">↺</div>
+            </div>
+            <div class="home-caption">cleared · 2026-05-29</div>
+            <div class="home-score">94</div>
+            <div class="home-axis">V 95 · H 97 · T 91</div>
+            <div class="home-strip">
+              <div class="home-strip-slot" style="background: #c4baa8"></div>
+              <div class="home-strip-slot" style="background: #b7c1d8"></div>
+              <div class="home-strip-slot" style="background: #a4afc4"></div>
+              <div class="home-strip-slot best" style="background: #abb3c7"></div>
+              <div class="home-strip-slot" style="background: #9aa3bd"></div>
+              <div class="home-strip-slot" style="background: #b5c1d6"></div>
+            </div>
+            <div class="home-share-btn">Share my Swatch</div>
+          </div>
+          <div class="variant-note">Tiny streak chip next to ↺. Mirrors share artifact's header.</div>
+        </div>
+
+        <div class="variant-cell">
+          <div class="variant-label">2 — slim smear above share button</div>
+          <div class="home-card">
+            <div class="home-card-tr">
+              <div class="retry-icon">↺</div>
+            </div>
+            <div class="home-caption">cleared · 2026-05-29</div>
+            <div class="home-score">94</div>
+            <div class="home-axis">V 95 · H 97 · T 91</div>
+            <div class="home-strip">
+              <div class="home-strip-slot" style="background: #c4baa8"></div>
+              <div class="home-strip-slot" style="background: #b7c1d8"></div>
+              <div class="home-strip-slot" style="background: #a4afc4"></div>
+              <div class="home-strip-slot best" style="background: #abb3c7"></div>
+              <div class="home-strip-slot" style="background: #9aa3bd"></div>
+              <div class="home-strip-slot" style="background: #b5c1d6"></div>
+            </div>
+            <div class="streak-smear-inside">
+              <div class="streak-smear-track">
+                <div class="streak-smear-fill" style="width: 3%"></div>
+              </div>
+              <div class="streak-smear-label">1 day streak</div>
+            </div>
+            <div class="home-share-btn">Share my Swatch</div>
+          </div>
+          <div class="variant-note">Smear lives in the card. Smear above the card on Home goes away on cleared days.</div>
+        </div>
+
+        <div class="variant-cell">
+          <div class="variant-label">3 — outside (current)</div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
+            <div class="streak-smear-inside" style="width: 320px;">
+              <div class="streak-smear-track">
+                <div class="streak-smear-fill" style="width: 3%"></div>
+              </div>
+              <div class="streak-smear-label">1 day streak</div>
+            </div>
+            <div class="home-card">
+              <div class="home-card-tr">
+                <div class="retry-icon">↺</div>
+              </div>
+              <div class="home-caption">cleared · 2026-05-29</div>
+              <div class="home-score">94</div>
+              <div class="home-axis">V 95 · H 97 · T 91</div>
+              <div class="home-strip">
+                <div class="home-strip-slot" style="background: #c4baa8"></div>
+                <div class="home-strip-slot" style="background: #b7c1d8"></div>
+                <div class="home-strip-slot" style="background: #a4afc4"></div>
+                <div class="home-strip-slot best" style="background: #abb3c7"></div>
+                <div class="home-strip-slot" style="background: #9aa3bd"></div>
+                <div class="home-strip-slot" style="background: #b5c1d6"></div>
+              </div>
+              <div class="home-share-btn">Share my Swatch</div>
+            </div>
+          </div>
+          <div class="variant-note">No change to streak placement. Card stays focused on today's mix.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ──────────────────────── Copy variants ─────────────────── -->
+    <div class="section">
+      <h2>Share button copy — five options</h2>
+      <p class="hint">Same button styling, different words. Trying for: covers score + swatches + streak in one phrase, painterly not gamey.</p>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; max-width: 880px; margin: 0 auto;">
+        <div class="home-share-btn">Share my Swatch</div>
+        <div class="home-share-btn">Share my paint card</div>
+        <div class="home-share-btn">Share today's mix</div>
+        <div class="home-share-btn">Share my score</div>
+        <div class="home-share-btn">Share</div>
+      </div>
+      <p class="hint" style="text-align: center; margin-top: 18px;">"Share my Swatch" reads quirky-painterly. "Share my paint card" emphasizes the Pantone-card artifact. "Share today's mix" anchors it to the day. "Share my score" leans into pride. Plain "Share" trusts the preview to do the work.</p>
+    </div>
+
+    <!-- ──────────────── Share Artifact v2 — single target ──────────── -->
+    <div class="section">
+      <h2>Share Artifact v2 — single target swatch + strip + streak</h2>
+      <p class="hint">Per 2026-05-29: only the target swatch (drop the mix card), attempts strip, streak at the bottom. "Ultramarine" wordmark in the accent blue (#1E2D8F).</p>
+      <div class="share" style="gap: 18px;">
+        <div style="text-align: center;">
+          <div style="font-size: 22px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent);">Ultramarine</div>
+        </div>
+
+        <div class="share-score-block" style="padding: 4px 0;">
+          <div class="share-score-number">94</div>
+          <div class="share-score-caption">V 95 · H 97 · T 91</div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
+          <div style="width: 200px; height: 200px; background: #a8b2c8; border-radius: 4px; border: 1px solid rgba(0,0,0,0.08); box-shadow: 0 2px 6px rgba(26,26,24,0.1);"></div>
+          <div style="font-size: 17px; font-weight: 700; font-style: italic; color: var(--ink); margin-top: 8px;">Sky</div>
+          <div style="display: flex; gap: 12px; font-size: 12px; color: var(--inkSoft);">
+            <span>5× Titanium White</span>
+            <span>·</span>
+            <span>1× Phthalo Blue</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="strip-label">my swatches</div>
+          <div class="strip">
+            <div class="strip-slot" style="background: #c4baa8"></div>
+            <div class="strip-slot" style="background: #b7c1d8"></div>
+            <div class="strip-slot" style="background: #a4afc4"></div>
+            <div class="strip-slot best" style="background: #abb3c7"></div>
+            <div class="strip-slot" style="background: #9aa3bd"></div>
+            <div class="strip-slot" style="background: #b5c1d6"></div>
+          </div>
+        </div>
+
+        <div class="streak-smear-inside">
+          <div class="streak-smear-track">
+            <div class="streak-smear-fill" style="width: 47%"></div>
+          </div>
+          <div class="streak-smear-label">14 day streak</div>
+        </div>
+
+        <div class="share-footer">2026-05-29 · play.ultramarine</div>
+      </div>
+      <p class="hint" style="text-align: center; margin-top: 16px;">Wordmark in <span style="color: var(--accent); font-weight: 700;">ultramarine</span> — self-referential, ships today.</p>
+    </div>
+
+    <!-- ─────────────────── Share Artifact v1 — original ───────────── -->
+    <div class="section">
+      <h2>Share Artifact v1 — earlier two-card version (for comparison)</h2>
+      <div class="share">
+        <div class="share-header">
+          <div class="share-brand">Ultramarine</div>
+          <div class="share-streak">14 days</div>
+        </div>
+
+        <div class="share-score-block">
+          <div class="share-score-number">94</div>
+          <div class="share-score-caption">V 95 · H 97 · T 91</div>
+        </div>
+
+        <div class="share-card-row">
+          <div class="swatch-card">
+            <div class="swatch" style="background: #a8b2c8"></div>
+            <div class="swatch-name">Sky</div>
+            <div class="recipe-list">
+              <div class="recipe-row">
+                <div class="recipe-bullet" style="background: #f8f8f4"></div>
+                <div class="recipe-text">5× Titanium White</div>
+              </div>
+              <div class="recipe-row">
+                <div class="recipe-bullet" style="background: #0f1b45"></div>
+                <div class="recipe-text">1× Phthalo Blue</div>
+              </div>
+            </div>
+          </div>
+          <div class="swatch-card">
+            <div class="swatch" style="background: #abb3c7"></div>
+            <div class="swatch-name">Sky</div>
+            <div class="recipe-list">
+              <div class="recipe-row">
+                <div class="recipe-bullet" style="background: #f8f8f4"></div>
+                <div class="recipe-text">6× Titanium White</div>
+              </div>
+              <div class="recipe-row">
+                <div class="recipe-bullet" style="background: #0f1b45"></div>
+                <div class="recipe-text">1× Phthalo Blue</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="strip-label">my swatches</div>
+          <div class="strip">
+            <div class="strip-slot" style="background: #c4baa8"></div>
+            <div class="strip-slot" style="background: #b7c1d8"></div>
+            <div class="strip-slot" style="background: #a4afc4"></div>
+            <div class="strip-slot best" style="background: #abb3c7"></div>
+            <div class="strip-slot" style="background: var(--paperWarm)"></div>
+            <div class="strip-slot" style="background: var(--paperWarm)"></div>
+          </div>
+        </div>
+
+        <div class="share-footer">2026-05-29 · play.ultramarine</div>
+      </div>
+    </div>
+  </body>
+</html>

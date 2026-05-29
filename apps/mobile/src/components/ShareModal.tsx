@@ -23,7 +23,11 @@ interface ShareModalProps {
   onClose: () => void;
   dateLabel: string;
   streak: number;
-  target: { name: string; hex: string };
+  target: {
+    name: string;
+    hex: string;
+    recipe: ReadonlyArray<{ pigmentId: string; grams: number }>;
+  };
   cleared: ClearedDay;
 }
 
