@@ -362,13 +362,12 @@ export function ValueLesson({ onBack }: ValueLessonProps) {
         <View style={styles.scoreBar}>
           <View style={styles.scoreCardWrap}>
             <ScoreCard
-              score={liveBest.score}
-              deltaLabel="ΔL"
-              deltaValue={liveBest.deltaL}
               caption="your best"
+              targetName={round.targetName}
               mixHex={liveBest.hex}
               targetHex={round.targetHex}
               recipe={liveBest.recipe}
+              valueOnly
             />
           </View>
           <Pressable

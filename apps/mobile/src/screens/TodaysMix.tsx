@@ -182,12 +182,10 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
         // home button.
         <View style={styles.bestWrap} pointerEvents="none">
           <ScoreCard
-            score={Math.max(0, 100 - bestDeltaE * 3)}
-            deltaLabel="ΔE"
-            deltaValue={bestDeltaE}
-            caption={cleared ? 'cleared' : 'your best'}
             mixHex={bestHex}
             targetHex={target.hex}
+            targetName={target.name}
+            caption={cleared ? 'cleared' : 'your best'}
             recipe={bestRecipe}
             hint={cleared ? null : state.hint}
           />
@@ -268,7 +266,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: space.s4,
     right: space.s4,
-    bottom: space.s4,
+    // Sits ABOVE the color-match palette dock (3 rows × 44px swatches
+    // + 2 × 8px gaps + label + padding ≈ 180px). Earlier we floated it
+    // at `bottom: s4` so it visually covered the palette — even with
+    // pointerEvents="none", the swatches were occluded. Lift it clear.
+    bottom: 200,
   },
   homeBtn: {
     position: 'absolute',

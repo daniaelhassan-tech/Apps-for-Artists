@@ -12,7 +12,8 @@ export {
   xyzToLab,
   xyzToLinear,
 } from './conversions';
-export { deltaE2000, score, scoreFromDeltaE } from './scoring';
+export type { AxisScores } from './scoring';
+export { axisScores, deltaE2000, score, scoreFromDeltaE } from './scoring';
 export { NaiveRGBMixer } from './NaiveRGBMixer';
 export { SubtractiveMixer } from './SubtractiveMixer';
 export type {
