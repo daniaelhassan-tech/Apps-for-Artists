@@ -14,13 +14,14 @@
  *   │            │  (target)   │                   │
  *   │            └─────────────┘                   │
  *   │                Sky                           │ <- target name
- *   │   5× Titanium White · 1× Phthalo Blue        │ <- target recipe (inline)
+ *   │           ● 5× Titanium White                │ <- target recipe rows, centered,
+ *   │           ● 1× Phthalo Blue                  │    with pigment-masstone dot
  *   │                                              │
  *   │  my swatches  ▢ ▢ ▢ ▢ ▢ ▢                    │ <- 6 attempts
  *   │  ████████░░░░░░░░░ 14 day streak             │ <- streak smear (inside)
  *   │                                              │
- *   │  2026-05-29 · play.ultramarine               │
- *   └──────────────────────────────────────────────┘
+ *   │             2026-05-29                       │ <- footer is just the date;
+ *   └──────────────────────────────────────────────┘    "play.ultramarine" dropped 2026-05-29
  *
  * Designed at ~360px wide; scales up via view-shot to the final PNG.
  */
@@ -48,15 +49,22 @@ interface ShareArtifactProps {
   bestHex: string;
 }
 
-function recipeInline(recipe: ReadonlyArray<{ pigmentId: string; grams: number }>): string {
+interface ShareRecipePart {
+  name: string;
+  grams: number;
+  hex: string;
+}
+
+function recipeParts(
+  recipe: ReadonlyArray<{ pigmentId: string; grams: number }>,
+): ShareRecipePart[] {
   return recipe
     .map((part) => {
       const p = PIGMENTS.find((x) => x.id === part.pigmentId);
       if (p == null) return null;
-      return `${part.grams}× ${p.name}`;
+      return { name: p.name, grams: part.grams, hex: p.masstoneHex };
     })
-    .filter((s): s is string => s != null)
-    .join(' · ');
+    .filter((p): p is ShareRecipePart => p != null);
 }
 
 export const ShareArtifact = forwardRef<View, ShareArtifactProps>(function ShareArtifact(
@@ -67,7 +75,7 @@ export const ShareArtifact = forwardRef<View, ShareArtifactProps>(function Share
   const mixLab = hexToLab(bestHex);
   const overall = Math.round(scoreFromDeltaE(deltaE2000(targetLab, mixLab)));
   const axes = axisScores(targetLab, mixLab);
-  const recipeText = recipeInline(target.recipe);
+  const parts = recipeParts(target.recipe);
 
   return (
     <View ref={ref} collapsable={false} style={styles.card}>
@@ -85,7 +93,18 @@ export const ShareArtifact = forwardRef<View, ShareArtifactProps>(function Share
       <View style={styles.targetBlock}>
         <View style={[styles.targetSwatch, { backgroundColor: target.hex }]} />
         <Text style={styles.targetName}>{target.name}</Text>
-        {recipeText.length > 0 && <Text style={styles.targetRecipe}>{recipeText}</Text>}
+        {parts.length > 0 && (
+          <View style={styles.recipeList}>
+            {parts.map((part, i) => (
+              <View key={`${part.name}-${i}`} style={styles.recipeRow}>
+                <View style={[styles.recipeBullet, { backgroundColor: part.hex }]} />
+                <Text style={styles.recipeText}>
+                  {part.grams}× {part.name}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
       </View>
 
       <View style={styles.stripWrap}>
@@ -114,7 +133,7 @@ export const ShareArtifact = forwardRef<View, ShareArtifactProps>(function Share
         <StreakSmear streak={streak} height={8} />
       </View>
 
-      <Text style={styles.footer}>{dateLabel} · play.ultramarine</Text>
+      <Text style={styles.footer}>{dateLabel}</Text>
     </View>
   );
 });
@@ -179,6 +198,30 @@ const styles = StyleSheet.create({
     fontSize: type.bodyS,
     color: colors.inkSoft,
     textAlign: 'center',
+  },
+  // Recipe rendered as a centered vertical list — each ingredient gets
+  // its pigment-masstone dot beside it. Scales cleanly from 1 pigment
+  // to many; the inline single-line variant we tried first dropped the
+  // dots and lost the at-a-glance color cue.
+  recipeList: {
+    gap: 4,
+    alignItems: 'center',
+  },
+  recipeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s2,
+  },
+  recipeBullet: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.15)',
+  },
+  recipeText: {
+    fontSize: type.bodyS,
+    color: colors.inkSoft,
   },
   stripWrap: {
     gap: space.s2,

@@ -895,50 +895,130 @@
 
     <!-- ──────────────── Share Artifact v2 — single target ──────────── -->
     <div class="section">
-      <h2>Share Artifact v2 — single target swatch + strip + streak</h2>
-      <p class="hint">Per 2026-05-29: only the target swatch (drop the mix card), attempts strip, streak at the bottom. "Ultramarine" wordmark in the accent blue (#1E2D8F).</p>
-      <div class="share" style="gap: 18px;">
-        <div style="text-align: center;">
-          <div style="font-size: 22px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent);">Ultramarine</div>
-        </div>
-
-        <div class="share-score-block" style="padding: 4px 0;">
-          <div class="share-score-number">94</div>
-          <div class="share-score-caption">V 95 · H 97 · T 91</div>
-        </div>
-
-        <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
-          <div style="width: 200px; height: 200px; background: #a8b2c8; border-radius: 4px; border: 1px solid rgba(0,0,0,0.08); box-shadow: 0 2px 6px rgba(26,26,24,0.1);"></div>
-          <div style="font-size: 17px; font-weight: 700; font-style: italic; color: var(--ink); margin-top: 8px;">Sky</div>
-          <div style="display: flex; gap: 12px; font-size: 12px; color: var(--inkSoft);">
-            <span>5× Titanium White</span>
-            <span>·</span>
-            <span>1× Phthalo Blue</span>
+      <h2>Share Artifact v2 — colored recipe bullets, footer = date only</h2>
+      <p class="hint">Recipe rows now carry colored bullets (pigment masstone). Two examples: 2-pigment Sky and a 3-pigment Burnt Sienna so you can see how the list scales. "play.ultramarine" gone.</p>
+      <style>
+        .recipe-rows {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 4px;
+          margin-top: 8px;
+        }
+        .recipe-rows .recipe-row {
+          gap: 8px;
+        }
+        .recipe-rows .recipe-bullet {
+          width: 12px;
+          height: 12px;
+          border-radius: 6px;
+        }
+        .recipe-rows .recipe-text {
+          font-size: 13px;
+          color: var(--inkSoft);
+        }
+      </style>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 28px;">
+        <!-- 2-pigment Sky -->
+        <div class="share" style="gap: 18px;">
+          <div style="text-align: center;">
+            <div style="font-size: 22px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent);">Ultramarine</div>
           </div>
-        </div>
 
-        <div>
-          <div class="strip-label">my swatches</div>
-          <div class="strip">
-            <div class="strip-slot" style="background: #c4baa8"></div>
-            <div class="strip-slot" style="background: #b7c1d8"></div>
-            <div class="strip-slot" style="background: #a4afc4"></div>
-            <div class="strip-slot best" style="background: #abb3c7"></div>
-            <div class="strip-slot" style="background: #9aa3bd"></div>
-            <div class="strip-slot" style="background: #b5c1d6"></div>
+          <div class="share-score-block" style="padding: 4px 0;">
+            <div class="share-score-number">94</div>
+            <div class="share-score-caption">V 95 · H 97 · T 91</div>
           </div>
-        </div>
 
-        <div class="streak-smear-inside">
-          <div class="streak-smear-track">
-            <div class="streak-smear-fill" style="width: 47%"></div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
+            <div style="width: 200px; height: 200px; background: #a8b2c8; border-radius: 4px; border: 1px solid rgba(0,0,0,0.08); box-shadow: 0 2px 6px rgba(26,26,24,0.1);"></div>
+            <div style="font-size: 17px; font-weight: 700; font-style: italic; color: var(--ink); margin-top: 8px;">Sky</div>
+            <div class="recipe-rows">
+              <div class="recipe-row">
+                <div class="recipe-bullet" style="background: #f8f8f4"></div>
+                <div class="recipe-text">5× Titanium White</div>
+              </div>
+              <div class="recipe-row">
+                <div class="recipe-bullet" style="background: #0f1b45"></div>
+                <div class="recipe-text">1× Phthalo Blue</div>
+              </div>
+            </div>
           </div>
-          <div class="streak-smear-label">14 day streak</div>
+
+          <div>
+            <div class="strip-label">my swatches</div>
+            <div class="strip">
+              <div class="strip-slot" style="background: #c4baa8"></div>
+              <div class="strip-slot" style="background: #b7c1d8"></div>
+              <div class="strip-slot" style="background: #a4afc4"></div>
+              <div class="strip-slot best" style="background: #abb3c7"></div>
+              <div class="strip-slot" style="background: #9aa3bd"></div>
+              <div class="strip-slot" style="background: #b5c1d6"></div>
+            </div>
+          </div>
+
+          <div class="streak-smear-inside">
+            <div class="streak-smear-track">
+              <div class="streak-smear-fill" style="width: 47%"></div>
+            </div>
+            <div class="streak-smear-label">14 day streak</div>
+          </div>
+
+          <div class="share-footer">2026-05-29</div>
         </div>
 
-        <div class="share-footer">2026-05-29 · play.ultramarine</div>
+        <!-- 3-pigment Burnt sienna (scale demo) -->
+        <div class="share" style="gap: 18px;">
+          <div style="text-align: center;">
+            <div style="font-size: 22px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent);">Ultramarine</div>
+          </div>
+
+          <div class="share-score-block" style="padding: 4px 0;">
+            <div class="share-score-number">87</div>
+            <div class="share-score-caption">V 88 · H 92 · T 80</div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
+            <div style="width: 200px; height: 200px; background: #9a5a38; border-radius: 4px; border: 1px solid rgba(0,0,0,0.08); box-shadow: 0 2px 6px rgba(26,26,24,0.1);"></div>
+            <div style="font-size: 17px; font-weight: 700; font-style: italic; color: var(--ink); margin-top: 8px;">Burnt sienna</div>
+            <div class="recipe-rows">
+              <div class="recipe-row">
+                <div class="recipe-bullet" style="background: #d63b2c"></div>
+                <div class="recipe-text">2× Cadmium Red Light</div>
+              </div>
+              <div class="recipe-row">
+                <div class="recipe-bullet" style="background: #faec1f"></div>
+                <div class="recipe-text">1× Cadmium Yellow</div>
+              </div>
+              <div class="recipe-row">
+                <div class="recipe-bullet" style="background: #0f1b45"></div>
+                <div class="recipe-text">1× Phthalo Blue</div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="strip-label">my swatches</div>
+            <div class="strip">
+              <div class="strip-slot" style="background: #8d5238"></div>
+              <div class="strip-slot" style="background: #a8633e"></div>
+              <div class="strip-slot" style="background: #94512f"></div>
+              <div class="strip-slot best" style="background: #9b5c39"></div>
+              <div class="strip-slot" style="background: #a6644a"></div>
+              <div class="strip-slot" style="background: var(--paperWarm)"></div>
+            </div>
+          </div>
+
+          <div class="streak-smear-inside">
+            <div class="streak-smear-track">
+              <div class="streak-smear-fill" style="width: 47%"></div>
+            </div>
+            <div class="streak-smear-label">14 day streak</div>
+          </div>
+
+          <div class="share-footer">2026-05-29</div>
+        </div>
       </div>
-      <p class="hint" style="text-align: center; margin-top: 16px;">Wordmark in <span style="color: var(--accent); font-weight: 700;">ultramarine</span> — self-referential, ships today.</p>
     </div>
 
     <!-- ─────────────────── Share Artifact v1 — original ───────────── -->
