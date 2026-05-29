@@ -1,9 +1,12 @@
 /*
- * Free Practice — open color-match with a fresh seeded target, no daily
+ * Free Mix — open color-match with a fresh seeded target, no daily
  * attempts cap, and the "↺ new card" affordance enabled so the player
  * can roll new targets at will. The dock is the player's active palette
  * (same source as Today's Mix); the lesson does not contribute to the
  * streak.
+ *
+ * Component / Drawer route name stays `FreePractice` for code stability;
+ * user-facing copy is "Free mix" (renamed 2026-05-29 per Dania).
  */
 
 import { getActivePalette } from '@afa/game-shell';
@@ -45,7 +48,7 @@ export function FreePractice({ onBack }: FreePracticeProps) {
         >
           <Text style={styles.backBtnText}>← Practice</Text>
         </Pressable>
-        <Text style={styles.title}>Free practice</Text>
+        <Text style={styles.title}>Free mix</Text>
       </View>
       <View style={styles.mixSurface}>
         <ColorMatchScreen

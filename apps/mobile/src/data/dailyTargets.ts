@@ -22,6 +22,8 @@
  * 7 should still see day 7 == lavender forever).
  */
 
+import { labToHex, SubtractiveMixer } from '@afa/color-engine';
+
 import { todayIso } from '../lib/date';
 
 export interface DailyTargetRecipePart {
@@ -35,13 +37,28 @@ export interface DailyTarget {
   recipe: ReadonlyArray<DailyTargetRecipePart>;
 }
 
+// Derive each target's hex from its recipe through the same mixer the
+// player's dollops score against (SubtractiveMixer). The hand-picked
+// hexes below are hint-only — what the player ACTUALLY paints toward is
+// the recipe output. Without this, even a perfect 5W+1U mix toward
+// "Sky" (#B8C5DD) lands at #A8B2C8 (ΔE 4.97, score ~85) — the displayed
+// target is unreachable through Carder, so the player feels stuck.
+// Same fix pattern as ValueLesson §6.
+const dailyMixer = new SubtractiveMixer();
+function targetHexForRecipe(recipe: ReadonlyArray<DailyTargetRecipePart>): string {
+  return labToHex(dailyMixer.mix(recipe));
+}
+
 // Pigment ids in the Carder set (paint-data ids).
 const W = 'PW6'; // Titanium White
 const Y = 'PY175'; // Cadmium Yellow
 const R = 'PR112'; // Cadmium Red Light
 const U = 'PB15:0'; // Ultramarine (PB15:0 stands in for PB29 until PB29 is added)
 
-export const DAILY_TARGETS: DailyTarget[] = [
+// Raw spec: name + recipe (hex below each is the *hint* value only — we
+// recompute it at module-load via targetHexForRecipe so the on-screen
+// target matches what the recipe actually mixes to).
+const DAILY_TARGET_SPECS: DailyTarget[] = [
   // Carder-mixable, hand-picked. Order is frozen.
   {
     name: 'Ultramarine tint',
@@ -161,6 +178,13 @@ export const DAILY_TARGETS: DailyTarget[] = [
     ],
   },
 ];
+
+// Public list — same shape as DAILY_TARGET_SPECS but each `hex` is the
+// recipe's actual mixer output. Name + recipe preserved verbatim.
+export const DAILY_TARGETS: readonly DailyTarget[] = DAILY_TARGET_SPECS.map((t) => ({
+  ...t,
+  hex: targetHexForRecipe(t.recipe),
+}));
 
 /**
  * Pick today's target deterministically — same date always returns the

@@ -15,6 +15,7 @@
  * SwapSet actually limits the dock the player sees here.
  */
 
+import { scoreFromDeltaE } from '@afa/color-engine';
 import { getActivePalette } from '@afa/game-shell';
 import {
   ColorMatchScreen,
@@ -182,7 +183,11 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
         // home button.
         <View style={styles.bestWrap} pointerEvents="none">
           <ScoreCard
-            score={Math.max(0, 100 - bestDeltaE * 3)}
+            // Use the canonical exponential scoring (100 * exp(-ΔE/35))
+            // shared with color-match. The previous linear `100 - ΔE*3`
+            // was punitive: ΔE 8.6 read as 74, but the canonical curve
+            // says 78 — "close, polish" not "barely passing."
+            score={scoreFromDeltaE(bestDeltaE)}
             deltaLabel="ΔE"
             deltaValue={bestDeltaE}
             caption={cleared ? 'cleared' : 'your best'}
@@ -268,7 +273,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: space.s4,
     right: space.s4,
-    bottom: space.s4,
+    // Sits ABOVE the color-match palette dock (3 rows × 44px swatches
+    // + 2 × 8px gaps + label + padding ≈ 180px). Earlier we floated it
+    // at `bottom: s4` so it visually covered the palette — even with
+    // pointerEvents="none", the swatches were occluded. Lift it clear.
+    bottom: 200,
   },
   homeBtn: {
     position: 'absolute',

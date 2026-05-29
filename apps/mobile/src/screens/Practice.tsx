@@ -39,7 +39,7 @@ export function Practice({ onOpenDrawer, onOpenValueLesson, onOpenFreePractice }
           onPress={onOpenValueLesson}
         />
         <LessonCard
-          title="Free practice"
+          title="Free mix"
           body="Generate a new card and mix it with your active palette. Roll as many as you like."
           live
           onPress={onOpenFreePractice}
