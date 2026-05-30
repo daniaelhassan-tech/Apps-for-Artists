@@ -103,10 +103,10 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
     if (state.swatchedHex === lastRevealedHexRef.hex) return;
     lastRevealedHexRef.hex = state.swatchedHex;
 
-    // After cleared the daily is recorded, but the player can still
-    // mix to improve — each subsequent attempt counts toward the cap
-    // and can promote a new "best." We only stop accepting once the
-    // hard 6-attempt ceiling is hit.
+    // After the attempts cap fills the daily is locked, but the player
+    // can still mix to improve — each subsequent attempt counts toward
+    // the cap and can promote a new "best." We only stop accepting once
+    // the hard 6-attempt ceiling is hit.
     if (attempts.length >= MAX_ATTEMPTS) return;
 
     const score = scoreColorMatchState(state);
@@ -122,21 +122,26 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
       setBestRecipe(dollopsToRecipe(state.dollops));
     }
 
-    // Finish only when the player has used their attempts. Quality is
-    // not a finish condition any more — every score counts as a "final"
-    // regardless of how close they got. The streak still bumps so the
-    // habit loop is preserved.
-    const shouldFinish = nextAttempts.length >= MAX_ATTEMPTS;
-    if (shouldFinish) {
-      const clearedDay: ClearedDay = {
-        bestDeltaE: nextBestDeltaE ?? score.deltaE,
-        bestHex: nextBestHex ?? state.swatchedHex,
-        attempts: nextAttempts,
-      };
-      const nextJourney = patchJourneyState({
-        cleared: { ...loadJourneyState().cleared, [iso]: clearedDay },
-      });
-      patchJourneyState({ streak: computeStreak(nextJourney.cleared, iso) });
+    // Lock-in is automatic now: every revealed attempt writes a partial
+    // ClearedDay to journey state so the player can exit at any moment
+    // and keep their result. Dania 2026-05-30 — previous behavior only
+    // saved at the 6-attempt cap, so nailing the mix at attempt 2 and
+    // leaving lost the session. Streak is recomputed each save so it
+    // tracks correctly even on a partial session.
+    const clearedDay: ClearedDay = {
+      bestDeltaE: nextBestDeltaE ?? score.deltaE,
+      bestHex: nextBestHex ?? state.swatchedHex,
+      attempts: nextAttempts,
+    };
+    const nextJourney = patchJourneyState({
+      cleared: { ...loadJourneyState().cleared, [iso]: clearedDay },
+    });
+    patchJourneyState({ streak: computeStreak(nextJourney.cleared, iso) });
+
+    // `done` flips at the attempt cap so the MixFeedback caption can
+    // read "final" rather than "your best." Pre-cap the player gets
+    // the running best caption and the always-on ✓ exit button.
+    if (nextAttempts.length >= MAX_ATTEMPTS) {
       setDone(true);
     }
   }, [state, attempts, bestDeltaE, bestHex, done, iso, lastRevealedHexRef]);
@@ -214,20 +219,23 @@ export function TodaysMix({ onOpenDrawer, onCleared }: TodaysMixProps) {
           )}
         </View>
       )}
-      {/* House button: appears once the session ends. Lives well below
-          the in-canvas ↺ reset button — at top: 70 it visually overlapped
-          (the canvas's own ResetButton sits at top: 18 inside the canvas,
-          ≈ top: 68 in root coords once the topChrome is accounted for).
-          Bumped to top: 130 so the two icons read as distinct controls.
+      {/* Lock-in button: shows the moment the player has a best mix
+          (auto-saved per reveal). Tap to head back to Home with the
+          current best persisted. Lives well below the in-canvas ↺ reset
+          button — at top: 70 it visually overlapped (the canvas's own
+          ResetButton sits at top: 18 inside the canvas, ≈ top: 68 in
+          root coords once the topChrome is accounted for). Bumped to
+          top: 130 so the two icons read as distinct controls. Glyph is
+          ✓ ("lock in & leave") rather than ⌂ — clearer intent.
           This eventually moves into the radial menu (docs/plans roadmap). */}
-      {done && (
+      {bestHex != null && (
         <Pressable
           onPress={handleBackToHome}
           accessibilityRole="button"
-          accessibilityLabel="Back to home"
+          accessibilityLabel={done ? 'Back to home' : 'Lock in and leave'}
           style={({ pressed }) => [styles.homeBtn, pressed && { opacity: 0.6 }]}
         >
-          <Text style={styles.homeBtnGlyph}>⌂</Text>
+          <Text style={styles.homeBtnGlyph}>✓</Text>
         </Pressable>
       )}
     </View>

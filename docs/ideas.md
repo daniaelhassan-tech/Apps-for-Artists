@@ -430,6 +430,118 @@ None of these are blockers for the next two waves of new modes (Tuner, Brightnes
 
 ---
 
+## Shell & navigation ideas (captured 2026-05-29)
+
+From Dania's review of the drawer menu (the slide-in nav with Today's Mix / Practice / Photo Match / My Studio / Studio Pass / Settings). The current drawer reads flat and undifferentiated: a wordmark, six equal-weight text rows, and a solid blue pill that happens to be sitting on "Studio Pass." These ideas tighten the drawer into a navigable, on-brand surface. Design-area work — anything here that introduces a new token or pattern originates from `docs/design/` (see [designsystem.md](design/designsystem.md)), not ad-hoc in the shell.
+
+### N1. Branded icon + header in the drawer
+
+> The drawer header is just the "Ultramarine" wordmark. Add the branded app icon (the same `Ultramarine-Icon.png` that bug #24 is about wiring into builds) beside or above the wordmark so the menu opens with identity, not plain text.
+
+| Value fit | Addictive pull | ASMR coherence | Build cost (inv.) |
+| --------- | -------------- | -------------- | ----------------- |
+| 3         | 2              | 4              | 5                 |
+
+**Call: 🟢 Build next — cheap, high polish-per-hour.** Pure presentation: drop the icon asset into the drawer header with the wordmark. Coordinate with bug #24 so the icon asset is settled in one pass. No engine work, no new pattern — just uses the existing brand asset.
+
+### N2. More navigable IA — group gameplay vs. account
+
+> Six flat rows give every destination equal weight. Group them: a **gameplay** cluster (Today's Mix, Practice, Photo Match) and a **studio/account** cluster (My Studio, Studio Pass, Settings), separated by a divider or a quiet section label. This is also the answer to "should Studio Pass / My Studio / Settings be grouped together" — yes, as the lower account/studio cluster, distinct from the modes you actually play.
+
+| Value fit | Addictive pull | ASMR coherence | Build cost (inv.) |
+| --------- | -------------- | -------------- | ----------------- |
+| 4         | 2              | 4              | 4                 |
+
+**Call: 🟢 Build next.** Information-architecture clarity with no engine cost — a divider + section grouping in the drawer. The grouping should originate in the design area (it's a journey/IA decision), then the shell consumes it. Pairs naturally with N1 and N3 as a single "drawer pass."
+
+### N3. Fix / rethink the selected-state highlight ("why is the blue pill on Studio Pass?")
+
+> The solid blue pill is parked on **Studio Pass** even though that doesn't look like the current screen. Either the active-route highlight is stuck/defaulting to the wrong row (a **bug** — the pill should track the screen you're actually on), or the pill is being used as a _promotional_ emphasis on Studio Pass (an upsell), which is confusing because it reads identically to a nav-selection state. Decide which it is: if it's selection state, fix it to follow the current route; if it's an upsell, give it a visually distinct treatment (badge / accent outline) so it doesn't masquerade as "you are here."
+
+| Value fit | Addictive pull | ASMR coherence | Build cost (inv.) |
+| --------- | -------------- | -------------- | ----------------- |
+| 4         | 2              | 4              | 4                 |
+
+**Call: 🟢 Build next — verify whether it's a bug first.** Quick repro: open the drawer from different screens and watch whether the pill follows the active route. If it always lands on Studio Pass regardless of screen, it's a selected-state bug; log it in Known bugs and fix. If it's an intentional upsell, it needs a non-selection visual language (this is a design-area call). _Flag: likely overlaps a real bug — confirm before treating as pure design._
+
+### N4. "Dollopy" selected state — less flat, more paint
+
+> The blue pill and the drawer generally feel flat. Make the active-row indicator feel like a **dollop of paint** rather than a flat rounded rectangle — soft organic edge, a hint of dimensionality (subtle gradient / knife-smear texture), in the brand blue. Same complaint applies to the palette of the drawer overall: it's too flat for a paint app.
+
+| Value fit | Addictive pull | ASMR coherence | Build cost (inv.) |
+| --------- | -------------- | -------------- | ----------------- |
+| 3         | 3              | 5              | 3                 |
+
+**Call: 🟡 Build later — design-area exploration first.** This is the most on-brand of the four (a paint app's nav should feel like paint) but it's the one that invents a new pattern, so it can't be done ad-hoc in the shell — it needs a "dollop" treatment defined in the design system first, then applied. Shares DNA with the paint-dab/square-swatch work (Known bug: paint dabs should be squarish swatches) and the [StreakSmear PaletteKnife PNG](#engine--mixing-surface) deferral — if a reusable paint-textured surface gets built for those, the dollopy nav indicator can reuse it. Sequence after the flat-IA fixes (N1–N3) land, since those are cheap and this is a deeper design pass.
+
+---
+
+## Photo Match UX ideas (captured 2026-05-29)
+
+From Dania's review of the Photo Match screen (the photo → anchor-colors → mix-each flow; mode dir `modes/photo-paint/`, see [ADR-0005](adr/0005-photo-paint-imports-colormatch.md)). The screen today leads with a big photo and two heavy text buttons ("Mix this color →" / "Skip ›"), buries the painting palette near the bottom as faint empty circles, and exposes a long "Do it for me — auto-mix the rest →" button at the very bottom. These ideas re-rank the screen around the artifact the player is actually building. Layout/term changes touch the design area + journey; new patterns originate from `docs/design/`.
+
+### P1. Mix / Skip as icons, not text buttons
+
+> "Mix this color →" and "Skip ›" are too big and too wordy. Replace them with compact icon buttons (e.g. a knife/brush or check for "mix," a chevron/skip-forward for "skip"). Frees vertical space and reads faster.
+
+| Value fit | Addictive pull | ASMR coherence | Build cost (inv.) |
+| --------- | -------------- | -------------- | ----------------- |
+| 3         | 3              | 4              | 4                 |
+
+**Call: 🟢 Build next.** Cheap presentation change. One caveat: icon-only "mix" risks ambiguity for first-timers — consider keeping a tiny label or a first-run tooltip. Icon choices come from the design system (don't invent glyphs ad-hoc).
+
+### P2. Painting palette is the hero — move it to the top
+
+> The painting palette is the artifact the whole mode produces (the swatch set keyed to the photo). Right now it's a row of faint empty circles near the bottom. Promote it to the top of the screen so the player watches their palette fill in as they mix — that's the reward loop.
+
+| Value fit | Addictive pull | ASMR coherence | Build cost (inv.) |
+| --------- | -------------- | -------------- | ----------------- |
+| 5         | 4              | 4              | 3                 |
+
+**Call: 🟢 Build next — the highest-value item in this batch.** Reordering the screen so the filling palette is the persistent hero converts the mode from "task list of colors" to "watch your palette emerge." Connects to the "creative artifact" value lever. It's a layout reflow (journey/design decision), not just a CSS move — sequence the photo, "now mixing," up-next, and palette deliberately.
+
+### P3. Shorten "Do it for me" and pull it up next to Mix/Skip
+
+> "Do it for me — auto-mix the rest →" is a long button stranded at the bottom. Give it a short name (e.g. "Auto-mix" / "Auto") and place it near the Mix/Skip controls so all three actions live together.
+
+| Value fit | Addictive pull | ASMR coherence | Build cost (inv.) |
+| --------- | -------------- | -------------- | ----------------- |
+| 3         | 2              | 4              | 5                 |
+
+**Call: 🟢 Build next.** Trivial: rename + relocate beside P1's icon buttons as a third (visually quieter, secondary) action. Keep it de-emphasized so "auto-mix the rest" reads as an escape hatch, not the primary path.
+
+### P4. Replace the "Library" button — wire Photo Match ↔ My Studio
+
+> The top-right "← Library" button is unclear. Replace it and make navigation bidirectional: from Photo Match you can reach My Studio, and from My Studio you can get back into Photo Match. The saved painting palettes are the shared object between the two surfaces.
+
+| Value fit | Addictive pull | ASMR coherence | Build cost (inv.) |
+| --------- | -------------- | -------------- | ----------------- |
+| 4         | 3              | 4              | 3                 |
+
+**Call: 🟢 Build next — but it's a navigation/journey change, not a button swap.** "Library" likely _is_ today's path back to the photo picker / saved set; decide what it becomes (a "My Studio" link? a back-to-photos action?) before ripping it out. Since saved palettes live in My Studio, the clean model is: Photo Match → My Studio shows your saved painting palettes; tapping one re-enters Photo Match. Define the route in the journey (`docs/design/final-journey.html`) first.
+
+### P5. Consolidate terminology — "Photo Match" vs "Photo Paint"
+
+> The user-facing menu says "Photo Match"; the mode dir is `photo-paint`; copy drifts between the two. Pick one canonical user-facing term and use it everywhere.
+
+| Value fit | Addictive pull | ASMR coherence | Build cost (inv.) |
+| --------- | -------------- | -------------- | ----------------- |
+| 3         | 1              | 4              | 4                 |
+
+**Call: 🟢 Build next — needs Dania's call on which term wins.** The package/dir name (`photo-paint`) is internal and can stay; this is about user-facing strings. _Open decision: "Photo Match" or "Photo Paint" (or a third name)?_ Once chosen, it's a string sweep across the mode + menu + journey docs. Recommend deciding before P1–P4 land so the renamed screen ships once.
+
+### P6. Example tiles render as broken thumbnails (likely a bug)
+
+> The three example entries (Garden portrait, "…er Lilies / …de Monet," etc.) on the Photo Match / My Studio surface read as broken/empty thumbnails. Pull in the actual painting images so they render as real previews, not placeholders.
+
+| Value fit | Addictive pull | ASMR coherence | Build cost (inv.) |
+| --------- | -------------- | -------------- | ----------------- |
+| 3         | 2              | 4              | 4                 |
+
+**Call: 🟢 Build next — verify whether it's a bug.** If the example tiles point at image assets that don't exist (or wrong paths / missing in the web bundle), that's a bug, not a design idea — log it in Known bugs once confirmed. Repro by opening the surface and checking the asset paths for the three examples. Note: image rendering is one of the things invisible-in-HTML-preview caveats can bite, so check the actual asset references, not just the preview. _Flag: probably a bug — confirm before treating as design polish._
+
+---
+
 ## Known bugs (captured 2026-05-28, rescued from the `claude/create-bug-tracking` branch)
 
 Three bugs were logged on a stray `docs/bug-tracker.md` that lived only on a banned-name local branch. The branch was deleted during worktree cleanup; the bugs are preserved here so they aren't lost. Engine/math bugs also belong in [`docs/testing/engine-bugs.md`](testing/engine-bugs.md) once reproduced; these are parked here as triage candidates first.
