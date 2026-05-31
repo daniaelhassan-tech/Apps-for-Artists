@@ -5,7 +5,8 @@
  * Layout — paint-chip cards on top, score sits below them in-flow:
  *
  *   ┌──────────────────────────────────────────────────────────────┐
- *   │   +                                                   ↺      │ new color (top-left), reset (top-right)
+ *   │   +                                                   ↺      │ new color (top-left); top-right stack:
+ *   │                                                       ▏      │   reset ↺, then knife + 🌀 (ToolStack)
  *   │       ┌────────────┐     ┌────────────┐                      │
  *   │       │ TARGET COL │     │ YOUR MIX   │                      │ paint-chip cards
  *   │       │            │     │ ←dealt in  │                      │ side-by-side; the
@@ -22,8 +23,8 @@
  *   │                                                              │
  *   │                  <FluidCanvas>                               │
  *   │                                                              │
- *   ├──────────────────────────────────────────────────────────────┤
- *   │  [palette grid — circles only]        │ knife │    🌀         │
+ *   ╞══════════════════════════════════════════════════════════════╡
+ *   │  PaletteTray — 6×2 dollop grid on a full-width paper-warm shelf │
  *   └──────────────────────────────────────────────────────────────┘
  *
  * Reveal flow:
