@@ -306,6 +306,39 @@ Reusable templates that combine the above tokens. These are not all the componen
 
 Note: the active state uses `accent`, not the usual hover-darken pattern. That's the single moment of brightness when the player commits.
 
+### `<PaletteTray>` — the pigment dock
+
+_Decided 2026-05-30 by Dania._ Supersedes the original bottom-left dock (a 4-column × 3-row cluster of swatches with the palette knife and mix-swirl inline to its right). Originated from a Free Mix restyle in Figma; promoted to a shared pattern because it touches every mode (Today's Mix, Practice/Value, Free Mix, Photo Match). Adopted across all modes.
+
+The dock becomes a **full-width tray pinned to the bottom edge**, holding the active palette as a **6-column × 2-row** grid (12 pigments). The tray reads as a shelf the dollops rest on.
+
+```css
+.palette-tray {
+  /* full-bleed shelf along the bottom edge */
+  background: var(--paper-warm); /* NOT pure white — keeps the no-#fff rule */
+  border-top: 1px solid var(--line);
+  padding: var(--space-4); /* 20 */
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  grid-template-rows: repeat(2, auto);
+  column-gap: var(--space-2); /* 8 */
+  row-gap: var(--space-1); /* 4 */
+  justify-items: center;
+}
+.palette-tray .dollop {
+  width: 48px;
+  height: 48px;
+} /* dollop motif unchanged — asymmetric radii, never a perfect circle/rect */
+```
+
+**Decisions captured (and the one open question):**
+
+- **Surface token.** The Figma draft used pure white (`#ffffff`) with a `#dadada` divider. Both are off-system — §1 forbids pure white and `#dadada` is not a token. Resolved onto `paper-warm` + `line`, which preserves the shelf read without breaking the locked palette.
+- **Chip shape stays a dollop.** §4's "never perfect circles or perfect rectangles" still holds — the grid changes, the chip motif does not. (Note: the shipped code currently renders perfect-circle chips, predating this; the tray migration is the moment to bring chips back to the dollop spec.)
+- **Tools keep, don't drop.** The palette knife is the canonical mix tool (§7 glossary) and is **not** removed. The knife and mix-swirl relocate out of the grid row to a vertical stack at the **top-right** of the mixing surface, under the reset control, so the bottom shelf is pigments only.
+
+Once signed off: remove the _proposed_ banner, then ship the `PaletteBlock` change (`modes/color-match/src/ColorMatchScreen.tsx`) as a cross-area PR originating from the design worktree, per the design-area ownership rule.
+
 ---
 
 ## 9. Things explicitly out of scope for v1
