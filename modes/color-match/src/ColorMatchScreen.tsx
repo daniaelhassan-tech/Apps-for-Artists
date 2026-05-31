@@ -5,7 +5,8 @@
  * Layout — paint-chip cards on top, score sits below them in-flow:
  *
  *   ┌──────────────────────────────────────────────────────────────┐
- *   │   +                                                   ↺      │ new color (top-left), reset (top-right)
+ *   │   +                                                   ↺      │ new color (top-left); top-right stack:
+ *   │                                                       ▏      │   reset ↺, then knife + 🌀 (ToolStack)
  *   │       ┌────────────┐     ┌────────────┐                      │
  *   │       │ TARGET COL │     │ YOUR MIX   │                      │ paint-chip cards
  *   │       │            │     │ ←dealt in  │                      │ side-by-side; the
@@ -22,8 +23,8 @@
  *   │                                                              │
  *   │                  <FluidCanvas>                               │
  *   │                                                              │
- *   ├──────────────────────────────────────────────────────────────┤
- *   │  [palette grid — circles only]        │ knife │    🌀         │
+ *   ╞══════════════════════════════════════════════════════════════╡
+ *   │  PaletteTray — 6×2 dollop grid on a full-width paper-warm shelf │
  *   └──────────────────────────────────────────────────────────────┘
  *
  * Reveal flow:
@@ -75,14 +76,7 @@ import {
   type ColorMatchState,
   type ColorMatchTool,
 } from './engine';
-import {
-  DEFAULT_PIGMENT_INDEX,
-  PALETTE,
-  PALETTE_ROWS,
-  SWATCHES_PER_ROW,
-  swatchFor,
-  type Swatch,
-} from './palette';
+import { DEFAULT_PIGMENT_INDEX, PALETTE, swatchFor, type Swatch } from './palette';
 // Shared UI assets live in packages/UI-assets/. Modes reach across via
 // relative require; Metro resolves and staging's build.mjs inlines the
 // asset as a data URI in website.html. Transparent-background PNG.
@@ -218,13 +212,6 @@ export function ColorMatchScreen({
     if (paletteSubsetIds == null || paletteSubsetIds.length === 0) return PALETTE;
     const set = new Set(paletteSubsetIds);
     return PALETTE.filter((s) => set.has(s.id));
-  }, [paletteSubsetIds]);
-  const activePaletteRows = useMemo(() => {
-    if (paletteSubsetIds == null || paletteSubsetIds.length === 0) return PALETTE_ROWS;
-    const set = new Set(paletteSubsetIds);
-    return PALETTE_ROWS.map((row) => row.filter((s) => set.has(s.id))).filter(
-      (row) => row.length > 0,
-    );
   }, [paletteSubsetIds]);
   const defaultIdxInActive = useMemo(() => {
     const def = activePalette.findIndex(
@@ -670,6 +657,14 @@ export function ColorMatchScreen({
             ValueLesson); long-press on Reset only rerolls when allowed. */}
         {allowNewTarget && <NewColorButton onPress={onNewTarget} />}
         <ResetButton onTap={onResetTap} onLongPress={allowNewTarget ? onNewTarget : onResetTap} />
+        <ToolStack
+          tool={tool}
+          disabled={state.phase === 'mixing'}
+          canFullyMix={canFullyMix}
+          swirlSpin={swirlSpin}
+          onToggleKnife={onToggleKnife}
+          onFullyMix={onFullyMix}
+        />
 
         {/* Zen toast: large semi-transparent text in canvas center, only
             while placing and before the first dollop is placed. */}
@@ -684,13 +679,8 @@ export function ColorMatchScreen({
         selectedIdx={selectedIdx}
         tool={tool}
         disabled={state.phase === 'mixing'}
-        canFullyMix={canFullyMix}
-        swirlSpin={swirlSpin}
         onPickPigment={onPickPigment}
-        onToggleKnife={onToggleKnife}
-        onFullyMix={onFullyMix}
         palette={activePalette}
-        paletteRows={activePaletteRows}
       />
       {/* Tuning HUD. Web-only, gated by ?dev=1 query string. Hot-updates
           the running engine; never renders on native. phase="mix" seeds
@@ -799,30 +789,16 @@ function PaletteBlock({
   selectedIdx,
   tool,
   disabled,
-  canFullyMix,
-  swirlSpin,
   onPickPigment,
-  onToggleKnife,
-  onFullyMix,
   palette,
-  paletteRows,
 }: {
   selectedIdx: number;
   tool: ColorMatchTool;
   disabled: boolean;
-  canFullyMix: boolean;
-  swirlSpin: Animated.Value;
   onPickPigment: (idx: number) => void;
-  onToggleKnife: () => void;
-  onFullyMix: () => void;
   palette: ReadonlyArray<Swatch>;
-  paletteRows: ReadonlyArray<ReadonlyArray<Swatch>>;
 }) {
-  const swirlRotation = swirlSpin.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
-  // Read-out of the currently-selected tool. Shown above the palette so
+  // Read-out of the currently-selected tool. Shown above the tray so
   // the player can see which pigment / tool they're painting with as
   // they're working on the canvas.
   const selectedSwatch = palette[selectedIdx];
@@ -832,63 +808,96 @@ function PaletteBlock({
       : selectedSwatch
         ? `${selectedSwatch.name} · ${selectedSwatch.id}`
         : '';
+  // PaletteTray pattern (designsystem.md §8): full-width shelf laying the
+  // active palette out as a 6-column grid — two rows for the default
+  // 12-pigment set; subsets (e.g. ValueLesson) fill from the top-left.
+  const trayRows: Swatch[][] = [];
+  for (let i = 0; i < palette.length; i += TRAY_COLUMNS) {
+    trayRows.push(palette.slice(i, i + TRAY_COLUMNS));
+  }
   return (
-    <View style={styles.paletteBlock}>
+    <View style={styles.paletteTray}>
       <Text style={styles.selectedPigmentLabel} numberOfLines={1}>
         {selectedLabel}
       </Text>
-      <View style={styles.paletteRowsAndTools}>
-        <View style={styles.swatchColumn}>
-          {paletteRows.map((row, rowIdx) => (
-            <View key={rowIdx} style={styles.paletteRow}>
-              {row.map((swatch) => {
-                const idx = palette.findIndex((s) => s.id === swatch.id);
-                const selected = idx === selectedIdx && tool === 'brush';
-                return (
-                  <SwatchCell
-                    key={swatch.id}
-                    swatch={swatch}
-                    idx={idx}
-                    selected={selected}
-                    disabled={disabled}
-                    onPick={onPickPigment}
-                  />
-                );
-              })}
-              {row.length < SWATCHES_PER_ROW &&
-                Array.from({ length: SWATCHES_PER_ROW - row.length }).map((_, padIdx) => (
-                  <View key={`pad-${padIdx}`} style={styles.swatchCellPad} />
-                ))}
-            </View>
-          ))}
-        </View>
-        <Pressable
-          onPress={onToggleKnife}
-          disabled={disabled}
-          style={[styles.knifeColumn, disabled && styles.dim]}
-          accessibilityLabel="palette knife — smear paint without depositing"
-        >
-          <Image
-            source={KnifeImage}
-            resizeMode="contain"
+      <View style={styles.trayGrid}>
+        {trayRows.map((row, rowIdx) => (
+          <View
+            key={rowIdx}
             style={[
-              styles.knifeImage,
-              tool === 'knife' ? styles.knifeImageActive : styles.knifeImageIdle,
+              styles.trayRow,
+              row.length === TRAY_COLUMNS ? styles.trayRowFull : styles.trayRowPartial,
             ]}
-          />
-          {tool === 'knife' && <View style={styles.knifeAccent} />}
-        </Pressable>
-        <Pressable
-          onPress={onFullyMix}
-          disabled={!canFullyMix}
-          style={[styles.swirlButton, !canFullyMix && styles.dim]}
-          accessibilityLabel="fully mix — stir the canvas and score the mix"
-        >
-          <Animated.Text style={[styles.swirlIcon, { transform: [{ rotate: swirlRotation }] }]}>
-            {'\u{1F300}'}
-          </Animated.Text>
-        </Pressable>
+          >
+            {row.map((swatch) => {
+              const idx = palette.findIndex((s) => s.id === swatch.id);
+              const selected = idx === selectedIdx && tool === 'brush';
+              return (
+                <SwatchCell
+                  key={swatch.id}
+                  swatch={swatch}
+                  idx={idx}
+                  selected={selected}
+                  disabled={disabled}
+                  onPick={onPickPigment}
+                />
+              );
+            })}
+          </View>
+        ))}
       </View>
+    </View>
+  );
+}
+
+// ─── Tool stack: palette knife + fully-mix swirl ──────────────────────────
+// Relocated out of the palette tray to a vertical stack at the top-right of
+// the mixing surface, under the reset control (designsystem.md §8 PaletteTray
+// — the bottom shelf is pigments only).
+
+function ToolStack({
+  tool,
+  disabled,
+  canFullyMix,
+  swirlSpin,
+  onToggleKnife,
+  onFullyMix,
+}: {
+  tool: ColorMatchTool;
+  disabled: boolean;
+  canFullyMix: boolean;
+  swirlSpin: Animated.Value;
+  onToggleKnife: () => void;
+  onFullyMix: () => void;
+}) {
+  const swirlRotation = swirlSpin.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+  return (
+    <View style={styles.toolStack} pointerEvents="box-none">
+      <Pressable
+        onPress={onToggleKnife}
+        disabled={disabled}
+        style={[
+          styles.toolButton,
+          tool === 'knife' && styles.toolButtonActive,
+          disabled && styles.dim,
+        ]}
+        accessibilityLabel="palette knife — smear paint without depositing"
+      >
+        <Image source={KnifeImage} resizeMode="contain" style={styles.toolKnifeImage} />
+      </Pressable>
+      <Pressable
+        onPress={onFullyMix}
+        disabled={!canFullyMix}
+        style={[styles.swirlButton, !canFullyMix && styles.dim]}
+        accessibilityLabel="fully mix — stir the canvas and score the mix"
+      >
+        <Animated.Text style={[styles.swirlIcon, { transform: [{ rotate: swirlRotation }] }]}>
+          {'\u{1F300}'}
+        </Animated.Text>
+      </Pressable>
     </View>
   );
 }
@@ -1043,13 +1052,15 @@ const INK = '#1c1c1a';
 const PAPER_CARD = 'rgba(252, 250, 244, 0.97)';
 
 const SWATCH_BUTTON = 44;
-const SWATCH_CELL_WIDTH = 56;
-// Cell is now sized to the button itself (no caption text). The previous
-// 78pt cell carried two label rows that we dropped to give the canvas
-// more vertical room.
+// Cell is sized to the button itself (no caption text); the dollop chips
+// rest on the tray with even spacing handled by the grid.
 const SWATCH_CELL_HEIGHT = SWATCH_BUTTON;
-const PALETTE_ROW_GAP = 8;
-const PALETTE_COLUMN_HEIGHT = SWATCH_CELL_HEIGHT * 3 + PALETTE_ROW_GAP * 2;
+
+// PaletteTray pattern (designsystem.md §8). Tray sits on paper-warm with a
+// `line` top divider — NOT pure white (§1 forbids it). Six pigments per row.
+const PAPER_WARM = '#E5DECF';
+const LINE = '#D4CDB8';
+const TRAY_COLUMNS = 6;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: PAPER_BG },
@@ -1254,13 +1265,24 @@ const styles = StyleSheet.create({
   // Palette block — cool / warm / neutral rows with knife + swirl tools
   // on the right. A small label sits above the grid showing which
   // pigment (or "Palette Knife") is currently selected.
-  paletteBlock: {
+  // PaletteTray — full-width bottom shelf the dollops rest on.
+  paletteTray: {
+    width: '100%',
     flexDirection: 'column',
-    alignItems: 'center',
-    paddingTop: 6,
-    paddingBottom: 4,
-    gap: 4,
+    alignItems: 'stretch',
+    backgroundColor: PAPER_WARM,
+    borderTopWidth: 1,
+    borderTopColor: LINE,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 20,
+    gap: 8,
   },
+  trayGrid: { width: '100%', rowGap: 4 },
+  trayRow: { width: '100%', flexDirection: 'row', alignItems: 'center', columnGap: 8 },
+  // Full rows span edge-to-edge; partial rows (subset palettes) stay centered.
+  trayRowFull: { justifyContent: 'space-between' },
+  trayRowPartial: { justifyContent: 'center' },
   selectedPigmentLabel: {
     fontSize: 11,
     color: 'rgba(28,28,26,0.78)',
@@ -1269,64 +1291,61 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     maxWidth: 320,
   },
-  paletteRowsAndTools: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-  },
-  swatchColumn: { gap: PALETTE_ROW_GAP, alignItems: 'center' },
-  paletteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
   swatchCell: {
-    width: SWATCH_CELL_WIDTH,
+    width: SWATCH_BUTTON,
     height: SWATCH_CELL_HEIGHT,
     alignItems: 'center',
-    justifyContent: 'flex-start',
+    justifyContent: 'center',
   },
-  swatchCellPad: { width: SWATCH_CELL_WIDTH, height: SWATCH_CELL_HEIGHT },
+  // Dollop chip (designsystem.md §4): asymmetric corners, never a perfect
+  // circle/rectangle. Subtle per-corner variance reads as hand-mixed matter.
   swatchButton: {
     width: SWATCH_BUTTON,
     height: SWATCH_BUTTON,
-    borderRadius: SWATCH_BUTTON / 2,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 20,
+    borderBottomLeftRadius: 18,
+    borderBottomRightRadius: 14,
     borderWidth: 2,
     borderColor: 'rgba(0,0,0,0.12)',
   },
   swatchButtonSelected: { borderColor: INK, borderWidth: 3 },
 
-  knifeColumn: {
-    width: 56,
-    height: PALETTE_COLUMN_HEIGHT,
+  // Tool stack — palette knife + swirl, top-right under the reset control.
+  toolStack: {
+    position: 'absolute',
+    top: 70,
+    right: 14,
+    alignItems: 'center',
+    gap: 10,
+  },
+  toolButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(252,251,247,0.94)',
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 2,
   },
-  knifeImage: {
-    width: 50,
-    height: PALETTE_COLUMN_HEIGHT - 8,
-  },
-  knifeImageIdle: { opacity: 0.45 },
-  knifeImageActive: { opacity: 1 },
-  knifeAccent: {
-    position: 'absolute',
-    bottom: 0,
-    height: 2,
-    width: 28,
-    backgroundColor: INK,
-    borderRadius: 1,
-  },
-
+  toolButtonActive: { backgroundColor: PAPER_WARM, borderWidth: 2, borderColor: INK },
+  toolKnifeImage: { width: 30, height: 30, opacity: 0.85 },
   swirlButton: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: '#2a4d6e',
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.18,
     shadowRadius: 4,
     elevation: 3,
   },
-  swirlIcon: { fontSize: 32, color: '#FCFBF7' },
+  swirlIcon: { fontSize: 26, color: '#FCFBF7' },
 });
